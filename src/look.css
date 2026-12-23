@@ -274,3 +274,9 @@ header .how{margin-left:auto}
 .knock{position:fixed;z-index:14;left:50%;top:calc(var(--st) + 10px);translate:-50% 0;display:flex;align-items:center;gap:10px;padding:8px 8px 8px 16px;border-radius:6px;background:#123a3e;box-shadow:0 8px 28px rgba(0,0,0,.55);max-width:94vw}.knock[hidden]{display:none}
 .knock p{margin:0;font:600 17px/1.15 var(--txt)}.knock .slab{min-height:44px;padding:0 18px}
 .tc>:empty{display:none!important}.wpn .am{margin-right:9px}
+/* the film behind the words */
+#trailer video{position:absolute;inset:0;display:none}#trailer.film video:not([hidden]){display:block}
+#trailer.film .ts:not(.z){background:none}#trailer.film .ts:not(.z)>img,#trailer.film .q::after{display:none}
+#trailer.film .q p{top:auto;bottom:16%;translate:0 0;text-shadow:0 1px 3px rgba(0,0,0,.75),0 2px 22px rgba(0,0,0,.8)}
+#trailer.film .l p{color:#fff;bottom:13%;font-size:clamp(34px,6.4vmax,64px);text-shadow:0 2px 4px rgba(0,0,0,.6),0 4px 26px rgba(0,0,0,.7)}
+@media (orientation:portrait){#trailer.film .l p{font-size:clamp(36px,12vw,56px);background:none}}

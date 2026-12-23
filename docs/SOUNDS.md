@@ -12,3 +12,5 @@ Made by `scripts/make-sounds.py` (cuts, equalises, adds the same street echo, ev
 | Clicks, enemy growls, hits | Made by code in `src/audio.js` |
 
 Before selling the game or putting it in an app store, replace them with licensed ones: keep the same file names in `public/snd` and nothing else has to change.
+
+Trailer film (`public/art/film1.mp4`): AI generated clip made and supplied by the owner, cut to the music by `scripts/make-film.py`; its own sound is not used. New film: new file name (phones keep the old one), then change `FILM` in `src/trailer.js`.
