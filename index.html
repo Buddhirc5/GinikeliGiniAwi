@@ -11,7 +11,8 @@ if (/iPhone|iPad|iPod/.test(navigator.userAgent) && /CriOS|FxiOS|EdgiOS|GSA\/|OP
   document.querySelector('meta[name=viewport]').content = 'width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no'; document.documentElement.classList.add('inset');
 }
 </script>
-<meta name="description" content="A funny camera shooter for phones. Roosters, drones and angry uncles.">
+<script>addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.__install = e; });</script>
+<meta name="description" content="AR team shooter for phones. Your real street is the map. Shoot your friends or fight alone.">
 <meta name="theme-color" content="#061c1f">
 <meta name="color-scheme" content="dark">
 <meta name="mobile-web-app-capable" content="yes">

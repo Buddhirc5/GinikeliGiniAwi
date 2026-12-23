@@ -1,6 +1,7 @@
 // All screens and the play HUD, as plain DOM over the canvas. Text from players only ever goes in through textContent.
 import { PLAYABLE, GUN, ATTACH, resolveGun } from '../shared/guns.js';
 import { MAPS } from './maps.js';
+import { installed, ask, paint, keepOnPhone } from './install.js';
 
 /* ---------- small drawings ---------- */
 const I = {
@@ -28,6 +29,7 @@ const I = {
   eye:'<path fill-rule="evenodd" d="M12 4c5 0 9 3.5 11 8-2 4.5-6 8-11 8S3 16.5 1 12c2-4.5 6-8 11-8zm0 3.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z"/><circle cx="12" cy="12" r="2.2"/>',
   slow:'<path d="M13.5 1.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM10 7.5l4 .5 1.5 4 3.5 1.5-1 2.5-4.5-1.8-.5-1-1 3.3 3 3.5V23h-3v-2.5l-3-3L7.5 23H4.3L8 13l.3-2.5L6.5 12v3H4v-4.5z"/>',
   edit:'<path d="M15.5 3.2 20.8 8.5 8.6 20.7 2.5 21.5l.8-6.1zM13.6 7.6l2.8 2.8"/>',
+  app:'<path fill-rule="evenodd" d="M5 1h14v22H5zm3 3v13h8V4zM10.700 5.500h2.600v4.700H16l-4 4.600-4-4.600h2.700zM10 19v1.600h4V19z"/>',
   close:'<path d="m5 2 7 7 7-7 3 3-7 7 7 7-3 3-7-7-7 7-3-3 7-7-7-7z"/>',
   hand:'<path d="M8 11V4a1.7 1.7 0 0 1 3.4 0v6h1V2.7a1.7 1.7 0 0 1 3.4 0V10h1V4.7a1.6 1.6 0 0 1 3.2 0V15c0 5-2.5 8-7 8-4 0-5.5-2-7-5l-2.7-5.3c-.8-1.7 1.3-3 2.5-1.5z"/>',
 };
@@ -79,7 +81,7 @@ export function createUI(handlers = {}) {
 
 <section class="scr home" data-scr="home">${scene('colombo', 'uncle')}<div class="shade" aria-hidden="true"></div>
   <img class="logo" src="/art/logo.webp" alt="Gini Awi and Gini Keli">
-  <div class="me"><label class="plate"><input id="name" maxlength="14" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="Your name" aria-label="Your name">${ico('edit')}</label><button class="ib gear" data-act="settings" aria-label="Settings">${ico('gear')}</button></div>
+  <div class="me"><label class="plate"><input id="name" maxlength="14" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="Your name" aria-label="Your name">${ico('edit')}</label><button class="getbtn" data-act="getapp" aria-label="Get app">${ico('app')}Get app</button><button class="ib gear" data-act="settings" aria-label="Settings">${ico('gear')}</button></div>
   <nav class="menu">
     <button class="mode main" data-act="maps"><b>Solo</b><span>AR enemies in your room</span>${pic('enemy_rooster')}</button>
     <button class="mode" data-act="online"><b>With friends</b><span>Shoot real people</span>${pic('load_driver', 'face')}</button>
@@ -87,7 +89,8 @@ export function createUI(handlers = {}) {
   </nav>
   <button class="kit" data-act="armory" aria-label="Guns"><span id="k-pics"></span><b>Guns</b><small id="k-names"></small></button>
   <div class="invite" hidden><button class="mode main" data-act="accept"><b id="inv">Join room</b><span>Your friends are waiting</span></button><button class="txt" data-act="refuse">Not now</button></div>
-  <div class="paused settings" hidden role="dialog" aria-label="Settings"><h2>Settings</h2><p>Lanka mode plays Sri Lankan meme sounds.</p><button class="slab" data-act="lanka"><b>Lanka mode</b><span></span></button><button class="slab" data-act="sound2"><b>Sound</b><span></span></button><button class="slab" data-act="lefty"><b>Fire button</b><span></span></button><button class="slab hot" data-act="closeset"><b>Done</b></button></div>
+  <div class="paused settings" hidden role="dialog" aria-label="Settings"><h2>Settings</h2><p>Lanka mode plays Sri Lankan meme sounds.</p><button class="slab" data-act="lanka"><b>Lanka mode</b><span></span></button><button class="slab" data-act="sound2"><b>Sound</b><span></span></button><button class="slab" data-act="lefty"><b>Fire button</b><span></span></button><button class="slab" data-act="getapp"><b>Get the app</b><span>Install</span></button><button class="slab hot" data-act="closeset"><b>Done</b></button></div>
+  <div class="paused getapp" hidden role="dialog" aria-label="Get the app"><div class="gethead"><img src="/art/icon-180.png" alt=""><div><h2>Get the app</h2><p>Full screen, opens fast, sits with your other games.</p></div></div><ol id="getsteps"></ol><button class="slab hot" data-act="closeget"><b>Done</b></button></div>
 </section>
 
 <section class="scr maps" data-scr="maps">${head('Pick a fight')}
@@ -204,6 +207,7 @@ export function createUI(handlers = {}) {
     recenter() { call('recenter'); pause(false); }, resume:() => pause(false), place:() => call('place'),
     sound() { soundOn = !soundOn; mem.set('sound', soundOn); call('sound', soundOn); paintToggles(); }, sound2:() => go.sound(),
     settings() { $('.settings').hidden = false; }, closeset() { $('.settings').hidden = true; },
+    async getapp() { if (await ask()) return; paint($('#getsteps')); $('.settings').hidden = true; $('.getapp').hidden = false; }, closeget() { $('.getapp').hidden = true; },
     lanka() { lankaOn = !lankaOn; mem.set('lanka', lankaOn); call('lanka', lankaOn); paintToggles(); },
     lefty() { const on = !P.classList.contains('lefty'); P.classList.toggle('lefty', on); mem.set('lefty', on); paintToggles(); },
     accept() { const n = $('#name'); if (!n.value.trim()) { n.focus(); shake($('.plate')); toast('Write your name first'); return; } commitName(); const c = invited; invite(null); call('join', c); },
@@ -232,6 +236,9 @@ export function createUI(handlers = {}) {
 const say = (act, t) => { for (const x of $$(`[data-act=${act}] span`)) x.textContent = t; };
     say('sound2', soundOn ? 'On' : 'Off'); say('lanka', lankaOn ? 'On' : 'Off'); say('lefty', P.classList.contains('lefty') ? 'Left hand' : 'Right hand');
   }
+  if (installed) for (const b of $$('[data-act=getapp]')) b.hidden = true;
+  addEventListener('appinstalled', () => { for (const b of $$('[data-act=getapp]')) b.hidden = true; $('.getapp').hidden = true; toast('Installed. Open it from your Home screen'); });
+  keepOnPhone();
   if (mem.get('lefty')) P.classList.add('lefty');
   paintPicks(); paintToggles();
 

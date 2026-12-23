@@ -1,19 +1,40 @@
 {
   "name": "Gini Awi & Gini Keli",
   "short_name": "Gini Awi",
-  "description": "A funny camera shooter for phones. Roosters, drones and angry uncles.",
+  "description": "AR team shooter for phones. Your real street is the map. Shoot your friends or fight alone.",
   "id": "/",
   "start_url": "/",
   "scope": "/",
   "display": "fullscreen",
-  "display_override": ["fullscreen", "standalone"],
+  "display_override": [
+    "fullscreen",
+    "standalone"
+  ],
   "orientation": "landscape",
   "background_color": "#061c1f",
   "theme_color": "#061c1f",
-  "categories": ["games"],
+  "categories": [
+    "games"
+  ],
   "icons": [
-    { "src": "/art/icon-180.png", "sizes": "180x180", "type": "image/png", "purpose": "any" },
-    { "src": "/art/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "/art/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
-  ]
+    {
+      "src": "/art/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/art/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/art/icon-mask.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "lang": "en"
 }

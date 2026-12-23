@@ -189,3 +189,14 @@ header h1{background:none;clip-path:none;padding:0 0 0 4px;margin:0;text-shadow:
 .dead h2{font-size:52px}
 }
 @media (orientation:landscape) and (max-height:340px){.mode{height:56px}.menu,.home .invite{gap:6px}.mode.small{height:42px}.spec{gap:6px}.stats{gap:4px;padding:7px 12px}}
+
+/* ---------- get the app ---------- */
+.getbtn{display:flex;align-items:center;gap:7px;height:44px;padding:0 13px 0 10px;border-radius:4px;background:var(--orange);color:#fff;font:700 17px/1 var(--txt);white-space:nowrap}
+.getbtn .i{width:20px;height:20px}.getbtn[hidden],.slab[hidden]{display:none}
+.getapp{z-index:9;grid-template-columns:minmax(0,520px)}.getapp[hidden]{display:none}
+.gethead{display:flex;align-items:center;gap:14px}.gethead img{width:60px;height:60px;border-radius:14px}.gethead h2{margin:0}.gethead p{margin:2px 0 0}
+#getsteps{list-style:none;margin:6px 0;padding:0;display:grid;gap:6px}
+#getsteps li{display:flex;align-items:center;gap:12px;min-height:50px;padding:6px 14px;border-radius:4px;background:rgba(255,255,255,.09);font:500 18px/1.2 var(--txt)}
+#getsteps i{font:700 18px/1 var(--txt);color:var(--turmeric)}#getsteps svg{width:26px;height:26px;flex:none}#getsteps b{font-weight:700;color:#fff}
+@media (orientation:landscape){.getapp{grid-template-columns:minmax(0,540px)}}
+@media (orientation:portrait){.home .me .plate{width:136px;min-width:0}.home .getbtn{width:44px;padding:0;justify-content:center;gap:0;font-size:0}}
