@@ -97,7 +97,7 @@ function landed(g, h, dir) {
   V.aim.copy(dir).multiplyScalar(Math.max(1.2, Math.min(12, h.dist || 4))).add(stage.camera.position);
   if (g.chicken) { stage.fx.egg(V.aim); stage.fx.feathers(V.aim, 10); } else stage.fx.impact(V.aim, 'blood');
   live.hits++;
-  if (plan.kind === 'online') { net.send({ type:'hit', gun:g.id, part:h.part, dist:h.dist, marker:h.marker ?? undefined }); return; }
+  if (plan.kind === 'online') { net.send({ type:'hit', gun:g.id, part:h.part, dist:h.dist, marker:h.marker ?? undefined, who:h.id }); return; }
   // Practice: the friend has a pretend 100 health on this phone.
   if (now() < live.friendBack) return;
   const dmg = damage(g, h.part, h.dist || 4), head = h.part === 'head'; live.friendHp -= dmg;
@@ -213,7 +213,7 @@ function finish(r) {
 }
 
 /* ---------- online ---------- */
-const needIds = () => vision?.setNeedIds((room?.players.length || 0) > 2);
+const needIds = () => vision?.setNeedIds(!room?.open && (room?.players.length || 0) > 2);
 async function connect(opts) {
   if (loading) return; loading = true; ui.toast('Connecting...');
   try {
@@ -246,6 +246,7 @@ function onMessage(m) {
   }
   else if (m.type === 'respawn') { live.dead = false; live.hp = 100; slots.forEach(s => s.ammo = s.gun.mag); h.dead(null); h.hp(100); h.shield(m.shield / 1000); stage.gun.show(true); hold(slot, true); audio.play('respawn'); }
   else if (m.type === 'noid') { if (now() > (live.noidAt || 0)) { live.noidAt = now() + 2500; ui.toast('Hit, but no number seen. Aim at their printed marker.'); } }
+  else if (m.type === 'down') { if (now() > (live.noidAt || 0)) { live.noidAt = now() + 2500; ui.toast('Already down. Find somebody else!'); } }
   else if (m.type === 'friendly') { h.hitmarker('hit'); if (now() > (live.noidAt || 0)) { live.noidAt = now() + 2500; ui.toast(`${m.name} is on your team!`); audio.meme('friendly'); } }
   else if (m.type === 'shielded') { if (now() > (live.noidAt || 0)) { live.noidAt = now() + 1500; ui.toast(`${m.name} is still protected`); } }
   else if (m.type === 'over') {
@@ -256,7 +257,7 @@ function onMessage(m) {
 function teamWon(board) { const s = [0, 0]; board.forEach(p => s[p.team] += p.kills); const t = board.find(p => p.id === joined.id)?.team ?? 0; return s[t] > s[1 - t]; }
 function countdown() {
   const run = live, until = pendingStart; pendingStart = 0; let shown = 9; live.busyUntil = until;
-  const step = () => { if (live !== run) return; const n = Math.ceil((until - now()) / 1000); if (n <= 0) { ui.hud.banner('GO!', 'Nobody is your friend now'); audio.play('wave'); audio.meme('start'); return; } if (n < shown) { shown = n; ui.hud.banner(String(n), 'Spread out'); audio.play('beep'); } setTimeout(step, 100); };
+  const step = () => { if (live !== run) return; const n = Math.ceil((until - now()) / 1000); if (n <= 0) { ui.hud.banner('GO!', room?.open ? 'Shoot anyone you see' : 'Nobody is your friend now'); audio.play('wave'); audio.meme('start'); return; } if (n < shown) { shown = n; ui.hud.banner(String(n), 'Spread out'); audio.play('beep'); } setTimeout(step, 100); };
   step();
 }
 
@@ -325,7 +326,7 @@ function frame(t) {
   ui.hud.scope(live.ads && g.scope && stage.gun.adsAmount > .92 ? g.zoom : null);
   let kind = 'none';
   if (VISION()) {
-    const tg = vision.target; if (tg) { kind = tg.part === 'head' ? 'head' : 'body'; if (plan.kind === 'online' && room?.players.length > 2 && tg.marker != null) { const p = room.players.find(p => p.marker === tg.marker); if (p) { ui.hud.target(p.name); if (room.mode === 'tdm' && p.team === me?.team) kind = 'friend'; } } else ui.hud.target(null); } else ui.hud.target(null);
+    const tg = vision.target; if (tg) { kind = tg.part === 'head' ? 'head' : 'body'; if (plan.kind === 'online' && !room?.open && room?.players.length > 2 && tg.marker != null) { const p = room.players.find(p => p.marker === tg.marker); if (p) { ui.hud.target(p.name); if (room.mode === 'tdm' && p.team === me?.team) kind = 'friend'; } } else ui.hud.target(null); } else ui.hud.target(null);
     if (t > lightAt) { lightAt = t + 500; stage.setLight(vision.brightness ?? .7, false); }
   } else if (solo.aim) kind = solo.aim(stage.camera) || 'none';
   ui.hud.crosshair(toPx(spreadNow()), kind);

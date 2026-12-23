@@ -53,7 +53,7 @@ function handle(ws, raw) {
     if (!room) {
       if (rooms.size >= 500) return send(ws, { type:'error', text:'Server is full. Try again soon' });
       const code = newCode(), pickN = (v, a, d) => a.includes(v) ? v : d;
-      room = { code, socks:new Map(), secrets:new Map(), match:new Match({ mode:pickN(m.mode, ['ffa','tdm'], 'ffa'), limit:pickN(m.limit, [5,10,20], 10), minutes:pickN(m.minutes, [3,5,10], 5) }) };
+      room = { code, socks:new Map(), secrets:new Map(), match:new Match({ mode:pickN(m.mode, ['ffa','tdm'], 'ffa'), open:m.open === true, limit:pickN(m.limit, [5,10,20], 10), minutes:pickN(m.minutes, [3,5,10], 5) }) };
       rooms.set(code, room);
     }
     // A dropped phone comes back to the same seat with its secret.

@@ -24,6 +24,15 @@ test('group game needs a marker and blocks friendly fire', () => {
   assert.equal(m.hit('p0', { gun:'klb56', part:'body', marker:c.marker }), 'friendly');
   assert.equal(m.hit('p0', { gun:'klb56', part:'body', marker:b.marker }), 'hit'); assert.ok(a);
 });
+test('no printing: anyone counts, nobody dies, teams add up', () => {
+  let t = 1e6; const m = new Match({ mode:'tdm', open:true, limit:2, now:() => t }); for (let i = 0; i < 4; i++) m.add('p' + i, 'P' + i).loadout = [{ id:'peek' }];
+  assert.equal(m.start(), null); t += 4000;
+  const shot = (p, who) => { t += 3000; const r = m.hit(p, { gun:'peek', part:'head', dist:3, who }); return r; };
+  assert.equal(shot('p0', 7), 'hit'); assert.equal(m.players.get('p0').kills, 1);
+  t -= 1500; assert.equal(shot('p0', 7), 'down', 'the same person cannot be farmed');
+  assert.equal(m.phase, 'live'); assert.equal(shot('p2', 7), 'hit'); assert.equal(m.phase, 'over', 'team kills are added together');
+  assert.ok([...m.players.values()].every(p => p.alive && p.deaths === 0)); assert.ok(m.drain().filter(e => e.type === 'kill').every(e => e.victim === null));
+});
 test('kill limit and clock end the match', () => {
   const a = game(2, 'ffa', 1); a.m.hit('p0', { gun:'peek', part:'head' }); assert.equal(a.m.phase, 'over');
   const b = game(); b.step(6 * 60000); assert.equal(b.m.phase, 'over');

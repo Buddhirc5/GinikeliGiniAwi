@@ -452,3 +452,6 @@ header h1{display:grid;place-items:center;height:48px;margin-left:-6px;padding:2
 .settings{z-index:9}
 .settings[hidden]{display:none}
 @media (orientation:landscape){.home .gear{top:calc(var(--st) + 12px)}.homebox .plate{margin-right:120px;width:calc(100% - 120px)}}
+/* No-printing rooms have no "Lost" column */
+.tbl.open>div{grid-template-columns:30px minmax(0,1fr) 44px 58px}
+.make .seg + .seg{margin-top:6px}

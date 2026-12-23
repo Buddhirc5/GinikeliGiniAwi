@@ -80,9 +80,9 @@ const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 export function createUI(handlers = {}) {
   const call = (name, ...a) => handlers[name]?.(...a), root = document.getElementById('ui'), html = document.documentElement;
   const mem = { get(k) { try { return JSON.parse(localStorage.getItem('gini.' + k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem('gini.' + k, JSON.stringify(v)); } catch {} } };
-  let screen = '', from = 'home', soundOn = mem.get('sound') !== false, lankaOn = mem.get('lanka') === true, invited = '', slot = 0, tab = 'gun', meId = null, tdm = false;
+  let screen = '', from = 'home', soundOn = mem.get('sound') !== false, lankaOn = mem.get('lanka') === true, invited = '', slot = 0, tab = 'gun', meId = null, tdm = false, open = false;
   let profile = { name:'', loadout:[{ id:'klb56' }, { id:'mama12' }] };
-  const pick = { map:MAPS[0].id, mode:'ffa', limit:'10', minutes:'5' }, kits = {};
+  const pick = { map:MAPS[0].id, ids:'no', mode:'ffa', limit:'10', minutes:'5' }, kits = {};
 
   root.innerHTML = `
 <section class="scr gate" data-scr="gate">${scene('colombo', 'aunty')}
@@ -120,6 +120,7 @@ export function createUI(handlers = {}) {
   <div class="cols">
     <form class="card join" novalidate><h2>Got a code?</h2><div class="row"><input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="ABCD" aria-label="Room code, 4 letters"><button class="slab hot" type="submit"><b>Join</b></button></div></form>
     <div class="card make"><h2>Make a room</h2>
+      ${seg('ids', 'Who can you shoot', [['no', 'No printing', 'Shoot anyone, most kills wins'], ['yes', 'Printed numbers', 'Players get hurt and die']])}
       ${seg('mode', 'Mode', [['ffa', 'All vs all', 'Trust nobody'], ['tdm', 'Two teams', 'Trust half']])}
       <div class="opt"><span>Kills to win</span>${seg('limit', 'Kills to win', [['5', '5'], ['10', '10'], ['20', '20']])}</div>
       <div class="opt"><span>Minutes</span>${seg('minutes', 'Minutes', [['3', '3'], ['5', '5'], ['10', '10']])}</div>
@@ -214,7 +215,7 @@ export function createUI(handlers = {}) {
     practice:() => call('practice'),
     armory() { from = screen; show('armory'); call('armory', true); },
     solo:() => call('solo', { map:pick.map, world:false }), street:() => call('solo', { map:pick.map, world:true }),
-    create:() => call('create', { mode:pick.mode, limit:+pick.limit, minutes:+pick.minutes }),
+    create:() => call('create', { open:pick.ids === 'no', mode:pick.mode, limit:+pick.limit, minutes:+pick.minutes }),
     start:() => call('start'), team:() => call('team'), marker:() => call('marker'), grant:() => call('grant'), again:() => call('again'), home:() => call('home'),
     recenter() { call('recenter'); pause(false); }, resume:() => pause(false), place:() => call('place'),
     sound() { soundOn = !soundOn; mem.set('sound', soundOn); call('sound', soundOn); paintToggles(); }, sound2:() => go.sound(),
@@ -296,17 +297,18 @@ export function createUI(handlers = {}) {
 
   /* ---------- lobby and results ---------- */
   function lobby(st, id, code, url) {
-    meId = id; tdm = st.mode === 'tdm'; const ps = st.players, hostName = ps.find(p => p.id === st.host)?.name || 'the host', isHost = st.host === id;
+    meId = id; tdm = st.mode === 'tdm'; open = !!st.open; const ps = st.players, hostName = ps.find(p => p.id === st.host)?.name || 'the host', isHost = st.host === id;
     $('#l-code').textContent = code; drawQR($('#l-qr'), url);
-    $('#l-rules').textContent = `${tdm ? 'Two teams' : 'All vs all'}, ${st.limit} kills, ${st.minutes} min`;
+    $('#l-rules').textContent = `${open ? 'Shoot anyone, ' : ''}${tdm ? open ? 'two teams' : 'Two teams' : open ? 'no teams' : 'All vs all'}, ${st.limit} kills, ${st.minutes} min`;
     const crew = $('#l-crew'); const few = !tdm && ps.length < 5; crew.classList.toggle('few', few); crew.replaceChildren();
     const row = p => {
-      const li = make('li', `p${tdm ? ` t${p.team}` : ''}${p.id === id ? ' me' : ''}${p.online === false ? ' off' : ''}`); li.append(make('b', 'no', p.marker), make('span', 'nm', p.name));
+      const li = make('li', `p${tdm ? ` t${p.team}` : ''}${p.id === id ? ' me' : ''}${p.online === false ? ' off' : ''}`); li.append(make('b', 'no', open ? ps.indexOf(p) + 1 : p.marker), make('span', 'nm', p.name));
       if (p.id === st.host) { const c = make('span', 'cr'); c.innerHTML = ico('crown'); c.title = 'Host'; li.append(c); } if (p.id === id) { li.setAttribute('aria-label', `${p.name}, you`); if (few) li.append(make('em', '', 'You')); } return li;
     };
     if (tdm) [0, 1].forEach(t => { const h = make('li', `th t${t}`, TEAMS[t]); crew.append(h); }), [0, 1].forEach(t => { const box = make('li', 'tb'), ul = make('ul'); ps.filter(p => p.team === t).forEach(p => ul.append(row(p))); if (!ul.children.length) ul.append(make('li', 'none', 'Nobody yet')); box.append(ul); crew.append(box); });
     else { ps.forEach(p => crew.append(row(p))); if (ps.length < 2) crew.append(make('li', 'none', 'Empty chair. Send the link.')); }
-    $('#l-need').textContent = ps.length > 2 ? 'More than 2 players: print your number and wear it on your chest.' : 'With 2 players nobody needs a printed number.';
+    $('.lobby [data-act=marker]').hidden = open;
+    $('#l-need').textContent = open ? 'No printing. Shoot any person you see. Nobody gets hurt.' : ps.length > 2 ? 'More than 2 players: print your number and wear it on your chest.' : 'With 2 players nobody needs a printed number.';
     $('#l-team').hidden = !tdm;
     const why = ps.length < 2 ? 'Need one more player' : tdm && new Set(ps.map(p => p.team)).size < 2 ? 'Both teams need a player' : '', s = $('#l-start');
     s.hidden = !isHost; s.disabled = !!why; $('span', s).textContent = why || `${ps.length} players ready`;
@@ -314,8 +316,8 @@ export function createUI(handlers = {}) {
   }
   const totals = rows => rows.reduce((s, p) => (s[p.team] += p.kills, s), [0, 0]);
   function table(rows, me, teams) {
-    const t = make('div', 'tbl'); t.setAttribute('role', 'table');
-    const line = (cls, cells) => { const r = make('div', cls); r.setAttribute('role', 'row'); cells.forEach((c, i) => { const e = make('span', ['rk', 'nm', '', '', 'pt'][i], c); e.setAttribute('role', 'cell'); r.append(e); }); return r; };
+    const t = make('div', `tbl${open ? ' open' : ''}`); t.setAttribute('role', 'table');
+    const line = (cls, cells) => { const r = make('div', cls); r.setAttribute('role', 'row'); cells.forEach((c, i) => { if (open && i === 3) return; const e = make('span', ['rk', 'nm', '', '', 'pt'][i], c); e.setAttribute('role', 'cell'); r.append(e); }); return r; };
     t.append(line('hd', ['', 'Player', 'Kills', 'Lost', 'Points'])); rows.forEach((p, i) => t.append(line(`${teams ? `t${p.team} ` : ''}${p.id === me ? 'me' : ''}`, [i + 1, p.name, p.kills, p.deaths, p.score]))); return t;
   }
   function results({ title = '', board, me = meId, mode, solo } = {}) {

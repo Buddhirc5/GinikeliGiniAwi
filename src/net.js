@@ -17,8 +17,8 @@ export function createNet({ onMessage = () => {}, onStatus = () => {} } = {}) {
   const tell = s => { if (s !== status) { status = s; onStatus(s); } };
   const raw = m => { if (ws?.readyState !== 1) return false; ws.send(JSON.stringify(m)); return true; };
 
-  function join({ name, code, mode, limit, minutes, loadout }) {
-    want = { name, code:code ? String(code).trim().toUpperCase() : undefined, mode, limit, minutes, loadout };
+  function join({ name, code, mode, open, limit, minutes, loadout }) {
+    want = { name, code:code ? String(code).trim().toUpperCase() : undefined, mode, open, limit, minutes, loadout };
     const old = keep.get(); seat = want.code && old?.code === want.code ? old : null;       // the page was reloaded
     tries = 0; asked = 0; misses = 0; if (ws?.readyState === 1) hello(); else connect();
   }
