@@ -47,7 +47,7 @@ export function createNet({ onMessage = () => {}, onStatus = () => {} } = {}) {
     if (m.type === 'error' && asked) {                   // the join itself was refused
       asked = 0;
       // A cloud host can run several copies of the server. A fresh line may reach the copy that has our room.
-      if (m.noroom && misses++ < 5) { drop(); clearTimeout(timer); timer = setTimeout(connect, 150 + 200 * misses); return; }
+      if (m.noroom && misses++ < 11) { drop(); clearTimeout(timer); timer = setTimeout(connect, 60 + 25 * misses); return; }
       if (seat) { const typed = want.code === seat.code; seat = null; keep.set(null); want = null; clearTimeout(timer); drop(); tell('lost'); return onMessage({ ...m, text:typed ? m.text : 'That room has closed', gone:true }); }
     }
     onMessage(m);
