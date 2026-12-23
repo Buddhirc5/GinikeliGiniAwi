@@ -40,3 +40,10 @@ Use this text, then add ONE gun line at the end:
 
 - `enemy_drone.png`: Photorealistic render of one fictional combat drone, four rotors, a single glowing orange camera eye, scratched dark teal armour, original design. Three-quarter front view, whole object visible, even studio lighting, plain light grey background, no text, no logo. Square 1:1.
 - `enemy_rooster.png`: Realistic 3D game character, giant angry rooster boss in a tactical vest and aviator sunglasses, standing upright, wings held away from the body, legs apart. Straight front view, full body visible, even studio lighting, plain light grey background, no text. Square 1:1.
+
+## Already available, no prompt needed
+
+- Tuk-tuk, buses, city pictures: PiccoGarage (own project)
+- Grandma character, trees, houses, street props, ground textures, sky: gdgame, branch `claude/dont-drop-grandma` (Poly Haven and MakeHuman, CC0)
+- Pistol, bolt-action rifle, grenade, crates, barrels, gas cylinders: Poly Haven (CC0)
+- Zombies, flying robots, basic sounds: `@netforge/asset-library-files` (check NOTICE for each file before shipping)
