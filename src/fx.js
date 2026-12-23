@@ -108,13 +108,15 @@ export function createFx({ scene, camera }) {
   brass.frustumCulled = false; brass.count = N; brass.visible = false; scene.add(brass);
   const sh = Array.from({ length:N }, () => ({ on:false, p:new THREE.Vector3(), v:new THREE.Vector3(), q:new THREE.Quaternion(), w:new THREE.Vector3(), t:0, s:1, rest:false }));
   _m.makeScale(0, 0, 0); for (let i = 0; i < N; i++) { brass.setMatrixAt(i, _m); brass.setColorAt(i, _c.set(0xd9a441)); }
-  let si = 0, trauma = 0, shakeT = 0, live = 0;
+  let floor = FLOOR, si = 0, trauma = 0, shakeT = 0, live = 0;
   const flash = (p, hex, power) => { light.position.copy(p); light.color.set(hex); glow = Math.max(glow, power); };
   /** Direction from the hit back to the player, lifted a little. */
   const back = p => _n.copy(camera.position).sub(p).normalize();
 
   const fx = {
-    particles:P, shakeQ:new THREE.Quaternion(),
+    particles:P, shakeQ:new THREE.Quaternion(), brass,
+    /** Height of the ground that sparks and cases fall on. */
+    floor(y = FLOOR) { floor = y; P.mat.uniforms.uFloor.value = y; },
     muzzle(power = 1, hex = 0xffb060) { if (!camera) return; _v.set(.1, -.1, -1).applyQuaternion(camera.quaternion).add(camera.position); flash(_v, hex, 5 * power); trauma = Math.min(1, trauma + .05 * power); },
     tracer(from, to, hex = 0xffd890) {
       _v.copy(to).sub(from); const d = _v.length(); if (d < .4) return; const sp = Math.max(70, d / .16); _v.multiplyScalar(sp / d);
@@ -148,6 +150,10 @@ export function createFx({ scene, camera }) {
         P.add(F.star, ADD, x, y, z, 0, 0, 0, .05, .1 * k, .14 * k, 0xffd9a0, .8);
       }
     },
+    /** Somebody else's gun goes off. */
+    bang(p, size = 1) { P.add(F.star, ADD, p.x, p.y, p.z, 0, 0, 0, .06, .2 * size, .3 * size, 0xffd890, 1); P.add(F.glow, ADD, p.x, p.y, p.z, 0, 0, 0, .09, .5 * size, .2 * size, 0xff9a30, .8); },
+    /** Dust under feet and wheels. */
+    dust(x, y, z, size = 1, hex = 0xb09a80, a = .22) { P.add(F.puff, SMOKE, x + rs(.1), y + .06, z + rs(.1), rs(.3), rnd(.1, .4), rs(.3), rnd(.5, 1), .1 * size, .55 * size, hex, a, 1.4, -.05, rnd(0, 6), rs(1)); },
     explosion(p, size = 1) {
       const s = size, x = p.x, y = p.y, z = p.z;
       P.add(F.glow, ADD, x, y, z, 0, 0, 0, .22, 2.6 * s, 1.2 * s, 0xffd9a0, 1);
@@ -199,7 +205,7 @@ export function createFx({ scene, camera }) {
         if (!o.rest) {
           o.v.y -= 9.8 * dt; o.p.addScaledVector(o.v, dt); const w = o.w.length();
           if (w > .01) o.q.premultiply(_q.setFromAxisAngle(_s.copy(o.w).multiplyScalar(1 / w), w * dt));
-          if (o.p.y < FLOOR + .01) { o.p.y = FLOOR + .01; if (Math.abs(o.v.y) < .5) { o.rest = true; o.q.setFromEuler(_e.set(1.571, 0, o.w.y)); } else { o.v.y *= -.38; o.v.x *= .6; o.v.z *= .6; o.w.multiplyScalar(-.55); } }
+          if (o.p.y < floor + .01) { o.p.y = floor + .01; if (Math.abs(o.v.y) < .5) { o.rest = true; o.q.setFromEuler(_e.set(1.571, 0, o.w.y)); } else { o.v.y *= -.38; o.v.x *= .6; o.v.z *= .6; o.w.multiplyScalar(-.55); } }
         }
         const k = o.s * Math.max(0, Math.min(1, (4 - o.t) * 3)); if (o.t > 4) o.on = false;
         brass.setMatrixAt(i, _m.compose(o.p, o.q, _s.set(k, k, k)));

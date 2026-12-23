@@ -60,7 +60,7 @@ export function createPhysics({ floorY = -1.45, boxes = [] } = {}) {
   let acc = 0, alpha = 0;
 
   const api = {
-    world, live,
+    world, live, you,
     /** kind: box(hx,hy,hz) | ball(r) | can(r,h). Bodies are pooled per key. */
     add(key, kind, size, mass, x, y, z, { bounce = false, angular = .25, linear = .05, sleep = false } = {}) {
       let b = free.get(key)?.pop();

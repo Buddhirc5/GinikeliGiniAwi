@@ -1,6 +1,6 @@
 // Keeps the game on the phone, so the installed app opens fast and Solo works on weak or no internet.
 // The page itself always comes from the internet first, so players get every update. Rooms (/ws) are never touched.
-const PAGE = 'gini-page-1', FILES = 'gini-files-1', KEEP = /^\/(assets|mp|ai|models|art|tex|lanka|snd)\//;
+const PAGE = 'gini-page-1', FILES = 'gini-files-1', KEEP = /^\/(assets|mp|ai|models|art|tex|lanka|snd|story)\//;
 const good = r => r && r.status === 200 && r.type === 'basic';
 
 async function store(req, res) {

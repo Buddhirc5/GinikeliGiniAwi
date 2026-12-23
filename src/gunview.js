@@ -543,6 +543,7 @@ export function createGunView({ stage, load, env }) {
     v2.copy(cur.eject).applyQuaternion(rig.quaternion).add(rig.position); puff.add(F.puff, SMOKE, v2.x, v2.y, v2.z, .25, .25, 0, .3, .015, .06, 0xb9b4ac, .16, 3, -.3, 0, 1);
   }
 
+  const step = { phase:0, want:0, n:0, run:0, r:0 };
   const gun = {
     scene, camera, get visible() { return shown && !!cur && !(cur.scoped && a01 > .93 && !insp); },
     get adsAmount() { return a01; }, get ready() { return !!cur && equipT >= equipDur * .8 && !rel; }, get id() { return cur?.id ?? null; }, get reloading() { return !!rel; },
@@ -562,6 +563,8 @@ export function createGunView({ stage, load, env }) {
     reload(seconds = 2) { if (!cur || rel) return; relDur = Math.max(.5, seconds); relT = 0; relStep = 0; rel = cur.cfg.cyl ? 'cyl' : cur.cfg.pump ? 'shells' : cur.cfg.boltAct ? 'bolt' : cur.cfg.tubes ? 'rockets' : 'mag'; },
     setAds(on) { ads = !!on; },
     show(on) { shown = !!on; },
+    /** phase 0..1 over two steps, amount 0..1, run 0..1 */
+    walk(phase, amount, run = 0) { step.phase = phase; step.want = amount; step.run = run; },
     inspect(on) { insp = !!on; inspV = 0; inspTouch = 0; if (on) inspYaw = -.75; },
     inspectDrag(dx) { inspYaw += dx * .011; inspV = dx * .3; inspTouch = 1.2; },
     muzzleWorld(out) { if (!cur) return out.set(.15, -.15, -.6).applyQuaternion(stage.camera.quaternion).add(stage.camera.position); muzzleCam(v2); if (cur.scoped && a01 > .9) v2.set(0, -.03, -.6); return world(v2, out, -v2.z); },
@@ -631,6 +634,10 @@ export function createGunView({ stage, load, env }) {
       pos.lerpVectors(hipP, adsP, a); quat.copy(hipQ).slerp(q2.identity(), a); pos.y -= Math.sin(a * PI) * .012;
       const breathe = Math.sin(time * 1.7), b2 = Math.cos(time * .85); pos.y += breathe * .0016 * sw; pos.x += b2 * .0014 * sw;
       const eq = 1 - clamp(equipT / equipDur, 0, 1), e3 = eq * eq * eq; py -= .26 * e3; rx -= .95 * e3; rz += .5 * e3; ry += .3 * e3; if (equipT - dt < equipDur * .55 && equipT >= equipDur * .55) { S.p.kick(.03); S.z.kick(-.008); }
+      if (step.n > .002 || step.want) {                          // carried along while walking, lowered while sprinting (story)
+        step.n += (step.want - step.n) * (1 - Math.exp(-dt * 9)); step.r += ((rel || shotT < .5 || a > .1 ? 0 : step.run) - step.r) * (1 - Math.exp(-dt * 8));
+        const u = step.phase * PI * 2, k = step.n * lerp(1, .13, a), s2 = Math.sin(u), c2 = Math.cos(u * 2); pos.x += s2 * .009 * k * (1 + step.r); pos.y += c2 * .006 * k * (1 + step.r) - .035 * step.r; pos.z += .03 * step.r; rz += s2 * .016 * k - .1 * step.r; ry += s2 * .012 * k + .5 * step.r; rx += c2 * .01 * k - .22 * step.r;
+      }
       pos.x += px + S.lx.x + S.x.x; pos.y += py + S.ly.x + S.y.x; pos.z += pz + S.z.x;
       const pk = pump * .05 + bBack * .05;
       // Turn round the trigger hand; when aiming, round the rear sight so recoil keeps the sight picture honest.

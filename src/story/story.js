@@ -1,0 +1,330 @@
+// Story mode: walking, driving, people with guns, people without guns, animals and missions in one place.
+import * as THREE from 'three';
+import { createLand, loadStory, height, CAMP, RUINS, YARD } from './land.js';
+import { Human } from './human.js';
+import { Beast, Flock } from './animals.js';
+import { wind, blow } from './wind.js';
+import { createStoryHud } from './hud.js';
+import { CHAPTERS } from './missions.js';
+import { createPhysics, rayBody } from '../physics.js';
+import { resolveGun, damage } from '../../shared/guns.js';
+
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), PI = Math.PI, UP = V(0, 1, 0);
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, rnd = (a, b) => a + Math.random() * (b - a), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), ease = (r, dt) => 1 - Math.exp(-dt * r);
+/** The gangs. see: how far they notice, hit: how well they shoot, dmg: per bullet. */
+const FOE = {
+  thug1:{ hp:85, gun:'klb', burst:[2, 4], hit:.3, dmg:8, near:9, far:30, run:3.9 },
+  thug2:{ hp:70, gun:'smg', burst:[4, 7], hit:.22, dmg:5, near:5, far:17, run:4.7 },
+  thug3:{ hp:120, gun:'shot', burst:[1, 1], hit:.62, dmg:21, near:4, far:11, run:4.1 },
+  boss:{ hp:950, gun:'lmg', burst:[8, 14], hit:.24, dmg:7, near:8, far:32, run:3.3 },
+};
+const GUN = { klb:['gun_klb', .57, 'klb56', 95], smg:['gun_smg', .38, 'bambara', 70], shot:['gun_shot', .62, 'mama12', 900], lmg:['gun_lmg', .67, 'kadala', 85] };
+const PEOPLE = ['thug1', 'thug2', 'thug3', 'boss', 'uncle', 'aunty', 'man', 'man2', 'man3', 'woman', 'woman2'];
+const TUK_Y = .864, TUK = 2.7;
+
+/** Rounded loop of road for the three-wheelers, one point every metre. */
+function loop(x0, x1, z0, z1, back) {
+  const r = 5, p = [], arc = (cx, cz, a) => { for (let i = 0; i <= 6; i++) p.push([cx + Math.cos(a + i / 6 * PI / 2) * r, cz + Math.sin(a + i / 6 * PI / 2) * r]); };
+  arc(x1 - r, z0 + r, -PI / 2); arc(x1 - r, z1 - r, 0); arc(x0 + r, z1 - r, PI / 2); arc(x0 + r, z0 + r, PI); if (back) p.reverse();
+  const out = []; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(l)); for (let k = 0; k < n; k++) out.push([lerp(a[0], b[0], k / n), lerp(a[1], b[1], k / n)]); }
+  return out;
+}
+
+export async function createStory({ stage, audio, motion, play, onEvent, report = () => {} }) {
+  const { scene, camera, fx } = stage, land = await createLand(stage, v => report(v * .55)), { solid, way } = land;
+  let got = 0; const load = (n, base) => (base || loadStory)(n).then(g => { report(.55 + .3 * ++got / 38); return land.lit(g); }), M = {};
+  await Promise.all([...PEOPLE.flatMap(n => [n, n + '-far']), 'cow', 'dog', 'elephant', 'crow', 'bomb', 'drum', 'crate', 'carton', ...Object.values(GUN).map(g => g[0])].map(async n => { M[n] = await load(n); }).concat([load('tuk', stage.loadModel).then(g => { M.tuk = g; }), new THREE.TextureLoader().loadAsync('/story/hide.webp').then(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; M.hide = t; })]));
+  const rest = y => ({ height:(x, z) => Math.max(height(x, z), solid.top(x, z, y)), push:(p, r) => solid.push(p, r) }), group = new THREE.Group(); scene.add(group);
+  const t1 = V(), t2 = V(), t3 = V(), eye = V(), look = V(), q1 = new THREE.Quaternion(), m1 = new THREE.Matrix4(), one = V(1, 1, 1);
+
+  /* ---------- bodies ---------- */
+  const gunFor = k => { const [file, tip] = GUN[k], o = new THREE.Group(), g = M[file].clone(true); g.rotation.y = PI; g.traverse(m => { if (m.isMesh) m.castShadow = true; }); o.add(g); o.userData.tip = tip; return o; };
+  const person = (n, gun, scale = 1) => { const h = new Human({ near:M[n], far:M[n + '-far'], gun:gun ? gunFor(gun) : null, scale }); h.root.visible = false; group.add(h.root); return h; };
+  const foes = []; for (const [n, c] of [['thug1', 4], ['thug2', 3], ['thug3', 3], ['boss', 1]]) for (let i = 0; i < c; i++) { const k = n === 'thug1' && i === 3 ? 'smg' : FOE[n].gun; foes.push({ type:n, h:person(n, k, rnd(.97, 1.03)), kind:FOE[n], gun:k, on:false, dead:false, p:null, t:0 }); }
+  for (const f of foes) f.p = f.h.root.position;
+  report(.9);
+  const folk = {}; for (const [k, n, s] of [['uncle', 'uncle'], ['aunty', 'aunty'], ['kasun', 'man2']]) folk[k] = { key:k, h:person(n, k === 'kasun' ? 'klb' : null, s), on:false, x:0, z:0, yaw:0, speed:0, next:0, burst:0 };
+  const crowd = ['man', 'woman', 'man3', 'woman2', 'man', 'woman', 'uncle', 'man3'].map((n, i) => ({ h:person(n, null, [1, 1, .98, 1.02, 1.04, .96, .95, 1][i]), dir:i % 2 ? 1 : -1, z:[-6.4, 6.4, 42, 54, -6.6, 41.8, 6.6, -6.3][i], x:-40 + i * 11, pace:rnd(1.05, 1.5), stop:0, fear:0, dead:0, speed:0, yaw:0 }));
+  for (const c of crowd) { c.lo = c.z === 6.4 || c.z === 6.6 || c.z > 40 && c.z < 50 ? -44 : -92; c.hi = c.lo === -44 ? 44 : 92; }
+
+  /* ---------- three-wheelers ---------- */
+  const tukAt = (x, z, yaw, hex) => { const g = new THREE.Group(), b = M.tuk.clone(true); b.scale.setScalar(TUK); b.position.y = TUK_Y; b.rotation.y = -PI / 2; b.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.material = o.material.clone(); o.material.color.set(hex); } }); g.add(b); g.position.set(x, 0, z); g.rotation.y = yaw; group.add(g); return { g, b, yaw, v:0, roll:0, steer:0, driver:null, honk:0 }; };
+  const loops = [loop(-52, 52, -2.5, 50.2, false), loop(-48, 48, 2.5, 45.8, true)];
+  const traffic = [0xd23b2f, 0x2f9e58, 0x2c6fc4].map((hex, i) => { const t = tukAt(0, 0, 0, hex); t.way = loops[i % 2]; t.s = [10, 90, 170][i]; t.pace = rnd(6.4, 7.6); t.driver = person(['man3', 'uncle', 'man'][i], null, .97); return t; });
+  const mine = tukAt(-14, -4.3, PI / 2, 0xe0a91c); mine.driver = person('man', null, .97);
+
+  /* ---------- animals ---------- */
+  const beast = (k, x, z, yaw, s = 1) => { const b = new Beast(M[k], k, M.hide); land.lit(b.root); b.root.scale.setScalar(s); b.root.position.set(x, height(x, z), z); b.root.rotation.y = yaw; b.home = [x, z]; b.tx = x; b.tz = z; b.wait = rnd(0, 5); b.v = 0; group.add(b.root); return b; };
+  const beasts = [beast('cow', -18, -31, 1.2), beast('cow', 27, -32, 4), beast('dog', -8, -6.2, 1), beast('dog', 12, 7, 2.4), beast('dog', -70, 26, .4), beast('elephant', -30, -74, PI / 2), beast('elephant', -35, -75.5, PI / 2, .52)];
+  const mother = beasts[5], calf = beasts[6];
+  const birds = [new Flock(M.crow, V(8, .3, -6.2), 5, 5, .2), new Flock(M.crow, V(-30, .3, 30), 5, 7, .2), new Flock(M.crow, V(-22, .25, -88), 5, 8, .2)]; for (const f of birds) { group.add(f.group); for (const b of f.birds) { b.home.y = land.ground(b.home.x, b.home.z, .4) + .1; b.g.position.y = b.home.y; } }
+
+  /* ---------- loose things with real weight ---------- */
+  const near = []; const heaps = [['crate', -84, 15.5], ['crate', -83.4, 16.6], ['carton', -72, 21], ['carton', -71.4, 21.3], ['carton', -71.7, 21.1, 1], ['carton', -64, 31], ['drum', -79, 26], ['drum', -78.2, 26.5], ['drum', -66, 14], ['drum', -86, 31], ['carton', 9, -6], ['carton', 9.6, -6.3], ['carton', 9.3, -6.1, 1], ['drum', 6.2, 7], ['crate', -2.2, -27.5], ['crate', 2.2, -28.6], ['drum', -3, -25.6], ['drum', 3.1, -26], ['drum', CAMP[0] + 5, CAMP[1] + 3], ['drum', CAMP[0] + 5.7, CAMP[1] + 2.6], ['drum', CAMP[0] - 7, CAMP[1] - 5], ['crate', CAMP[0] + 9, CAMP[1] - 4], ['carton', CAMP[0] + 2, CAMP[1] + 9], ['drum', RUINS[0] - 10, RUINS[1] + 1], ['drum', RUINS[0] + 10, RUINS[1] + 3], ['crate', RUINS[0] + 4, RUINS[1] + 9]];
+  for (const o of solid.b) if (o.h > .15 && heaps.some(h => h[1] > o.x0 - 9 && h[1] < o.x1 + 9 && h[2] > o.z0 - 9 && h[2] < o.z1 + 9)) near.push({ min:[o.x0, Math.max(-1, o.low), o.z0], max:[o.x1, o.h, o.z1] });
+  const phys = createPhysics({ floorY:0, boxes:near }), kinds = {}, things = [];
+  for (const k of ['crate', 'carton', 'drum']) {
+    const n = heaps.filter(h => h[0] === k).length; let mesh; M[k].traverse(o => { if (o.isMesh) mesh = o; }); const b = new THREE.Box3().setFromObject(M[k]), c = b.getCenter(V()), s = b.getSize(V()), im = new THREE.InstancedMesh(mesh.geometry, mesh.material, n); im.castShadow = im.receiveShadow = true; im.frustumCulled = false; group.add(im);
+    kinds[k] = { im, half:[s.x / 2, s.y / 2, s.z / 2], fix:new THREE.Matrix4().makeTranslation(-c.x, -c.y, -c.z).multiply(mesh.matrixWorld), mass:{ crate:26, carton:3, drum:34 }[k], n:0 };
+  }
+  for (const [k, x, z, up = 0] of heaps) { const d = kinds[k]; things.push({ k, d, i:d.n++, x, z, up, body:null, hp:40, fuse:0 }); }
+  function stack() { phys.clear(); for (const o of things) { const h = o.d.half; o.hp = 40; o.fuse = 0; o.body = phys.add(o.k, o.k === 'drum' ? 'can' : 'box', o.k === 'drum' ? [h[0], h[1] * 2] : h, o.d.mass, o.x, h[1] + .13 + o.up * h[1] * 2.05, o.z, { sleep:!o.up, angular:.3 }); phys.turn(o.body, o.k === 'drum' ? 0 : (o.x * 7.3) % 3); o.body.onThud = (b, v) => sound('crate', b.position, Math.min(.7, v * .08), o.k === 'carton' ? 1.5 : 1); } }
+
+  /* ---------- the player ---------- */
+  const P = V(), S = { hp:100, vy:0, ground:true, duck:false, eye:1.62, bob:0, speed:0, vx:0, vz:0, mx:0, my:0, sprint:false, hurtAt:-9, dead:0, drive:null, foot:0, jumpT:0, trig:0 }; let T = 0, yaw = 0, score = 0, kills = 0, streak = 0, streakAt = -9, bombs = 3, noise = -99, calm = true, tokens = 0, wayX = 1e9, wayZ = 0, running = false, shame = 0, chapter = 0, stepI = 0, step = null, steps = [], ended = false, goal = null, slowT = 0;
+  const gone = [], fly = [];                                   // timed jobs, thrown bombs
+  const later = (s, f) => gone.push([T + s, f]);
+  function sound(name, p, volume = 1, rate = 1) { t1.subVectors(p, P); const d = Math.hypot(t1.x, t1.z); if (d > 70) return; audio.play(name, { volume:volume / (1 + d * .13), rate, pan:clamp((t1.x * Math.cos(yaw) - t1.z * Math.sin(yaw)) * -1 / Math.max(3, d), -.8, .8) }); }
+  const panOf = p => { const d = Math.max(3, Math.hypot(p.x - P.x, p.z - P.z)); return clamp(-((p.x - P.x) * Math.cos(yaw) - (p.z - P.z) * Math.sin(yaw)) / d, -.8, .8); };
+  /** Eye height from the body itself: bones of somebody off screen are not up to date. */
+  const eyes = (h, out) => out.set(h.root.position.x, h.root.position.y + (h.want.duck > .5 ? 1.02 : 1.6), h.root.position.z);
+  const chest = () => eye.set(P.x, P.y + (S.duck ? .8 : 1.25), P.z);
+  const free = (x, z) => { for (let r = 0; r < 9; r += .8) for (let a = 0; a < (r ? 8 : 1); a++) { const X = x + Math.cos(a * .785) * r, Z = z + Math.sin(a * .785) * r; if (way.free(X, Z)) return [X, Z]; } return [x, z]; };
+
+  const hud = createStoryHud(play, {
+    move(x, y, run) { S.mx = x; S.my = y; S.sprint = !!run; }, look(x, y) { const k = 2.1 / Math.max(innerWidth, innerHeight) * motion.sensitivity; motion.nudge(-x * k, -y * k); S.lookAt = T; },
+    jump() { if (S.drive || S.dead) return; if (S.duck) { duck(false); return; } if (S.ground) { S.vy = 4.7; S.ground = false; } }, duck() { if (!S.drive && !S.dead) duck(!S.duck); },
+    use() { if (!S.dead) useNow?.(); },
+  }); hud.map(solid.b); let useNow = null;
+  function duck(on) { S.duck = on; hud.duck(on); }
+
+  /* ---------- gangs ---------- */
+  /** Brings one in. o: { alert, patrol:[[x,z]..], yaw } */
+  function spawn(type, x, z, o = {}) {
+    const f = foes.find(f => !f.on && !f.dead && f.type === type) || foes.filter(f => !f.on && f.type === type).sort((a, b) => a.t - b.t)[0] || foes.filter(f => !f.on && f.type !== 'boss').sort((a, b) => a.t - b.t)[0]; if (!f) return null; [x, z] = free(x, z);
+    f.h.reset(); const y = land.ground(x, z, .4); f.h.place(x, y, z, o.yaw ?? Math.atan2(P.x - x, P.z - z)); Object.assign(f, { on:true, dead:false, hp:f.kind.hp, alert:!!o.alert, sees:false, seeAt:rnd(0, .2), seen:0, lost:o.alert ? 3 : 0, mode:'hold', tx:x, tz:z, modeT:rnd(.2, .8), cover:null, aimAt:0, left:0, next:0, missed:false, patrol:o.patrol || null, leg:0, yaw:f.h.root.rotation.y, speed:0, stuck:0, boss:type === 'boss', fresh:true, turnTo:null }); f.h.want.low = 1; return f;
+  }
+  function wake(p, r) { for (const f of foes) if (f.on && !f.alert && f.p.distanceTo(p) < r) { f.alert = true; f.modeT = rnd(.1, .6); f.lost = 0; f.seen = 1; } }
+  const alive = () => foes.reduce((n, f) => n + (f.on ? 1 : 0), 0);
+  /** Low walls and crates to hide behind: the box must stand between the two of us. */
+  function findCover(f) {
+    let best = null, bd = 15; for (const o of solid.b) {
+      if (!o.on || o.h < .75 || o.low > .5) continue; const cx = (o.x0 + o.x1) / 2, cz = (o.z0 + o.z1) / 2; if (Math.abs(cx - f.p.x) > 14 + o.x1 - cx || Math.abs(cz - f.p.z) > 14 + o.z1 - cz) continue; const gy = height(cx, cz); if (o.h - gy < .7) continue;
+      const w = o.x1 - o.x0, d = o.z1 - o.z0; if (w * d > 60) continue; const dx = cx - P.x, dz = cz - P.z, l = Math.hypot(dx, dz); if (l < 6 || l > f.kind.far * 1.25) continue;
+      let x, z; if (Math.abs(dx) * d > Math.abs(dz) * w) { x = dx > 0 ? o.x1 + .55 : o.x0 - .55; z = clamp(f.p.z, o.z0 + .2, o.z1 - .2); } else { z = dz > 0 ? o.z1 + .55 : o.z0 - .55; x = clamp(f.p.x, o.x0 + .2, o.x1 - .2); }
+      const go = Math.hypot(x - f.p.x, z - f.p.z); if (go > bd || !way.free(x, z) || foes.some(g => g !== f && g.on && Math.hypot(g.tx - x, g.tz - z) < 1.1)) continue; bd = go; best = { x, z, low:o.h - gy < 1.35 };
+    } return best;
+  }
+  function decide(f, d) {
+    f.aimAt = 0; f.left = 0; f.cover = null; const k = f.kind;
+    if (f.lost > 2.5 || d > k.far) { f.mode = 'advance'; f.modeT = rnd(1.2, 2.6); return; }
+    if (d < k.near * .6 && Math.random() < .6) { f.mode = 'back'; f.modeT = rnd(.8, 1.4); return; }
+    const c = !f.boss && Math.random() < .72 && findCover(f); if (c) { f.mode = 'go'; f.tx = c.x; f.tz = c.z; f.cover = c; f.modeT = 5; return; }
+    if (Math.random() < .5) { const s = Math.random() < .5 ? 1 : -1, a = Math.atan2(P.x - f.p.x, P.z - f.p.z) + s * rnd(1.1, 1.8), l = rnd(1.8, 4.5), x = f.p.x + Math.sin(a) * l, z = f.p.z + Math.cos(a) * l; if (way.free(x, z) && way.free((x + f.p.x) / 2, (z + f.p.z) / 2)) { f.mode = 'go'; f.tx = x; f.tz = z; f.modeT = 3; return; } }
+    f.mode = 'hold'; f.modeT = rnd(1.6, 3.2);
+  }
+  function foeShot(f, d) {
+    const h = f.h; h.fire(); h.muzzle(t1); fx.bang(t1, f.gun === 'shot' ? 1.5 : 1); audio.gun(GUNS[f.gun], .62 / (1 + d * .055), false, panOf(f.p)); f.left--; f.next = T + GUN[f.gun][3] / 1000;
+    const k = f.kind, move = S.drive ? 2.4 : clamp(S.speed / 4, 0, 1.5), odds = k.hit * .72 * hard * clamp(13 / d, .3, 1.25) * (1 - .42 * Math.min(1, move)) * (S.duck ? .7 : 1) * (S.drive ? .55 : 1); chest(); t2.copy(eye);
+    const hit = f.missed && Math.random() < odds && land.sight(t1, eye); f.missed = true;                                   // the first bullet always goes past you
+    if (!hit) { t2.x += rnd(-1, 1) * (1 + d * .04); t2.y += rnd(-.5, .9); t2.z += rnd(-1, 1) * (1 + d * .04); t3.subVectors(t2, t1).normalize(); const r = solid.ray(t1, t3, 60); t2.copy(t1).addScaledVector(t3, r); if (r < 58) fx.impact(t2, 'dust'); }
+    fx.tracer(t1, t2); if (hit) hurt(Math.round(k.dmg * (.7 + hard * .2) * (f.gun === 'shot' ? clamp(9 / d, .35, 1.2) : 1) * rnd(.85, 1.15)), f.p);
+  }
+  function foeStep(f, dt) {
+    const h = f.h, p = f.p, w = h.want, dx = P.x - p.x, dz = P.z - p.z, d = Math.hypot(dx, dz), k = f.kind; let speed = 0, face = f.yaw, aim = 0;
+    if ((f.seeAt -= dt) < 0) {
+      f.seeAt = .22 + d * .003; const a = Math.abs(wrap(Math.atan2(dx, dz) - f.yaw)); f.sees = false;
+      if (!S.dead && d < (f.alert ? 62 : S.duck ? 15 : 27) && (f.alert || a < 1.05 || d < 3.5)) { eyes(h, t1); chest(); eye.y += .2; f.sees = land.sight(t1, eye); }
+      if (f.sees && !f.alert) { f.seen += .22 * (d < 10 ? 3 : 1.1); if (f.seen > 1) { f.alert = true; wake(p, 16); decide(f, d); f.modeT = Math.min(f.modeT, .6); } }
+    }
+    f.lost = f.sees ? 0 : f.lost + dt; f.modeT -= dt;
+    if (!f.alert) {                                                // nothing going on: walk the round
+      if (f.patrol) { const [x, z] = f.patrol[f.leg % f.patrol.length], l = Math.hypot(x - p.x, z - p.z); if (l < .8) { if (f.modeT < 0) { if (f.rest) { f.leg++; f.rest = 0; f.modeT = 9; } else { f.rest = 1; f.modeT = rnd(1.5, 4); } } } else { speed = 1.35; face = Math.atan2(x - p.x, z - p.z); if (f.modeT < -14) f.leg++; } }
+      else if (f.modeT < 0) { f.modeT = rnd(3, 7); f.turnTo = f.yaw + rnd(-1.1, 1.1); } if (f.turnTo != null && !speed) face = f.turnTo;
+    } else {
+      const to = Math.atan2(dx, dz); face = to;
+      if (f.modeT < 0) { if (f.mode === 'hide') { f.mode = 'peek'; f.modeT = rnd(1.8, 3); f.aimAt = 0; } else if (f.mode === 'peek' && Math.random() < .6 && f.sees) { f.mode = 'hide'; f.modeT = rnd(.7, 1.7); } else decide(f, d); }
+      if (f.mode === 'advance' || f.mode === 'back') { if (way.step(p.x, p.z, t1, f.mode === 'back' ? -1 : 1)) { f.mvx = t1.x; f.mvz = t1.z; speed = k.run; } else if (way.at(p.x, p.z) === 65535) { f.mvx = dx / d; f.mvz = dz / d; speed = k.run; } if (f.mode === 'advance' && f.sees && d < k.far * .8 && f.modeT < 1.2) decide(f, d); }
+      else if (f.mode === 'go') { const x = f.tx - p.x, z = f.tz - p.z, l = Math.hypot(x, z); if (l < .35) { if (f.cover) { f.mode = 'hide'; f.modeT = rnd(.3, 1); } else { f.mode = 'hold'; f.modeT = rnd(1.4, 2.6); } } else { f.mvx = x / l; f.mvz = z / l; speed = k.run; } }
+      else if (f.mode === 'peek' && f.cover && !f.sees && f.modeT < 1.6) decide(f, d);
+      const canShoot = f.sees && !S.dead && d < k.far * 1.35 && f.mode !== 'hide' && (speed === 0 || f.boss || d < 12);
+      if (canShoot) { aim = 1; if (!f.aimAt) f.aimAt = T + rnd(.45, .85) * (f.fresh ? 1.5 : 1); if (T > f.aimAt && !f.left && T > f.next) { if (tokens < (hard < 1 ? 2 : 3)) { f.left = Math.round(rnd(...k.burst)); f.fresh = false; } else f.next = T + .3; } if (f.left > 0) { tokens++; if (T > f.next && Math.abs(wrap(to - f.yaw)) < .35) { foeShot(f, d); if (!f.left) f.next = T + rnd(.7, 1.5) * (f.gun === 'shot' ? 1.3 : 1); } } } else { f.left = 0; if (!f.sees) f.aimAt = 0; }
+      if (speed && !aim) face = Math.atan2(f.mvx, f.mvz);
+      if (speed) {                                                   // keep apart, slide round corners
+        for (const g of foes) if (g !== f && g.on) { const x = p.x - g.p.x, z = p.z - g.p.z, l = x * x + z * z; if (l < 1.2 && l > 1e-4) { const q = .5 / Math.sqrt(l); f.mvx += x * q; f.mvz += z * q; } }
+        const l = Math.hypot(f.mvx, f.mvz) || 1; f.mvx /= l; f.mvz /= l; if (aim) speed = Math.min(speed, 2.6);
+      }
+    }
+    if (speed && !f.alert) { f.mvx = Math.sin(face); f.mvz = Math.cos(face); }
+    f.speed += (speed - f.speed) * ease(7, dt); f.yaw += clamp(wrap(face - f.yaw), -dt * 9, dt * 9);
+    if (f.speed > .05 && f.mvx !== undefined) { const ox = p.x, oz = p.z; t1.copy(p); t1.x += f.mvx * f.speed * dt; t1.z += f.mvz * f.speed * dt; solid.push(t1, .32, p.y, .52); p.x = t1.x; p.z = t1.z; if (speed) { f.stuck = Math.hypot(p.x - ox, p.z - oz) < f.speed * dt * .3 ? f.stuck + dt : 0; if (f.stuck > .7) { f.stuck = 0; if (f.alert) { f.mode = 'advance'; f.modeT = 1.5; } else f.leg++; } } }
+    const g = land.ground(p.x, p.z, p.y); p.y += (g - p.y) * ease(12, dt); h.root.rotation.y = f.yaw;
+    const covered = f.mode === 'hide', low = covered || f.mode === 'peek' && f.cover?.low; w.aim = aim; w.low = 1 - aim; w.duck = covered ? 1 : low && f.sees === false ? .6 : 0; if (aim) { eyes(h, t1); chest(); h.pitch = -Math.atan2(eye.y - t1.y, d); }
+    const back = f.mvx !== undefined && f.mvx * Math.sin(f.yaw) + f.mvz * Math.cos(f.yaw) < -.3; const seen = inView(p, 1.5); h.update(dt, back ? -f.speed : f.speed, { far:d > 17, skip:!seen || d > 120 });
+  }
+  const inView = (p, r) => { const x = p.x - camera.position.x, z = p.z - camera.position.z; return x * x + z * z < 40 || x * look.x + z * look.z > -r; };
+  function killFoe(f, dir, head, how) {
+    f.on = false; f.dead = true; f.t = T; const push = t2.copy(dir).multiplyScalar(how === 'boom' ? 6.5 : how === 'tuk' ? 7 : head ? 2.4 : 3.1).setY(how ? 3.4 : .7); f.h.root.visible = true; f.h.die(push.clone(), head, rest(f.p.y)); kills++;
+    streak = T - streakAt < 4.5 ? streak + 1 : 1; streakAt = T; const pts = (f.boss ? 1000 : 100) + (head ? 50 : 0) + (streak > 1 ? 25 * streak : 0); score += pts; if (kills % 4 === 0 && bombs < 3) { bombs++; onEvent({ type:'bombs', n:bombs }); }
+    onEvent({ type:'kill', kills, score, points:pts, head, streak, text:f.boss ? 'Red Sarong is down' : head ? 'Headshot' : how === 'boom' ? 'Blown up' : how === 'tuk' ? 'Hit by a three-wheeler' : 'Gang man down' });
+    sound('kill', f.p, .4); wake(f.p, 13);
+  }
+  function hitFoe(f, dmg, dir, part, how) { if (!f.on) return false; f.hp -= dmg; f.h.hit(); if (!f.alert) { f.alert = true; decide(f, 10); } wake(f.p, 18); f.fresh = false; if (f.boss) step?.boss?.(f); if (f.hp > 0) return false; killFoe(f, dir, part === 'head', how); return true; }
+
+  /* ---------- player gets hurt ---------- */
+  let hard = 1;
+  function hurt(n, from) {
+    if (S.dead || ended) return; S.hp = Math.max(0, S.hp - n); S.hurtAt = T; onEvent({ type:'hurt', hp:S.hp }); if (from) hud.hurtFrom(wrap(yaw - Math.atan2(from.x - P.x, from.z - P.z))); if (S.hp <= 0) lose('They got you. Have some tea and try again.');
+  }
+  function lose(text) { if (S.dead || ended) return; S.dead = .001; leaveTuk(); hud.use(''); hud.hush(); S.mx = S.my = 0; onEvent({ type:'dead', text }); later(3.4, () => { restart(); onEvent({ type:'back', hp:100 }); }); }
+
+  /* ---------- explosions ---------- */
+  function explode(p, r = 6, by) {
+    p = p.clone(); fx.explosion(p, r / 3.4); sound('boom', p, 1.7); noise = T; phys.blast(p.x, p.y, p.z, r * 1.2, 9); const mine = Math.hypot(P.x - p.x, P.z - p.z); fx.shake(clamp(1.4 - mine / 22, 0, 1)); if (mine < r) hurt(Math.round(70 * (1 - mine / r)), p); wake(p, 50); for (const b of birds) b.scare(p);
+    for (const f of foes) if (f.on) { const d = f.p.distanceTo(p); if (d < r) hitFoe(f, 190 * (1 - d / r * .75) * (f.boss ? .9 : 1), t3.subVectors(f.p, p).setY(0).normalize().clone(), 'body', 'boom'); }
+    for (const o of things) if (o !== by && o.body && o.k === 'drum' && !o.fuse && o.body.position.distanceTo(p) < r) o.fuse = rnd(.12, .4); for (const c of crowd) if (!c.dead && c.h.root.position.distanceTo(p) < r * .5) downed(c, t3.subVectors(c.h.root.position, p).setY(0).normalize()); step?.blast?.(p, r);
+  }
+  function burst(o) { const p = V().copy(o.body.position); phys.remove(o.body); o.body = null; o.fuse = 0; explode(p, 5.5, o); }
+  function downed(c, dir) { c.dead = T; c.h.die(V(dir.x * 2, .6, dir.z * 2), false, rest(c.h.root.position.y)); shame++; score = Math.max(0, score - 200); if (shame >= 3) lose('You hurt your own people. Aim at the gang only.'); else onEvent({ type:'warn', text:'That was not the gang! Protect the people.' }); }
+
+  /* ---------- bullets ---------- */
+  function trace(o, d, fat) {
+    let best = solid.ray(o, d, 140), what = best < 139.9 ? 'wall' : null, who = null, part = 'prop';
+    for (const f of foes) if (f.on) { t1.subVectors(f.p, o); const b = t1.x * d.x + t1.z * d.z; if (b < -2 || b > best + 2) continue; const t = f.h.ray(o, d, fat * Math.min(1, b / 9)); if (t >= 0 && t < best) { best = t; what = 'foe'; who = f; part = f.h.part; } }
+    for (const c of crowd) if (!c.dead && c.h.root.visible) { const t = c.h.ray(o, d); if (t >= 0 && t < best) { best = t; what = 'man'; who = c; part = 'prop'; } }
+    for (const k in folk) if (folk[k].on) { const t = folk[k].h.ray(o, d); if (t >= 0 && t < best) { best = t; what = 'friend'; who = folk[k]; part = 'prop'; } }
+    for (const b of beasts) if (!b.fall && b.root.visible) { const t = b.ray(o, d); if (t >= 0 && t < best) { best = t; what = 'beast'; who = b; part = 'prop'; } }
+    for (const x of things) if (x.body) { const h = x.d.half, t = rayBody(o, d, x.body, h[0], h[1], h[2]); if (t >= 0 && t < best) { best = t; what = 'thing'; who = x; part = 'prop'; } }
+    for (const t0 of [...traffic, mine]) { if (S.drive === t0) continue; const p = t0.g.position; tmp.position.x = p.x; tmp.position.y = .85; tmp.position.z = p.z; tmp.quaternion.setFromAxisAngle(yAxis, t0.yaw); const t = rayBody(o, d, tmp, .6, .8, 1.3); if (t >= 0 && t < best) { best = t; what = 'tuk'; who = t0; part = 'prop'; } }
+    return { t:best, what, who, part };
+  }
+  const tmp = phys.add('tmp', 'box', [.1, .1, .1], 1, 0, -50, 0), yAxis = tmp.position.clone(); yAxis.set(0, 1, 0); phys.remove(tmp);
+  const GUNS = Object.fromEntries(Object.entries(GUN).map(([k, g]) => [k, resolveGun(g[2])]));
+
+  /* ---------- driving ---------- */
+  function enterTuk(t) { S.drive = t; duck(false); motion.face(t.yaw - PI, -.24); S.lookAt = -9; S.arm = 0; hud.drive(true); stage.gun.show(false); onEvent({ type:'drive', on:true }); audio.play('rack', { volume:.4 }); }
+  function leaveTuk() { if (!S.drive) return; const t = S.drive; S.drive = null; t.driver.root.visible = false; hud.drive(false); audio.engine(null); t.v = 0; if (!S.dead) stage.gun.show(true); onEvent({ type:'drive', on:false }); const s = Math.sin(t.yaw + PI / 2), c = Math.cos(t.yaw + PI / 2); P.set(t.g.position.x + s * 1.35, 0, t.g.position.z + c * 1.35); solid.push(P, .35, 0); P.y = land.ground(P.x, P.z, .5); S.vy = 0; }
+  function driveStep(t, dt) {
+    const gas = S.my, top = 12.5; t.v += (gas > .05 ? (top * gas - t.v) * (t.v < top * gas ? .75 : .5) : gas < -.05 ? (t.v > .4 ? -9 : (-3.4 + -t.v) * 1.4) : -t.v * .55) * dt; t.steer += (S.mx - t.steer) * ease(7, dt); const s = Math.abs(t.v), turn = -t.steer * lerp(1.5, .62, s / top) * clamp(s / 2.6, 0, 1) * Math.sign(t.v || 1) * dt; t.yaw += turn; motion.nudge(turn, 0);
+    const p = t.g.position, fx0 = Math.sin(t.yaw), fz = Math.cos(t.yaw); p.x += fx0 * t.v * dt; p.z += fz * t.v * dt; let bump = 0;
+    for (const k of [.85, -.75]) { t1.set(p.x + fx0 * k, 0, p.z + fz * k); const x = t1.x, z = t1.z; if (solid.push(t1, .68, .1) || onWater(t1)) { p.x += t1.x - x; p.z += t1.z - z; bump = Math.max(bump, Math.hypot(t1.x - x, t1.z - z)); } }
+    if (bump > .001) { const into = Math.min(1, bump / Math.max(.01, s * dt)); if (s > 4 && into > .35) { sound('crash', p, clamp(s / 9, .3, 1)); fx.shake(.5); hurt(Math.round(s > 9 ? 9 : 0)); } t.v *= 1 - into * .8; }
+    p.y += (Math.max(height(p.x, p.z), curb(p.x, p.z)) - p.y) * ease(9, dt); t.roll += (t.steer * s * .011 - t.roll) * ease(5, dt); t.g.rotation.set(Math.sin(T * 23) * .0025 * s * .4 - (gas * .02) * clamp(1 - s / 9, 0, 1), t.yaw, t.roll, 'YXZ'); audio.engine(clamp(s / top, 0, 1) * .85 + Math.abs(gas) * .15);
+    if (s > 3 && Math.random() < s * dt * 1.6) fx.dust(p.x - fx0 * 1.2, p.y, p.z - fz * 1.2, 1.5, p.z < -50 ? 0xa8764c : 0xa39a8c, p.z < -50 ? .3 : .12);
+    for (const f of foes) if (f.on && s > 4.2 && Math.hypot(f.p.x - p.x - fx0 * .6, f.p.z - p.z - fz * .6) < 1.25) { hitFoe(f, 999, t3.set(fx0, 0, fz).clone(), 'body', 'tuk'); sound('crash', p, .5); t.v *= .8; }
+    for (const o of things) if (o.body) { const x = o.body.position.x - p.x, z = o.body.position.z - p.z; if (x * x + z * z < 2 && o.body.position.y < 1.2) { const l = Math.hypot(x, z) || 1; phys.kick(o.body, x / l * (1 + s * .5), .6 + s * .12, z / l * (1 + s * .5), 2); t.v *= 1 - o.d.mass * .004; } }
+    P.set(p.x, p.y, p.z); S.speed = s; sit(t.driver, t, dt, 3, true);
+    // the camera hangs behind on an arm; the arm gets shorter at a wall
+    if (T - S.lookAt > 1.6 && s > 3) motion.nudge(wrap(t.yaw - yaw) * ease(2.2, dt), (-.24 - Math.asin(look.y)) * ease(2, dt));
+    eye.set(p.x, p.y + 1.5, p.z); t2.copy(look).multiplyScalar(-1); const far = 5.3 + s * .1, wall = Math.max(1.2, Math.min(far, solid.ray(eye, t2, far + .3) - .3)); S.arm = (S.arm || far) + (wall - (S.arm || far)) * (wall < S.arm ? 1 : ease(4, dt)); camera.position.copy(eye).addScaledVector(t2, S.arm); camera.position.y = Math.max(camera.position.y, p.y + .5) + Math.sin(T * 21) * .006 * Math.min(1, s / 5);
+  }
+  const curb = (x, z) => { const g = solid.top(x, z, .3); return Math.max(onPave(x, z) ? .12 : 0, g); }, onPave = (x, z) => z > -26 && z < 74 && ((z < -5) || (z > 5 && z < 43.5) || z > 52.5) && Math.abs(Math.abs(x) - 50) > 4 && Math.abs(x) > 4 && Math.abs(x) < 96;
+  /** Stops at the edge of the canal. */
+  const onWater = p => { if (p.z > -35.4 || p.z < -48.6 || Math.abs(p.x) < 3) return false; if (Math.abs(p.x) < 3.6) { p.x = Math.sign(p.x) * 2.95; return true; } p.z = p.z > -42 ? -35.4 : -48.6; return true; };
+
+  /* ---------- people without guns ---------- */
+  function crowdStep(c, dt) {
+    const h = c.h, p = h.root.position, d = Math.hypot(p.x - P.x, p.z - P.z), w = h.want; if (c.dead) { h.update(dt, 0, { skip:!inView(p, 2) || d > 80 }); if (T - c.dead > 14 && !inView(p, 2)) placeWalker(c); return; }
+    let speed = c.pace; if (T - noise < .3 && d < 45) c.fear = Math.max(c.fear, rnd(6, 10)); if (c.fear > 0) { c.fear -= dt; if (d < 13 || c.fear < 3.5) speed = 0; else { speed = 4.3; if (T - noise < .3) c.dir = Math.sign(p.x - P.x) || 1; } } else if (c.stop > 0) { c.stop -= dt; speed = 0; } else if (Math.random() < dt * .03) c.stop = rnd(2, 6);
+    const scared = c.fear > 0 && speed === 0; w.duck = w.cover = scared ? 1 : 0; w.talk = c.stop > 0 && d < 12 ? .6 : 0; if (S.drive && d < 5 && !scared) speed = 4;
+    c.speed += (speed - c.speed) * ease(5, dt); const face = c.stop > 0 && d < 6 ? Math.atan2(P.x - p.x, P.z - p.z) : c.dir > 0 ? PI / 2 : -PI / 2; c.yaw += clamp(wrap(face - c.yaw), -dt * 4, dt * 4); p.x += c.dir * c.speed * dt; p.z += (c.z - p.z) * dt * .7; solid.push(p, .3, p.y, .52);
+    if (d < .75) { p.x += (p.x - P.x) * .1; p.z += (p.z - P.z) * .1; } if (p.x > c.hi || p.x < c.lo) { c.dir *= -1; p.x = clamp(p.x, c.lo, c.hi); } p.y += (land.ground(p.x, p.z, p.y) - p.y) * ease(10, dt) + (onPave(p.x, p.z) ? Math.max(0, .12 - p.y) * ease(10, dt) : 0); h.root.rotation.y = c.yaw; h.look = clamp(wrap(Math.atan2(P.x - p.x, P.z - p.z) - c.yaw), -.9, .9) * (d < 7 ? 1 : 0); h.update(dt, c.speed, { far:d > 14, skip:!inView(p, 1.5) || d > 85 });
+  }
+  function placeWalker(c) { const x = clamp(P.x + (Math.random() < .5 ? -1 : 1) * rnd(25, 50), c.lo + 1, c.hi - 1), [X, Z] = free(x, c.z); c.h.reset(); c.h.place(X, .12, Z, c.dir > 0 ? PI / 2 : -PI / 2); c.dead = 0; c.fear = 0; c.yaw = c.h.root.rotation.y; }
+  function folkStep(n, dt) {
+    if (!n.on) return; const h = n.h, p = h.root.position, d = Math.hypot(p.x - P.x, p.z - P.z), w = h.want, speaking = hud.speaker === { uncle:'Uncle', aunty:'Aunty', kasun:'Kasun' }[n.key]; let speed = 0, face = d < 9 ? Math.atan2(P.x - p.x, P.z - p.z) : n.yaw; w.talk = speaking ? 1 : 0;
+    if (n.key === 'kasun') {                                       // your friend walks with you and shoots back
+      if (S.drive) { h.root.visible = false; h.update(dt, 0, { skip:true }); p.set(P.x - Math.sin(S.drive.yaw) * 2.6, P.y, P.z - Math.cos(S.drive.yaw) * 2.6); return; }
+      let foe = null, fd = 26; for (const f of foes) if (f.on && f.alert) { const l = f.p.distanceTo(p); if (l < fd) { fd = l; foe = f; } } if (n.foeT === undefined || (n.foeT -= dt) < 0) { n.foeT = .35; n.can = false; if (foe) { eyes(h, t1); eyes(foe.h, t2); n.can = land.sight(t1, t2); } }
+      if (d > (foe ? 9 : 4.2)) { if (way.step(p.x, p.z, t1)) { n.mx = t1.x; n.mz = t1.z; speed = d > 9 ? 5.2 : 2.6; } if (d > 55) { const [x, z] = free(P.x - Math.sin(yaw) * 5, P.z - Math.cos(yaw) * 5); p.set(x, land.ground(x, z, .5), z); } }
+      const aim = foe && n.can && !speed; if (speed) face = Math.atan2(n.mx, n.mz); if (aim) { face = Math.atan2(foe.p.x - p.x, foe.p.z - p.z); if (T > n.next) { if (n.burst <= 0) n.burst = 3; n.burst--; n.next = T + (n.burst ? .1 : rnd(1, 1.9)); h.fire(); h.muzzle(t1); fx.bang(t1); eyes(foe.h, t2); t2.y -= .3; audio.gun(GUNS.klb, .5 / (1 + d * .06), false, panOf(p)); t2.x += rnd(-.5, .5); t2.z += rnd(-.5, .5); fx.tracer(t1, t2); if (Math.random() < .2) hitFoe(foe, 16, t3.set(Math.sin(face), 0, Math.cos(face)).clone(), 'body'); } }
+      w.aim = aim ? 1 : 0; w.low = 1 - w.aim; if (speed) { p.x += n.mx * speed * dt; p.z += n.mz * speed * dt; solid.push(p, .32, p.y, .52); p.y += (land.ground(p.x, p.z, p.y) - p.y) * ease(12, dt); }
+    } else if (T - noise < 5 && alive()) { w.duck = w.cover = 1; w.talk = 0; } else w.duck = w.cover = 0;
+    if (d < .7 && d > .01) { const x = (P.x - p.x) / d, z = (P.z - p.z) / d, side = (S.vx * z - S.vz * x) >= 0 ? 1 : -1, k = (.7 - d) * .5; P.x += (x + z * side * 1.6) * k; P.z += (z - x * side * 1.6) * k; }   // you slip past a friend
+    n.speed += (speed - n.speed) * ease(7, dt); h.root.rotation.y += clamp(wrap(face - h.root.rotation.y), -dt * 7, dt * 7); h.update(dt, n.speed, { far:d > 15, skip:!inView(p, 1.5) || d > 90 });
+  }
+  function put(key, x, z, a) { const n = folk[key]; n.on = true; n.h.reset(); [n.x, n.z] = [x, z]; n.yaw = a; n.h.place(x, Math.max(land.ground(x, z, .3), onPave(x, z) ? .12 : 0), z, a); if (key === 'kasun') n.h.want.low = 1; return n; }
+
+  function trafficStep(t, dt) {
+    const w = t.way, n = w.length; let want = t.pace; const i = Math.floor(t.s) % n, p = t.g.position, rx = -Math.cos(t.yaw) * (t.side || 0), rz = Math.sin(t.yaw) * (t.side || 0); for (let k = 3; k < 9; k += 2) { const q = w[(i + k) % n], x = q[0] + rx, z = q[1] + rz; if (Math.hypot(x - P.x, z - P.z) < (S.drive ? 2.4 : 1.6)) want = 0; for (const o of traffic) if (o !== t && Math.hypot(x - o.g.position.x, z - o.g.position.z) < 2.2) want = 0; if (S.drive !== mine && Math.hypot(x - mine.g.position.x, z - mine.g.position.z) < 1.5) want = 0; for (const f of foes) if (f.on && Math.hypot(x - f.p.x, z - f.p.z) < 1.7) want = 0; }
+    if (alive() && !calm && Math.hypot(w[(i + 14) % n][0] - fightX, w[(i + 14) % n][1] - fightZ) < 24) want = 0;                                // nobody drives into a gunfight
+    if (want === 0 && Math.hypot(p.x - P.x, p.z - P.z) < 9 && !alive() && T > t.honk) { t.honk = T + rnd(2.5, 5); sound('horn', p, 1, rnd(.94, 1.06)); }
+    t.held = want ? 0 : (t.held || 0) + dt; if (t.held > 4 && calm) { t.held = 0; t.pass = T + 5; } const over = T < (t.pass || 0) ? 2.3 : 0; t.side = (t.side || 0) + clamp(over - (t.side || 0), -1.6 * dt, 1.6 * dt); if (over && t.side < 1.9 && !want) want = .5;   // round whatever stands in the way
+    t.v += clamp(want - t.v, -9 * dt, 2.6 * dt); t.s = (t.s + t.v * dt) % n; const a = w[Math.floor(t.s) % n], b = w[(Math.floor(t.s) + 1) % n], c = w[(Math.floor(t.s) + 3) % n], f = t.s % 1; const x = lerp(a[0], b[0], f), z = lerp(a[1], b[1], f), y0 = Math.atan2(c[0] - x, c[1] - z), dy = wrap(y0 - t.yaw); t.yaw += dy * ease(8, dt); p.set(x - Math.cos(t.yaw) * t.side, 0, z + Math.sin(t.yaw) * t.side); t.g.rotation.set(Math.sin(T * 24 + t.pace) * .003, t.yaw, clamp(-dy * t.v * .04, -.06, .06), 'YXZ');
+    const d = Math.hypot(p.x - P.x, p.z - P.z), seen = d < 130 && inView(p, 3); t.g.visible = seen; sit(t.driver, t, dt, d, seen);
+  }
+  function sit(h, t, dt, d, seen) { h.want.sit = h.want.wheel = 1; const p = t.g.position, s = Math.sin(t.yaw), c = Math.cos(t.yaw); h.root.position.set(p.x + s * SEAT[0] + c * SEAT[2], p.y + SEAT[1], p.z + c * SEAT[0] - s * SEAT[2]); h.root.rotation.y = t.yaw; h.update(dt, 0, { far:d > 10, skip:!seen || d > 60 }); }
+  const SEAT = [.1, .24, 0];
+
+  function beastStep(b, dt) {
+    const p = b.root.position, d = Math.hypot(p.x - P.x, p.z - P.z), dog = b.kind === 'dog'; if (d > 95) { b.root.visible = false; return; } b.root.visible = inView(p, 4);
+    let v = 0; const scared = T - noise < 1 && d < 30 && !b.wild;
+    if (b.wild) { const a = Math.atan2(P.x - p.x, P.z - p.z); b.tx = P.x; b.tz = P.z; v = 6; b.trunk = 1; if (d < 2.6 && !S.dead) { hurt(200, p); } void a; }
+    else if (b.fall) v = 0; else if (scared && b.kind !== 'elephant') { b.tx = p.x + (p.x - P.x) / d * 14; b.tz = p.z + (p.z - P.z) / d * 14; b.wait = 0; b.rush = T + 5; }
+    const x = b.tx - p.x, z = b.tz - p.z, l = Math.hypot(x, z);
+    if (!b.wild) { if (b.walkTo) { if (l < 1.2) { if (b.walkTo.length) [b.tx, b.tz] = b.walkTo.shift(); else { b.walkTo = null; } } v = b.kind === 'elephant' ? 1.35 : 1; } else if (l > .7 && b.kind !== 'elephant') v = T < (b.rush || 0) ? dog ? 5.4 : 3.4 : dog ? 1.5 : .8; else if ((b.wait -= dt) < 0 && b.kind !== 'elephant') { b.wait = rnd(5, 14); const a = rnd(0, 6.28), r = dog ? 7 : 4; const X = b.home[0] + Math.sin(a) * r, Z = b.home[1] + Math.cos(a) * r; if (way.free(X, Z)) { b.tx = X; b.tz = Z; } } }
+    b.graze += ((b.kind === 'cow' && v < .1 && Math.sin(T * .2 + b.seed) > -.3 ? 1 : 0) - b.graze) * ease(1.5, dt); if (b.kind === 'elephant' && !b.wild) b.trunk += ((Math.sin(T * .4 + b.seed) > .6 ? .7 : 0) - b.trunk) * ease(1.4, dt);
+    b.v += (v - b.v) * ease(3, dt); if (b.v > .05 && !b.fall) { const a = Math.atan2(x, z); b.root.rotation.y += clamp(wrap(a - b.root.rotation.y), -dt * (dog ? 6 : 1.6), dt * (dog ? 6 : 1.6)); p.x += Math.sin(b.root.rotation.y) * b.v * dt; p.z += Math.cos(b.root.rotation.y) * b.v * dt; if (b.kind !== 'elephant' && (solid.push(p, dog ? .3 : .7, p.y) || onWater(p))) b.wait = 0, b.tx = p.x, b.tz = p.z; }
+    p.y = Math.max(b.kind === 'elephant' ? height(p.x, p.z) - .07 : land.ground(p.x, p.z, p.y), onPave(p.x, p.z) ? .12 : -1); if (!S.drive && d < (dog ? .5 : b.kind === 'cow' ? 1.1 : 1.7 * b.root.scale.x)) { P.x += (P.x - p.x) * .12; P.z += (P.z - p.z) * .12; }
+    if (b.root.visible) b.update(dt, b.v);
+  }
+
+  /* ---------- walking ---------- */
+  function walk(dt) {
+    const ads = stage.gun.adsAmount, ml = Math.min(1, Math.hypot(S.mx, S.my)), fwd = S.my > .75 && ml > .9, run = !S.duck && ads < .3 && T - (S.shotAt || -9) > .35 && (S.sprint || fwd), top = S.duck ? 1.75 : ads > .3 ? 2.3 : run ? 5.9 : 3.5; S.running = run && ml > .5;
+    const s = Math.sin(yaw), c = Math.cos(yaw), wx = (s * S.my - c * S.mx) * top, wz = (c * S.my + s * S.mx) * top, k = ease(S.ground ? 11 : 2.2, dt); S.vx += (wx - S.vx) * k; S.vz += (wz - S.vz) * k; const ox = P.x, oz = P.z; P.x += S.vx * dt; P.z += S.vz * dt; solid.push(P, .34, P.y, .52); onWater(P);
+    for (const f of foes) if (f.on) { const x = P.x - f.p.x, z = P.z - f.p.z, l = x * x + z * z; if (l < .4 && l > 1e-5) { const q = (.632 - Math.sqrt(l)) / Math.sqrt(l); P.x += x * q; P.z += z * q; } }
+    for (const t of [...traffic, mine]) { const x = P.x - t.g.position.x, z = P.z - t.g.position.z; if (x * x + z * z > 9) continue; const sn = Math.sin(t.yaw), cs = Math.cos(t.yaw), f = x * sn + z * cs, r = x * cs - z * sn, a = 1.62 - Math.abs(f), b = .95 - Math.abs(r); if (a > 0 && b > 0) { if (a < b) { P.x += sn * a * Math.sign(f); P.z += cs * a * Math.sign(f); } else { P.x += cs * b * Math.sign(r); P.z -= sn * b * Math.sign(r); } if (t.v > 4) { hurt(Math.round(t.v), t.g.position); t.v = 0; } } }
+    for (const o of things) if (o.body) { const b = o.body.position, x = b.x - P.x, z = b.z - P.z, l = Math.hypot(x, z), r = .3 + Math.max(o.d.half[0], o.d.half[2]) * .9; if (l < r && b.y - o.d.half[1] < P.y + 1 && b.y + o.d.half[1] > P.y + .3) { const q = (r - l) / (l || 1), m = clamp(o.d.mass / 40, .1, .95); P.x -= x * q * m; P.z -= z * q * m; if (S.speed > .5) phys.kick(o.body, x / l * dt * 60 / o.d.mass * 6, 0, z / l * dt * 60 / o.d.mass * 6, .1); } }
+    S.speed = Math.hypot(P.x - ox, P.z - oz) / dt; const g = Math.max(land.ground(P.x, P.z, P.y), onPave(P.x, P.z) ? .12 : -9); S.vy -= 13 * dt; P.y += S.vy * dt; if (P.y <= g) { if (!S.ground && S.vy < -3) { audio.play('land'); S.dip = Math.min(.12, -S.vy * .02); } P.y = S.ground ? P.y + (g - P.y) * ease(16, dt) : g; if (Math.abs(P.y - g) < .01) P.y = g; S.vy = 0; S.ground = true; } else if (P.y - g > .3) S.ground = false; else if (S.ground) { P.y += (g - P.y) * ease(16, dt); S.vy = 0; }
+    const go = clamp(S.speed / 5.9, 0, 1) * (S.ground ? 1 : 0); S.bob += dt * (go > .02 ? 1.15 + go * 1.5 : 0) * .72; S.amp = (S.amp || 0) + (go - (S.amp || 0)) * ease(8, dt); const steps2 = Math.floor(S.bob * 2 + .25); if (steps2 !== S.foot) { S.foot = steps2; if (go > .12) { audio.play('step', { volume:.5 + go * .8, rate:(P.z < -49 ? .78 : 1.05) + Math.random() * .16 }); if (go > .7 && P.z < -36) fx.dust(P.x, P.y, P.z, .7, 0xa8764c, .16); } }
+    S.dip = (S.dip || 0) * Math.exp(-dt * 9); S.eye += ((S.duck ? 1.02 : 1.62) - S.eye) * ease(12, dt); const a = S.amp * (1 - ads * .8); camera.position.set(P.x + Math.cos(yaw) * Math.sin(S.bob * 2 * PI) * .022 * a, P.y + S.eye - S.dip + Math.cos(S.bob * 4 * PI) * .03 * a, P.z - Math.sin(yaw) * Math.sin(S.bob * 2 * PI) * .022 * a); stage.gun.walk(S.bob % 1, S.amp * 1.5, S.running ? 1 : 0);
+    phys.you.position.set(P.x, P.y + 1.5, P.z); phys.you.aabbNeedsUpdate = true;
+  }
+  /** A soft pull towards the nearest enemy while aiming, as in other phone shooters. */
+  function assist(dt) {
+    if (!(stage.gun.adsAmount > .4 || S.trig > 0)) return; let best = .075, dy = 0, dp = 0; for (const f of foes) if (f.on && f.sees) { f.h.head(t1); t1.y -= .22; t1.sub(camera.position); const l = t1.length(); if (l > 45) continue; const a = wrap(Math.atan2(t1.x, t1.z) - yaw), p = Math.asin(t1.y / l) - Math.asin(look.y), m = Math.hypot(a, p); if (m < best && m > .008) { best = m; dy = a; dp = p; } }
+    if (best < .075) { const k = ease(3.2, dt); motion.nudge(dy * k, dp * k * .7); }
+  }
+
+  /* ---------- missions ---------- */
+  let fightX = 0, fightZ = 0, checkpoint = 0;
+  const game = { V, P, S, land, group, M, foes, folk, traffic, mine, mother, calf, beasts, hud, onEvent, audio, fx, spawn, wake, alive, put, explode, later, free, enterTuk, leaveTuk, lose, place:(x, z, a) => { leaveTuk(); P.set(x, height(x, z), z); P.y = Math.max(land.ground(x, z, .5), onPave(x, z) ? .12 : 0); motion.face(a - PI); S.vx = S.vz = S.vy = 0; }, parkTuk(x, z, a) { leaveTuk(); mine.yaw = a; mine.v = 0; mine.g.position.set(x, height(x, z), z); mine.g.rotation.set(0, a, 0); }, heal() { S.hp = 100; onEvent({ type:'heal', hp:100 }); }, setUse(label, f) { useNow = label ? f : null; hud.use(label); }, get t() { return T; }, get score() { return score; }, set score(v) { score = v; }, get kills() { return kills; }, set hard(v) { hard = v; }, sight:land.sight, dist:(x, z) => Math.hypot(P.x - x, P.z - z) };
+  function clearAll() { for (const f of foes) { f.on = f.dead = false; f.h.root.visible = false; } for (const k in folk) { folk[k].on = false; folk[k].h.root.visible = false; } gone.length = 0; for (const b of fly) group.remove(b.m); fly.length = 0; for (const b of beasts) { b.wild = false; b.walkTo = null; b.fall = 0; b.root.rotation.z = 0; b.health = b.k.health; } hud.hush(); stack(); goal = null; useNow = null; hud.use(''); noise = -99; shame = 0; steps.forEach(s => s.tidy?.()); }
+  function begin(c, from = 0) {
+    clearAll(); chapter = c; ended = false; const C = CHAPTERS[c]; steps = C.steps(game); hard = C.hard; S.dead = 0; duck(false); bombs = 3; onEvent({ type:'bombs', n:3 }); game.heal(); checkpoint = from; C.scene?.(game, from); enter(from); if (!from) hud.ribbon(`Mission ${c + 1}`, C.name); for (const x of crowd) placeWalker(x); if (stepI === from && !from) onEvent({ type:'begin', chapter:c });
+  }
+  function enter(i) { stepI = i; step = steps[i]; if (!step) return finish(); if (step.cp && i !== checkpoint) checkpoint = i; if (step.cp && (i === checkpoint) && fresh) { const [x, z, a] = step.cp; game.place(x, z, a); } fresh = false; useNow = null; hud.use(''); step.init?.(); }
+  let fresh = true;
+  function restart() { fresh = true; S.dead = 0; stage.gun.show(true); begin(chapter, checkpoint); }
+  function finish() { if (ended) return; ended = true; step = null; goal = null; hud.task(''); onEvent({ type:'win', chapter, score, kills, text:CHAPTERS[chapter].end }); }
+
+  /* ---------- the frame ---------- */
+  function update(dt) {
+    if (!running) return; T += dt; blow(dt); camera.getWorldDirection(look); yaw = Math.atan2(look.x, look.z); for (let i = gone.length; i--;) if (T >= gone[i]?.[0]) { const [, f] = gone.splice(i, 1)[0]; f(); }
+    if (S.dead) { S.dead += dt; const k = Math.min(1, S.dead * 1.8); camera.position.set(P.x, P.y + lerp(S.eye, .28, k * k), P.z); q1.setFromAxisAngle(t1.set(0, 0, 1), k * k * 1.1); camera.quaternion.multiply(q1); } else if (S.drive) driveStep(S.drive, dt); else { walk(dt); assist(dt); } S.trig -= dt;
+    if (Math.abs(P.x - wayX) + Math.abs(P.z - wayZ) > 1.6 && (alive() || folk.kasun.on)) { wayX = P.x; wayZ = P.z; const [x, z] = free(P.x, P.z); way.from(x, z, 80); }
+    if (!S.dead && S.hp < 100 && T - S.hurtAt > 4.5) { const h = Math.floor(S.hp); S.hp = Math.min(100, S.hp + dt * 22); if (Math.floor(S.hp) !== h) onEvent({ type:'heal', hp:S.hp }); }
+    tokens = 0; calm = true; let n = 0, sx = 0, sz = 0; for (const f of foes) { if (f.on) { foeStep(f, dt); if (f.alert) { calm = false; sx += f.p.x; sz += f.p.z; n++; } } else if (f.dead) { const d = f.p.distanceTo(P); f.h.update(dt, 0, { skip:d > 70 || !inView(f.p, 2) }); if (T - f.t > 26 && !inView(f.p, 1)) { f.dead = false; f.h.root.visible = false; } } } if (n) { fightX = sx / n; fightZ = sz / n; }
+    const forest = P.z < -62; for (const c of crowd) if (!forest) crowdStep(c, dt); else c.h.root.visible = false; for (const k in folk) folkStep(folk[k], dt); for (const t of traffic) if (!forest) trafficStep(t, dt); else t.g.visible = t.driver.root.visible = false; for (const b of beasts) beastStep(b, dt); for (const f of birds) { const d = f.home.distanceTo(P); f.group.visible = d < 90; if (d < 90) { f.update(dt); if (d < 5 && S.speed > 2) f.scare(P); } }
+    for (const o of things) if (o.fuse && o.body && (o.fuse -= dt) <= .001) burst(o); else if (o.fuse && Math.random() < .5) fx.dust(o.body.position.x, o.body.position.y + .4, o.body.position.z, .8, 0x333333, .5);
+    phys.step(dt); for (const o of things) { if (o.body) { phys.pose(o.body, t1, q1); m1.compose(t1, q1, one).multiply(o.d.fix); } else m1.makeScale(0, 0, 0); o.d.im.setMatrixAt(o.i, m1); } for (const k in kinds) kinds[k].im.instanceMatrix.needsUpdate = true;
+    for (let i = fly.length; i--;) { const b = fly[i]; b.t -= dt; b.v.y -= 11 * dt; const l = b.v.length() * dt; if (l > .001) { t1.copy(b.v).normalize(); const r = solid.ray(b.m.position, t1, l + .1); if (r < l + .08) { const p = b.m.position, g = land.ground(p.x, p.z, p.y + .1); if (p.y - g < .35 && b.v.y < 0) { b.v.y *= -.36; b.v.x *= .62; b.v.z *= .62; p.y = g + .1; } else { b.v.x *= -.4; b.v.z *= -.4; } if (l / dt > 1.5) sound('bounce', p, .6); } else b.m.position.addScaledVector(b.v, dt); } const g = land.ground(b.m.position.x, b.m.position.z, b.m.position.y + .2) + .09; if (b.m.position.y < g) { b.m.position.y = g; b.v.y = Math.abs(b.v.y) * .3; b.v.x *= .9; b.v.z *= .9; } b.m.rotation.x += b.v.length() * dt * 3; if (b.t < 0) { group.remove(b.m); fly.splice(i, 1); explode(b.m.position, 6.2); } }
+    if (step && !S.dead && !ended) { goal = step.at?.() || null; hud.task(step.text, step.count?.() || '', step.kind || ''); if (step.tick?.(dt)) { step.done?.(); score += step.pay || 0; enter(stepI + 1); } }
+    dots.length = 0; for (const f of foes) if (f.on && (f.alert || f.p.distanceTo(P) < 24)) dots.push([f.p.x, f.p.z, 'foe']); for (const k in folk) if (folk[k].on && !(k === 'kasun' && S.drive)) dots.push([folk[k].h.root.position.x, folk[k].h.root.position.z, 'friend']);
+    ST.x = P.x; ST.z = P.z; ST.yaw = yaw; ST.goal = goal; ST.place = P.z < -146 ? 'The Ruins' : Math.hypot(P.x - CAMP[0], P.z - CAMP[1]) < 19 ? 'Hidden Camp' : P.z < -49 ? 'Elephant Forest' : P.z < -33 ? 'Canal Bridge' : P.x < -54 && P.z > 5 && P.z < 44 ? 'Old Market' : P.x > 54 && P.z < 44 ? 'Temple Road' : P.z > 38 ? 'Station Road' : Math.abs(P.x) < 16 && P.z < 14 ? 'Machan Junction' : 'Main Street'; camera.updateMatrixWorld(); hud.tick(dt, ST); land.update(camera.position, dt); audio.air(clamp((-40 - P.z) / 20, 0, 1), wind.uWind.value.z);
+    slowT = stage.fps < 34 && stage.quality < .62 ? slowT + dt : 0; if (slowT > 5 && land.sun.castShadow) land.sun.castShadow = false;                 // a weak phone keeps its speed and loses the shadows
+  }
+  const dots = [], ST = { x:0, z:0, yaw:0, camera, goal:null, dots, place:'' };
+
+  const api = {
+    world:true, night:false, game, hud, get score() { return score; }, get P() { return P; }, get S() { return S; }, get step() { return step; }, get stepI() { return stepI; }, get foes() { return foes; },
+    /** Gets the pictures and shaders onto the graphics chip, so the first look round does not stutter. */
+    async warm() { stage.setWorld(land); for (const h of [...foes, ...Object.values(folk), ...crowd]) h.h.root.visible = true; camera.position.set(-42, 1.6, -6.3); land.update(camera.position, .016); try { await stage.renderer.compileAsync(scene, camera); } catch {} for (const h of [...foes, ...Object.values(folk), ...crowd]) h.h.root.visible = false; },
+    start(c) { stage.setWorld(land); scene.add(group, land.group); running = true; score = kills = 0; fresh = true; begin(c, 0); },
+    stop() { running = false; hud.hush(); audio.engine(null); audio.air(null); S.mx = S.my = 0; }, pause(on) { if (on) { audio.engine(null); audio.air(null); S.mx = S.my = 0; } },
+    update, use() { useNow?.(); }, shoot({ origin, dir, gun }) {
+      noise = T; S.shotAt = T; S.trig = .25; wake(P, gun.quiet ? 9 : 48); for (const b of birds) b.scare(P); const h = trace(origin, dir, .05); if (!h.what) return null; const point = t1.copy(dir).multiplyScalar(h.t).add(origin).clone(), out = { point, part:h.part, killed:false };
+      if (h.what === 'foe') out.killed = hitFoe(h.who, damage(gun, h.part, h.t), dir, h.part);
+      else if (h.what === 'thing') { const b = h.who.body; if (h.who.k === 'drum') { out.kind = 'metal'; h.who.hp -= gun.dmg; if (h.who.hp <= 0 && !h.who.fuse) h.who.fuse = .12; } phys.kick(b, dir.x * gun.dmg * .9 / h.who.d.mass, gun.dmg * .25 / h.who.d.mass, dir.z * gun.dmg * .9 / h.who.d.mass, 1); }
+      else if (h.what === 'tuk') { out.kind = 'metal'; } else if (h.what === 'man') { out.kind = 'blood'; downed(h.who, dir); } else if (h.what === 'friend') { onEvent({ type:'warn', text:'That is your friend!' }); }
+      else if (h.what === 'beast') { const b = h.who; if (b.kind === 'elephant') { if (!mother.wild) { mother.wild = true; mother.walkTo = null; mother.root.visible = true; onEvent({ type:'warn', text:'You made the elephant angry. Run!' }); } } else { b.health -= gun.dmg; b.rush = T + 5; onEvent({ type:'warn', text:'Leave the animals alone.' }); score = Math.max(0, score - 100); if (b.health <= 0) b.fall = .01; } } return out;
+    },
+    /** The view climbs a little with every shot. */
+    kick(g) { const k = S.duck ? .7 : 1; motion.nudge((Math.random() - .5) * .006 * g.recoil * k, .0062 * g.recoil * k * (1 - stage.gun.adsAmount * .35)); },
+    throwBomb() { if (!bombs || S.dead || S.drive) return false; bombs--; onEvent({ type:'bombs', n:bombs }); const m = M.bomb.clone(true); m.position.copy(camera.position).addScaledVector(look, .5); m.scale.setScalar(.8); const v = look.clone().multiplyScalar(13); v.y += 3.6; v.x += S.vx * .5; v.z += S.vz * .5; group.add(m); fly.push({ m, v, t:2.1 }); return true; },
+    aim() { if (S.dead || S.drive) return null; camera.getWorldDirection(t2); const o = camera.position; let best = 60, part = null; for (const f of foes) if (f.on) { t1.subVectors(f.p, o); if (t1.x * t2.x + t1.z * t2.z < 0) continue; const t = f.h.ray(o, t2.clone(), .02); if (t >= 0 && t < best) { best = t; part = f.h.part; } } if (!part) return null; return solid.ray(o, t2, best) < best - .1 ? null : part === 'head' ? 'head' : 'body'; },
+    dispose() { api.stop(); hud.dispose(); stage.setWorld(null); stage.gun.walk(0, 0, 0); land.dispose(); scene.remove(group); group.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.isSkinnedMesh) { o.skeleton.dispose(); o.material.dispose(); } }); for (const k in M) if (M[k].isTexture) M[k].dispose(); else M[k].traverse(o => { if (o.isMesh && k !== 'tuk') { o.geometry.dispose(); for (const m of [].concat(o.material)) { m.map?.dispose(); m.normalMap?.dispose(); m.roughnessMap?.dispose(); m.dispose(); } } }); phys.dispose(); camera.near = .05; },
+  };
+  report(1); return api;
+}

@@ -52,9 +52,14 @@ const SOUNDS = {
   empty: () => { const o = tone(2600); return make(.05, t => o(t) * env(t, .0004, .006)); },
   tap: () => { const o = tone(1750), l = low(); return make(.06, t => o(t) * env(t, .0004, .006) * .5 + l(rnd(), .45) * env(t, .0004, .009)); },
   back: () => { const o = tone(1); return make(.09, t => o(t, 300 + 120 * Math.exp(-t / .02)) * env(t, .001, .02)); },
+  step: () => { const l = low(), m = low(); return make(.13, t => l(rnd(), .16) * env(t, .003, .018) * 1.6 + m(rnd(), .5) * env(t - .03 > 0 ? t - .03 : 0, .004, .012) * .35); },
+  land: () => { const l = low(), o = tone(1); return make(.2, t => l(rnd(), .14) * env(t, .002, .035) * 1.8 + o(t, 60 + 60 * Math.exp(-t / .02)) * env(t, .002, .04)); },
+  horn: () => { const a = tone(1), b = tone(1), l = low(); return make(.42, t => { const f = 415 * (1 - .04 * Math.exp(-t / .03)); return l((a(t, f) > 0 ? 1 : -1) * .6 + (b(t, f * 1.26) > 0 ? 1 : -1) * .45, .3) * Math.min(1, t / .01) * Math.min(1, (.42 - t) / .04); }, .7); },
+  crash: () => { const l = low(), m = tone(510), n = tone(830); return make(.6, t => l(rnd(), .4) * env(t, .001, .06) * 1.8 + (m(t) + n(t) * .6) * env(t, .002, .09) * .5 + (Math.abs(rnd()) > .95 ? rnd() : 0) * env(t, .03, .16)); },
+  splash: () => { const l = low(); return make(.8, t => l(rnd(), .1 + .3 * Math.exp(-t / .1)) * env(t, .01, .18) * 1.6); },
   beep: () => { const o = tone(880); return make(.14, t => o(t) * env(t, .003, .05)); },
 };
-const VOL = { hit:.4, head:.5, kill:.4, drone:.18, laser:.4, tap:.3, back:.3, beep:.35, shell:.12, empty:.6, out:.7, in:.75, rack:.75, cluck:.5, crow:.6, bounce:.5, throw:.5, wave:.85, respawn:.6, streak:.6, dead:.9, win:.95, lose:.95, go:.9, intro:.95, firework:.9 };
+const VOL = { hit:.4, head:.5, kill:.4, drone:.18, laser:.4, tap:.3, back:.3, beep:.35, shell:.12, empty:.6, out:.7, in:.75, rack:.75, cluck:.5, crow:.6, bounce:.5, throw:.5, step:.16, land:.35, horn:.22, crash:.5, splash:.5, wave:.85, respawn:.6, streak:.6, dead:.9, win:.95, lose:.95, go:.9, intro:.95, firework:.9 };
 const CUES = ['boom', 'firework', 'empty', 'wave', 'win', 'lose', 'dead', 'streak', 'respawn', 'go'];
 /** Hands: which magazine and bolt each kind of gun has, and how fast the recording runs. */
 const HANDS = { Pistol:['pistol', 'pistol', 1], SMG:['rifle', 'pistol', 1.12], Revolver:['pistol', 'pistol', .88], Assault:['rifle', 'rifle', 1], Burst:['rifle', 'rifle', 1.07], Shotgun:['heavy', 'pump', 1], Sniper:['heavy', 'heavy', 1], LMG:['heavy', 'rifle', .86], Fireworks:['tube', 'heavy', .92], Chicken:['tube', 'pump', 1.06] };
@@ -68,7 +73,7 @@ const gunFile = g => g.quiet ? `q_${QUIET[g.id][0]}` : `g_${g.id}`;
 
 export function createAudio() {
   const AC = window.AudioContext || window.webkitAudioContext;
-  let ctx = null, master = null, sfx = null, on = true, music = null, want = 0, lanka = false, clip = null, clipEnd = -99, held = null;
+  let ctx = null, master = null, sfx = null, on = true, music = null, want = 0, motor = null, air = null, lanka = false, clip = null, clipEnd = -99, held = null;
   const bufs = new Map(), last = new Map(), asked = new Map(), voices = [];
   const buffer = (key, fn) => {
     let b = bufs.get(key); if (b) return b;
@@ -145,10 +150,10 @@ export function createAudio() {
       s.onended = () => { if (clip === me) { clip = null; clipEnd = ctx.currentTime; duck(1); } };
       s.start(ctx.currentTime + (rank < 2 ? .14 : .05), s.buffer.lead || 0); duck(.42); return true;      // the shot lands first, then the clip answers
     },
-    gun(g, volume = 1, later = false) {
+    gun(g, volume = 1, later = false, pan = 0) {
       if (!ready()) return; const b = bufs.get(`f:${gunFile(g)}`), k = g.quiet && b ? QUIET[g.id][1] : 1;
       if (!b) load(gunFile(g));
-      const v = emit(b || buffer(`g:${g.id}:${g.quiet}`, () => gunSound(g)), { volume:volume * (g.quiet ? .75 : .85) * (.92 + Math.random() * .08), rate:k * (.975 + Math.random() * .05), wait:later ? .45 : 0 });
+      const v = emit(b || buffer(`g:${g.id}:${g.quiet}`, () => gunSound(g)), { volume:volume * (g.quiet ? .75 : .85) * (.92 + Math.random() * .08), rate:k * (.975 + Math.random() * .05), wait:later ? .45 : 0, pan });
       voices.push(v); if (voices.length > 7) { const o = voices.shift(), t = ctx.currentTime; try { o.g.gain.setTargetAtTime(0, t, .03); o.s.stop(t + .2); } catch {} }      // old echoes make room in full auto
       const pump = bufs.get(`f:${handFile(g, 'rack')}`); if (PUMP[g.id] && pump && !later) emit(pump, { volume:.5, wait:PUMP[g.id] });
     },
@@ -160,6 +165,26 @@ export function createAudio() {
       const b = bufs.get('f:music'); if (!b) { load('music').then(() => bufs.has('f:music') && want && !music && api.music(want)); return; }
       const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.loop = true; s.loopStart = .15; s.loopEnd = .15 + LOOP; g.gain.value = 0; g.gain.setTargetAtTime(want, t, .5);
       s.connect(g); g.connect(master); s.start(t, .25); music = { s, g };
+    },
+    /** The three-wheeler: a small one-cylinder engine. speed 0..1, or null to switch it off. */
+    engine(speed) {
+      if (!ready() || speed == null) { if (motor) { const m = motor; motor = null; const t = ctx.currentTime; m.g.gain.setTargetAtTime(0, t, .12); m.a.stop(t + .8); m.b.stop(t + .8); m.n.stop(t + .8); } return; }
+      const t = ctx.currentTime; if (!motor) {
+        const a = ctx.createOscillator(), b = ctx.createOscillator(), n = ctx.createBufferSource(), chop = ctx.createGain(), f = ctx.createBiquadFilter(), g = ctx.createGain(), k = ctx.createGain(); a.type = 'sawtooth'; b.type = 'square'; n.buffer = buffer('noise', () => make(1.5, () => rnd())); n.loop = true; k.gain.value = .35; chop.gain.value = .5; f.type = 'lowpass'; f.Q.value = 1.2; g.gain.value = 0;
+        b.connect(chop.gain); a.connect(chop); n.connect(k); k.connect(chop); chop.connect(f); f.connect(g); g.connect(sfx); a.start(); b.start(); n.start(); motor = { a, b, n, f, g };
+      }
+      const r = 24 + speed * 46; motor.a.frequency.setTargetAtTime(r * 2, t, .08); motor.b.frequency.setTargetAtTime(r, t, .08); motor.f.frequency.setTargetAtTime(420 + speed * 1500, t, .1); motor.g.gain.setTargetAtTime(.1 + speed * .1, t, .1);
+    },
+    /** Air around you: wind always, birds and insects in the trees. wild 0..1, wind 0..1. null stops it. */
+    air(wild, wind = .4) {
+      if (!ready() || wild == null) { if (air) { const m = air, t = ctx.currentTime; air = null; m.g.gain.setTargetAtTime(0, t, .2); m.n.stop(t + 1.2); m.i.stop(t + 1.2); } return; }
+      const t = ctx.currentTime; if (!air) {
+        const n = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), w = ctx.createGain(), i = ctx.createBufferSource(), ig = ctx.createGain(); n.buffer = buffer('noise', () => make(1.5, () => rnd())); n.loop = true; n.playbackRate.value = .6; f.type = 'lowpass'; f.frequency.value = 380; g.gain.value = 1; w.gain.value = 0; ig.gain.value = 0;
+        i.buffer = buffer('insects', () => { const o = tone(4350), p = tone(4720); return make(2.4, t => (o(t) * Math.max(0, Math.sin(t * 6.2832 * 27.5)) + p(t) * .7 * Math.max(0, Math.sin(t * 6.2832 * 35))) * (.55 + .45 * Math.sin(t * 6.2832 / 2.4 * 2)), .5); }); i.loop = true;
+        n.connect(f); f.connect(w); w.connect(g); i.connect(ig); ig.connect(g); g.connect(sfx); n.start(); i.start(); air = { n, i, f, w, ig, g, next:t + 1 };
+      }
+      air.w.gain.setTargetAtTime(.05 + wind * .1, t, .5); air.f.frequency.setTargetAtTime(260 + wind * 420, t, .6); air.ig.gain.setTargetAtTime(.022 * wild, t, 1);
+      if (t > air.next) { air.next = t + 1.2 + Math.random() * (6 - 4 * wild); const k = Math.random() * 3 | 0; emit(buffer(`bird${k}`, () => { const o = tone(1); return make(.7, t => { const n = [4, 2, 6][k], u = t / .7 * n, s = u % 1; return s < .62 ? o(t, [2900, 1750, 3600][k] + [900, 420, -700][k] * Math.sin(s * 5) + (Math.floor(u) % 2) * 180) * Math.sin(s / .62 * Math.PI) : 0; }, .5); }), { volume:.05 + .07 * wild, pan:Math.random() * 1.6 - .8, rate:.9 + Math.random() * .25 }); }
     },
     get on() { return on; },
     set(v) { on = v; if (!v) { api.hush(); const w = want; api.music(false); want = w; } else if (want) api.music(want); },

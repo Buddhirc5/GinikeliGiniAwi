@@ -98,7 +98,9 @@ const screenAngle = () => screen.orientation?.angle ?? window.orientation ?? 0;
 export function createMotion(surface) {
   const quaternion = new Quaternion(), raw = new Quaternion(), smooth = new Quaternion(), pitchQ = new Quaternion(), yawQ = new Quaternion();
   let base = 0, yaw = 0, pitch = 0, last = -1e9, has = false, fresh = false, listening = false, waiters = [];
-  const api = { quaternion, sensitivity:1, get live() { return performance.now() - last < 1500; }, get yaw() { return yawOf(quaternion); },
+  const api = { quaternion, sensitivity:1, gyro:true, get pitch() { return pitch; },
+    /** Turn by hand: story mode looks with the thumb only. */
+    nudge(dy, dp) { yaw += dy; pitch = Math.max(-1.35, Math.min(1.35, pitch + dp)); }, face(y, p = 0) { base = 0; yaw = y; pitch = p; api.update(0); }, get live() { return performance.now() - last < 1500; }, get yaw() { return yawOf(quaternion); },
     recenter() {
       yaw = pitch = 0;
       if (has) { smooth.copy(raw); base = -yawOf(raw); fresh = false; } else fresh = true;
@@ -110,7 +112,7 @@ export function createMotion(surface) {
         const gap = smooth.angleTo(raw); smooth.slerp(raw, dt <= 0 ? 0 : 1 - Math.exp(-dt * (28 + gap * 5000)));
       }
       yawQ.setFromAxisAngle(Y, base + yaw); pitchQ.setFromAxisAngle(X, pitch);
-      quaternion.copy(yawQ); if (has) quaternion.multiply(smooth); quaternion.multiply(pitchQ).normalize();
+      quaternion.copy(yawQ); if (has && api.gyro) quaternion.multiply(smooth); quaternion.multiply(pitchQ).normalize();
     },
     async request() {
       const E = window.DeviceOrientationEvent; if (!E) return 'none';
@@ -139,7 +141,7 @@ export function createMotion(surface) {
       const dx = e.clientX - lx, dy = e.clientY - ly; lx = e.clientX; ly = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
       if (moved < 5) return;                             // a tap is not a drag
       const k = 2.1 / Math.max(innerWidth, innerHeight) * api.sensitivity; yaw -= dx * k; pitch -= dy * k;   // like any phone shooter: swipe right, look right
-      const max = has ? .9 : 1.4; pitch = Math.max(-max, Math.min(max, pitch));
+      const max = has && api.gyro ? .9 : 1.35; pitch = Math.max(-max, Math.min(max, pitch));
     }],
     ...['pointerup', 'pointercancel', 'lostpointercapture'].map(n => [n, e => { if (e.pointerId === id) id = null; }]),
   ];

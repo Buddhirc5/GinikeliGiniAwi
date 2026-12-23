@@ -1,0 +1,12 @@
+# Where the story mode assets come from
+
+| What | Source | Licence |
+| --- | --- | --- |
+| Bodies, faces, clothes and hair of the people | MakeHuman data (via npm `ara3d-data`) | CC0 |
+| Props, plants, ground, wall and sky photographs | Poly Haven, https://polyhaven.com | CC0 |
+| Cow (scan of a bull figure) and the elephant's skin (scan of an elephant figure) | Google Research, Scanned Objects dataset. Changed: smaller, moving parts added | CC BY-SA 4.0. Our changed models `public/story/cow.glb`, `public/story/elephant.glb` and `public/story/hide.webp` are under the same licence |
+| Elephant and dog bodies, town, forest, ruins, animations, missions | Made for this game | - |
+| Shopfronts, three-wheeler, player guns | The owner's own generated art (docs/ASSET_PROMPTS.md) | - |
+| Sinhala, Tamil letters on signs | Noto fonts | SIL OFL 1.1 |
+
+Sounds: see SOUNDS.md.

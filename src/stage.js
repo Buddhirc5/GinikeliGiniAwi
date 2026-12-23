@@ -56,7 +56,12 @@ export async function createStage({ canvas }) {
   const _q = new THREE.Quaternion();
   const stage = {
     /** true while the camera picture is the background: 3D things must not move against it. */
-    anchored:false,
+    anchored:false, world:null,
+    /** Story mode brings its own sky, sun and fog. null puts the usual lights back. */
+    setWorld(land) {
+      stage.world = land; hemi.visible = sun.visible = !land; scene.environment = land ? null : env.texture; scene.fog = land ? land.fog : null; stage.gun.setEnv(land ? land.env : env.texture);
+      renderer.shadowMap.enabled = !!land; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.type = THREE.PCFShadowMap; stage.fx.brass.material.envMap = land ? land.env : null; stage.fx.floor(land ? 0 : undefined); if (!land) { camera.position.set(0, 0, 0); stage.fx.setLight(1); } else stage.fx.setLight(1);
+    },
     renderer, scene, camera, fovY:LONG_FOV, zoom:1, fps:60,
     get quality() { return scale; },
     get info() { return renderer.info.render; },
@@ -71,6 +76,7 @@ export async function createStage({ canvas }) {
       dt = Math.min(dt, .1);
       const z = stage.zoom + (zoomTo - stage.zoom) * (1 - Math.exp(-dt * 13)), nz = Math.abs(z - zoomTo) < .002 ? zoomTo : z; if (nz !== stage.zoom) { stage.zoom = nz; lens(); }
       bright += (brightTo - bright) * (1 - Math.exp(-dt * 3)); const k = night ? .28 + bright * .5 : .45 + bright * .8;
+      if (stage.world) { stage.gun.light(1.05, false); stage.gun.update(dt); stage.fx.update(dt); adapt(); return; }           // story: the place has its own sun
       hemi.intensity = 1.1 * k; sun.intensity = (night ? .9 : 2.2) * k; sun.color.set(night ? 0xbcd0ff : 0xfff0d8); scene.environmentIntensity = .55 * k; stage.fx.setLight(Math.min(1, .35 + k * .6));
       stage.gun.light(k, night); stage.gun.update(dt); stage.fx.update(dt); adapt();
     },
@@ -85,7 +91,7 @@ export async function createStage({ canvas }) {
   stage.fx = createFx({ scene, camera });
   stage.gun = createGunView({ stage, load, env:env.texture });
   canvas.addEventListener('webglcontextlost', e => e.preventDefault());
-  canvas.addEventListener('webglcontextrestored', () => { env = studio(renderer); scene.environment = env.texture; stage.gun.setEnv(env.texture); });
+  canvas.addEventListener('webglcontextrestored', () => { env = studio(renderer); if (!stage.world) { scene.environment = env.texture; stage.gun.setEnv(env.texture); } });
   stage.resize();
   return stage;
 }

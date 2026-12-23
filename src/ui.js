@@ -55,6 +55,7 @@ const SPLATS = {
 };
 const SPLAT_OF = { kukula:'egg', ginikeli:'boom', mama12:'holes', peek:'crack', bambara:'sting' };
 const NAMES = ['Captain Roti', 'Mr Parippu', 'Isso Vade', 'Pol Sambol', 'Punchi Boss', 'Kos Ata', 'Kottu King', 'Loku Trouble'];
+const STORY = [['Tea first', 'Mission 1'], ['Save the kottu shop', 'Mission 2'], ['Three-wheeler rush', 'Mission 3'], ['Elephants cross first', 'Mission 4'], ['Red Sarong', 'Mission 5'], ['Free roam', 'The whole map']];
 const TEAMS = ['Team Machan', 'Team Malli'];
 const RANKS = [[0, 'Tourist'], [300, 'Bus passenger'], [900, 'Kottu apprentice'], [2000, 'Junction boss'], [4000, 'Rooster\'s bad dream'], [8000, 'Legend of Pettah']];
 
@@ -87,6 +88,7 @@ export function createUI(handlers = {}) {
   <div class="me"><label class="plate"><input id="name" maxlength="14" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="Your name" aria-label="Your name">${ico('edit')}</label><button class="getbtn" data-act="getapp" aria-label="Get app">${ico('app')}Get app</button><button class="ib gear" data-act="settings" aria-label="Settings">${ico('gear')}</button></div>
   <nav class="menu">
     <button class="mode main" data-act="maps"><b>Solo</b><span>AR enemies in your room</span>${pic('enemy_rooster')}</button>
+    <button class="mode" data-act="story"><b>Story</b><span>A big town and a forest</span><img class="snap" src="/story/ch1.webp" alt="" draggable="false"></button>
     <button class="mode" data-act="online"><b>With friends</b><span>Shoot real people</span>${pic('load_driver', 'face')}</button>
     <button class="mode small" data-act="practice"><b>Practice</b><span>90 seconds</span></button>
   </nav>
@@ -100,6 +102,10 @@ export function createUI(handlers = {}) {
   <div class="posters" role="group" aria-label="Map">${MAPS.map(m => `<button class="poster ${m.night ? 'night' : 'day'}" data-map="${m.id}"><img class="art" src="${m.image}" alt="" draggable="false"><img class="foe" src="/art/${m.night ? 'enemy_drone' : 'enemy_rooster'}.webp" alt="" draggable="false"><span class="cap"><b>${m.name}</b><i>${m.joke}</i></span><em>Picked</em></button>`).join('')}</div>
   <div class="side"><h2>Your room is the map</h2><p>Clear two metres around you. Move the chair, not the grandmother.</p><button class="slab hot go" data-act="solo">${ico('camera')}<b>Play in AR</b><span>They come into your real room</span></button>
   <button class="chip alt" data-act="street">${ico('cube')}No camera? Use the full 3D street</button></div>
+</section>
+
+<section class="scr maps chap" data-scr="story">${head('Story')}
+  <div class="list" role="group" aria-label="Missions">${STORY.map(([n, p], i) => `<button data-chap="${i}"><img src="/story/ch${i + 1}.webp" alt="" loading="lazy" draggable="false"><span><small>${p}</small><b>${n}</b></span></button>`).join('')}</div>
 </section>
 
 <section class="scr online" data-scr="online">${scene('fireworks', 'driver')}${head('With friends', `<button class="chip how" data-act="how">${ico('wifi')}How to connect</button>`)}
@@ -210,7 +216,7 @@ export function createUI(handlers = {}) {
   }
   const go = { // what the buttons do
     back() { if (screen === 'armory') { call('armory', false); if (screen === 'armory') show(from); } else if (screen === 'lobby') { call('leave'); if (screen === 'lobby') show('home'); } else show('home'); },
-    maps:() => show('maps'), online() { if (!profile.name) { setName(NAMES[Math.random() * NAMES.length | 0]); toast(`You are now ${profile.name}`); } show('online'); if (!mem.get('how')) $('.howto').hidden = false; }, how() { $('.howto').hidden = false; }, closehow() { mem.set('how', 1); $('.howto').hidden = true; },
+    maps:() => show('maps'), story:() => { paintStory(); show('story'); }, online() { if (!profile.name) { setName(NAMES[Math.random() * NAMES.length | 0]); toast(`You are now ${profile.name}`); } show('online'); if (!mem.get('how')) $('.howto').hidden = false; }, how() { $('.howto').hidden = false; }, closehow() { mem.set('how', 1); $('.howto').hidden = true; },
     practice:() => call('practice'),
     armory() { from = screen; show('armory'); call('armory', true); },
     solo:() => call('solo', { map:pick.map, world:false }), street:() => call('solo', { map:pick.map, world:true }),
@@ -233,6 +239,7 @@ export function createUI(handlers = {}) {
     const b = e.target.closest('button'); if (!b || b.dataset.hud || b.disabled) return;
     call('tap'); const d = b.dataset;
     if (d.act) go[d.act]();
+    else if (d.chap) call('story', +d.chap);
     else if (d.map) { pick.map = d.map; paintPicks(); }
     else if (d.v && b.parentNode.dataset.seg) { pick[b.parentNode.dataset.seg] = d.v; paintPicks(); }
     else if (d.slot) { slot = +d.slot; call('equip', slot, { ...profile.loadout[slot] }); paintArmory(); }
@@ -244,6 +251,8 @@ export function createUI(handlers = {}) {
     for (const b of $$('[data-map]')) b.setAttribute('aria-pressed', b.dataset.map === pick.map);
     for (const s of $$('[data-seg]')) for (const b of s.children) b.setAttribute('aria-pressed', b.dataset.v === pick[s.dataset.seg]);
   }
+  /** Finished missions open the next one. */
+  function paintStory() { const n = mem.get('story') || 0; $$('[data-chap]').forEach((b, i) => { b.disabled = i > n; b.classList.toggle('now', i === n); $('small', b).textContent = i > n ? 'Finish the last mission first' : i < n && i < 5 ? 'Done. Play again' : STORY[i][1]; }); }
   function paintToggles() {
 const say = (act, t) => { for (const x of $$(`[data-act=${act}] span`)) x.textContent = t; };
     say('sound2', soundOn ? 'On' : 'Off'); say('lanka', lankaOn ? 'On' : 'Off'); say('lefty', P.classList.contains('lefty') ? 'Left hand' : 'Right hand');
@@ -323,7 +332,8 @@ const say = (act, t) => { for (const x of $$(`[data-act=${act}] span`)) x.textCo
     const line = (cls, cells) => { const r = make('div', cls); r.setAttribute('role', 'row'); cells.forEach((c, i) => { if (open && i === 3) return; const e = make('span', ['rk', 'nm', '', '', 'pt'][i], c); e.setAttribute('role', 'cell'); r.append(e); }); return r; };
     t.append(line('hd', ['', 'Player', 'Kills', 'Lost', 'Points'])); rows.forEach((p, i) => t.append(line(`${teams ? `t${p.team} ` : ''}${p.id === me ? 'me' : ''}`, [i + 1, p.name, p.kills, p.deaths, p.score]))); return t;
   }
-  function results({ title = '', board, me = meId, mode, solo } = {}) {
+  function results({ title = '', board, me = meId, mode, solo, next } = {}) {
+    $('.results [data-act=again] b').textContent = next || 'Again';
     const box = $('.results .body'), text = $('#r-text'), teams = (mode || (tdm ? 'tdm' : 'ffa')) === 'tdm'; box.replaceChildren(); $('#r-title').textContent = title; text.textContent = '';
     if (board) {
       const s = totals(board), best = board[0];
@@ -369,7 +379,7 @@ const say = (act, t) => { for (const x of $$(`[data-act=${act}] span`)) x.textCo
   const aimAgain = ms => setTimeout(() => { if ($('.ads').classList.contains('on') && $('.dead').hidden) call('ads', true); }, ms);   // the finger is still on ADS
   function dropAim() { if (latched) { latched = false; $('.ads').classList.remove('on'); } }
   function release() { for (const [b, h] of [...held]) { held.delete(b); b.classList.remove('dn'); if (b.dataset.hud === 'fire') call('fire', false); } if (latched || $('.ads').classList.contains('on')) { latched = false; adsOn(false); } }
-  function pause(on) { if (on) release(); $('.play .paused').hidden = !on; $('.play .paused p').textContent = hudMode === 'online' ? 'The others did not stop. Hurry.' : 'Everything is frozen. Even the chicken.'; call('pause', on); }
+  function pause(on) { if (on) release(); $('.play .paused').hidden = !on; $('.play .paused p').textContent = hudMode === 'online' ? 'The others did not stop. Hurry.' : hudMode === 'story' ? 'Your last checkpoint is kept.' : 'Everything is frozen. Even the chicken.'; call('pause', on); }
   addEventListener('blur', () => screen === 'play' && release());
   document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'play') { release(); if (hudMode !== 'online' && $('.play .paused').hidden && $('.dead').hidden) pause(true); } });
 

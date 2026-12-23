@@ -211,3 +211,16 @@ header .how{margin-left:auto}
 @media (orientation:landscape){.howto{grid-template-columns:minmax(0,720px)}.how:not(button){grid-template-columns:1fr 1fr}}
 @media (orientation:landscape){header .how{margin-left:10px;background:none;padding-inline:8px}}
 @media (orientation:portrait){.home .logo{width:112px}}
+
+/* ---------- story chapters ---------- */
+.chap .list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:auto;width:min(100%,760px)}
+.chap .list button{position:relative;display:block;aspect-ratio:16/9;overflow:hidden;border-radius:4px;background:#0a1418;text-align:left;color:#fff}
+.chap .list img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.chap .list button::after{content:'';position:absolute;inset:0;background:linear-gradient(0deg,rgba(8,14,18,.9),rgba(8,14,18,.1) 62%)}
+.chap .list span{position:absolute;left:11px;right:8px;bottom:8px;z-index:1}
+.chap .list small{display:block;font:500 14px/1.1 var(--txt);color:#ffc531}.chap .list b{display:block;font:700 20px/1.1 var(--txt)}
+.chap .list [disabled] img{filter:grayscale(1) brightness(.45)}.chap .list [disabled] small{color:#c4cecb}
+.chap .list .now{box-shadow:0 0 0 2px #ffc531}
+.mode img.snap{right:0;top:0;width:112px;height:100%;object-fit:cover;opacity:.9;-webkit-mask-image:linear-gradient(90deg,transparent,#000 55%);mask-image:linear-gradient(90deg,transparent,#000 55%)}
+.chap{padding:calc(var(--st) + 66px) calc(var(--sr) + 14px) calc(var(--sb) + 12px) calc(var(--sl) + 14px);overflow-y:auto}.chap .list{width:min(100%,calc((100dvh - 92px)/2*5.333 + 20px))}
+@media (orientation:portrait){.chap .list{grid-template-columns:repeat(2,minmax(0,1fr));width:100%;margin:0}.chap .list b{font-size:18px}}
