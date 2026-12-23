@@ -1,7 +1,7 @@
 // The opening: "Tap to start", then a trailer cut to the music. Phones allow sound only after a touch, so this one tap
 // starts sound and picture together. Put a finished film at public/art/trailer.mp4 and set FILM to play that instead.
 const FILM = '';                                                             // '/art/trailer.mp4'
-const DROP = 7.78, CUT = 1.275, HIT = 17.98, END = 20.6;                     // seconds in public/snd/theme.mp3 (scripts/make-theme.py)
+const DROP = 7.78, CUT = 1.275, HIT = 17.98, END = 20.6;                     // seconds in public/snd/trailer.mp3 (scripts/make-trailer.py)
 const QUIET = [['teahills', 'A quiet island'], ['train', 'A hot afternoon'], ['colombo', 'Then the gang came to our street'], ['market', 'Wrong street, machan']];
 const LOUD = [['uncle', 'colombo', 'Your camera', '#ff5a1f'], ['aunty', 'market', 'Your room', '#ffb627'], ['driver', 'colombo', 'Your friends', '#1fa58a'], ['grandma', 'train', '10 guns', '#ff5a1f'], ['kottu', 'market', '5 missions', '#ffb627'], ['lawyer', 'teahills', 'One big town', '#1fa58a'], ['chicken', 'fireworks', 'No mercy', '#ff5a1f'], ['', 'story', 'No brakes', '#ffb627']];
 
@@ -22,15 +22,14 @@ export function createTrailer(audio) {
       el.hidden = false;
       return new Promise(done => {
         let raf = 0, over = false, at = -1;
-        const end = () => { if (over) return; over = true; cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', away); film?.pause(); audio.music(.7); done(() => { el.classList.add('out'); setTimeout(() => el.remove(), 420); }); };
+        const end = () => { if (over) return; over = true; cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', away); film?.pause(); audio.trailer(null); audio.music(.7); done(() => { el.classList.add('out'); setTimeout(() => el.remove(), 420); }); };
         const away = () => document.hidden && end();
         go.addEventListener('click', () => {
-          audio.unlock(); audio.theme(); go.classList.add('gone'); setTimeout(() => go.remove(), 300); skip.hidden = false; document.addEventListener('visibilitychange', away); const t0 = performance.now();
+          audio.unlock(); audio.trailer(true); go.classList.add('gone'); setTimeout(() => go.remove(), 300); skip.hidden = false; document.addEventListener('visibilitychange', away); const t0 = performance.now();
           if (film) { film.onended = film.onerror = end; film.play().catch(end); return; }
-          let hit = false; const step = () => {
+          const step = () => {
             const t = (performance.now() - t0) / 1000; let i = -1; if (t < 17.4 || t >= HIT) while (i + 1 < starts.length && t >= starts[i + 1]) i++;       // black for a breath before the last hit
             if (i !== at) { shots[at]?.classList.remove('on'); shots[i]?.classList.add('on'); at = i; el.classList.toggle('open', i >= QUIET.length); }
-            if (t >= HIT && !hit) { hit = true; audio.play('sting'); }
             if (t >= END) end(); else raf = requestAnimationFrame(step);
           }; step();
         }, { once:true });

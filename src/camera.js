@@ -6,7 +6,7 @@ const liveTrack = s => s?.getVideoTracks()[0]?.readyState === 'live';
 const WHY = { NotAllowedError:'denied', PermissionDeniedError:'denied', SecurityError:'denied', NotReadableError:'busy', TrackStartError:'busy', AbortError:'busy', InvalidStateError:'busy' };
 
 async function open() {
-  const size = { width:{ ideal:1280 }, height:{ ideal:720 }, frameRate:{ ideal:30 } };
+  const size = { width:{ ideal:1280 }, height:{ ideal:720 }, frameRate:{ ideal:60 } };
   const ask = video => navigator.mediaDevices.getUserMedia({ audio:false, video });
   let s;
   for (const [i, v] of [{ facingMode:{ ideal:'environment' }, ...size }, { facingMode:'environment' }, true].entries()) {
@@ -37,7 +37,7 @@ export async function startCamera(video) {
   video.muted = true; video.autoplay = true; video.playsInline = true; video.disablePictureInPicture = true;
   for (const a of ['muted', 'autoplay', 'playsinline', 'webkit-playsinline']) video.setAttribute(a, '');
 
-  let stream = null, stopped = false, opening = false, timer = 0;
+  let stream = null, stopped = false, opening = false, timer = 0, lag = 0, slow = false;
   const play = () => { const p = video.play(); return p ? p.catch(() => {}) : Promise.resolve(); };
   async function attach() {
     stream = await open();
@@ -45,6 +45,8 @@ export async function startCamera(video) {
     const track = stream.getVideoTracks()[0];
     track.addEventListener('ended', later); track.addEventListener('unmute', play);
     video.srcObject = stream;
+    try { if (track.getCapabilities?.().focusMode?.includes('continuous')) track.applyConstraints({ advanced:[{ focusMode:'continuous' }] }).catch(() => {}); } catch {}
+    if (slow) dim();
     await Promise.race([play(), wait(2500)]);
     for (let i = 0; i < 40 && !(video.videoWidth && video.readyState >= 2) && !stopped; i++) await wait(50);
   }
@@ -57,6 +59,13 @@ export async function startCamera(video) {
     try { stream?.getTracks().forEach(t => t.stop()); await attach(); } catch (e) { if (e.why !== 'denied' && !stopped) { clearTimeout(timer); timer = setTimeout(resume, 2500); } }
     opening = false;
   }
+  /** A dark room needs longer light per picture than 60 a second allows. */
+  function dim() { slow = true; try { stream?.getVideoTracks()[0]?.applyConstraints({ frameRate:{ ideal:30 } }).catch(() => {}); } catch {} }
+  // How old is the picture on the screen? Chrome says when it was taken; elsewhere two pictures plus the screen is a fair guess.
+  function age(_, m) {
+    if (stopped) return; const a = m?.captureTime ? (m.expectedDisplayTime || performance.now()) - m.captureTime : 0;
+    if (a > 5 && a < 250) lag += (a - lag) * (lag ? .05 : 1); video.requestVideoFrameCallback(age);
+  }
   const poke = () => { if (!stopped && !document.hidden && (video.paused || !liveTrack(stream))) resume(); };
   function stop() {
     stopped = true; clearTimeout(timer);
@@ -67,7 +76,8 @@ export async function startCamera(video) {
   try { await attach(); } catch (e) { stop(); return no(e.why || 'none'); }
   if (!video.videoWidth && !stopped) { stop(); return no('busy'); }
   document.addEventListener('visibilitychange', poke); addEventListener('pageshow', poke); addEventListener('pointerdown', poke, { passive:true });
-  return { ok:true, reason:null, stop, get stream() { return stream; } };
+  video.requestVideoFrameCallback?.(age);
+  return { ok:true, reason:null, stop, dim, get stream() { return stream; }, get lag() { return lag || ((stream?.getVideoTracks()[0]?.getSettings?.().frameRate || 30) > 45 ? 45 : 70); } };
 }
 
 // ---- direction
@@ -97,8 +107,17 @@ const screenAngle = () => screen.orientation?.angle ?? window.orientation ?? 0;
  */
 export function createMotion(surface) {
   const quaternion = new Quaternion(), raw = new Quaternion(), smooth = new Quaternion(), pitchQ = new Quaternion(), yawQ = new Quaternion();
+  // The last second of where the phone looked. The camera picture on the screen is a little old, so AR needs the past, not the present.
+  const past = Array.from({ length:64 }, () => ({ t:-1e9, q:new Quaternion() })), shown = new Quaternion(); let head = 0;
+  function lookBack(t, out) {
+    let b = past[head]; if (t >= b.t) return out.copy(b.q);
+    for (let i = 1; i < 64; i++) { const a = past[(head - i + 64) % 64]; if (a.t < 0) break; if (a.t <= t) return out.slerpQuaternions(a.q, b.q, (t - a.t) / Math.max(1e-6, b.t - a.t)); b = a; }
+    return out.copy(b.q);
+  }
   let base = 0, yaw = 0, pitch = 0, last = -1e9, has = false, fresh = false, listening = false, waiters = [];
-  const api = { quaternion, sensitivity:1, gyro:true, get pitch() { return pitch; },
+  const api = { quaternion, sensitivity:1, gyro:true, delay:0,
+    /** Where the phone itself looked in the picture shown at time t, without thumb drags. false: no gyro. */
+    turnAt(t, out) { if (!has || !api.live) return false; lookBack(t - api.delay, out); return true; }, get pitch() { return pitch; },
     /** Turn by hand: story mode looks with the thumb only. */
     nudge(dy, dp) { yaw += dy; pitch = Math.max(-1.35, Math.min(1.35, pitch + dp)); }, face(y, p = 0) { base = 0; yaw = y; pitch = p; api.update(0); }, get live() { return performance.now() - last < 1500; }, get yaw() { return yawOf(quaternion); },
     recenter() {
@@ -110,9 +129,11 @@ export function createMotion(surface) {
       if (has) {
         // Hand tremble is held still, a real turn passes straight through (under one frame behind).
         const gap = smooth.angleTo(raw); smooth.slerp(raw, dt <= 0 ? 0 : 1 - Math.exp(-dt * (28 + gap * 5000)));
+        const t = performance.now(); if (dt > 0 && t > past[head].t) { head = (head + 1) % 64; past[head].t = t; past[head].q.copy(smooth); }
+        if (api.delay > 0 && dt > 0) lookBack(t - api.delay, shown); else shown.copy(smooth);
       }
       yawQ.setFromAxisAngle(Y, base + yaw); pitchQ.setFromAxisAngle(X, pitch);
-      quaternion.copy(yawQ); if (has && api.gyro) quaternion.multiply(smooth); quaternion.multiply(pitchQ).normalize();
+      quaternion.copy(yawQ); if (has && api.gyro) quaternion.multiply(shown); quaternion.multiply(pitchQ).normalize();
     },
     async request() {
       const E = window.DeviceOrientationEvent; if (!E) return 'none';

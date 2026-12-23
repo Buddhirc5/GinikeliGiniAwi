@@ -73,7 +73,7 @@ const gunFile = g => g.quiet ? `q_${QUIET[g.id][0]}` : `g_${g.id}`;
 
 export function createAudio() {
   const AC = window.AudioContext || window.webkitAudioContext;
-  let ctx = null, master = null, sfx = null, on = true, music = null, want = 0, motor = null, air = null, lanka = false, clip = null, clipEnd = -99, held = null, side = 1, waiting = false;
+  let ctx = null, master = null, sfx = null, on = true, music = null, want = 0, motor = null, air = null, lanka = false, clip = null, clipEnd = -99, held = null, side = 1, waiting = false, show = null;
   const bufs = new Map(), last = new Map(), asked = new Map(), voices = [];
   const buffer = (key, fn) => {
     let b = bufs.get(key); if (b) return b;
@@ -82,7 +82,7 @@ export function createAudio() {
   // The music is downloaded and unpacked before the first touch, so it starts with the touch and not seconds later.
   const early = (async () => {
     const O = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (!O) return;
-    try { const o = new O(2, 1, 44100); await Promise.all(['theme', 'sting'].map(async n => { const r = await fetch(`/snd/${n}.mp3`); if (!r.ok) return; const raw = await r.arrayBuffer(); bufs.set(`f:${n}`, await new Promise((ok, no) => o.decodeAudioData(raw, ok, no))); })); } catch {}
+    try { const o = new O(2, 1, 44100); await Promise.all(['trailer', 'theme', 'sting'].map(async n => { const r = await fetch(`/snd/${n}.mp3`); if (!r.ok) return; const raw = await r.arrayBuffer(); bufs.set(`f:${n}`, await new Promise((ok, no) => o.decodeAudioData(raw, ok, no))); })); } catch {}
   })();
   /** Downloads one recording once. b.lead is the silence mp3 puts in front, which we skip so shots are instant. */
   const load = (name, path = `/snd/${name}.mp3?v=2`, key = `f:${name}`) => {
@@ -169,8 +169,13 @@ export function createAudio() {
       voices.push(v); if (voices.length > 7) { const o = voices.shift(), t = ctx.currentTime; try { o.g.gain.setTargetAtTime(0, t, .03); o.s.stop(t + .2); } catch {} }      // old echoes make room in full auto
       const pump = bufs.get(`f:${handFile(g, 'rack')}`); if (PUMP[g.id] && pump && !later) emit(pump, { volume:.5, wait:PUMP[g.id] });
     },
-    /** From the first note, for the trailer. */
-    theme() { if (music) { const m = music, t = ctx.currentTime; music = null; m.g.gain.setTargetAtTime(0, t, .02); m.s.stop(t + .2); } api.music(1); },
+    /** The trailer with its narrator, in step with the pictures. null stops it. */
+    trailer(go) {
+      if (!ctx) return; const t = ctx.currentTime; if (show) { show.g.gain.setTargetAtTime(0, t, .06); show.s.stop(t + .4); show = null; } if (!go || !on) return;
+      if (music) { const m = music; music = null; m.g.gain.setTargetAtTime(0, t, .02); m.s.stop(t + .2); } want = 0;
+      const b = bufs.get('f:trailer'); if (!b) return api.music(1);
+      const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.connect(g); g.connect(master); s.start(t); show = { s, g };
+    },
     get early() { return early; },
     /** Music loop for the menus and loading. level 0..1, or false to stop. It starts as soon as a tap allows sound. */
     music(level) {
@@ -204,7 +209,7 @@ export function createAudio() {
     get on() { return on; },
     set(v) { on = v; if (!v) { api.hush(); const w = want; api.music(false); want = w; } else if (want) api.music(want); },
     /** For tests. */
-    get state() { return { files:[...bufs.keys()], music:!!music, want, ctx:ctx?.state, clip:!!clip }; },
+    get state() { return { files:[...bufs.keys()], music:!!music, trailer:!!show, want, ctx:ctx?.state, clip:!!clip }; },
   };
   document.addEventListener('visibilitychange', () => { if (!ctx) return; document.hidden ? ctx.suspend().catch(() => {}) : ctx.resume().catch(() => {}); });
   return api;

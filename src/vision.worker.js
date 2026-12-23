@@ -236,8 +236,8 @@ export function createEngine({ base, onLost }) {
     if (f.light) { lx.drawImage(bmp, 0, 0, 16, 16); const d = lx.getImageData(0, 0, 16, 16).data; let s = 0; for (let i = 0; i < 1024; i += 4) s += d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11; light = s / 256 / 255; }
     if (wait.length) await Promise.all(wait);
     frameNo++;
-    return { t, target, hits, light, note, ms:now() - t0, detMs, looks:used, delegates,
-      people:people.filter(p => p.seen === t).map(p => ({ id:p.id, score:p.score, box:p.box, pose:p.poseAt === t ? p.pose : null, marker:markerOf(p, t) })) };
+    return { t, target, hits, light, note, ms:now() - t0, detMs, looks:used, cut:done, delegates,
+      people:people.filter(p => p.seen === t).map(p => ({ id:p.id, score:p.score, box:p.box, pose:p.poseAt === t ? p.pose : null, marker:markerOf(p, t), dist:Math.max(.3, distanceTo(p.poseAt === t ? p : { box:p.box }, f.frameH, f.fovY)) })) };
   }
   return { load, run, reset() { people = []; }, close() { dead = true; try { det?.close(); pose?.close(); } catch {} } };
 }

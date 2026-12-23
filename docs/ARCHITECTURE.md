@@ -67,6 +67,8 @@ const net = createNet({ onMessage, onStatus });           // status: connecting|
 net.join({ name, code?, mode, limit, minutes, loadout }); net.send(msg); net.leave(); net.ping
 markerSVG(id) -> string; printMarker(id, name)            // ArUco ARUCO_MIP_36h12 via js-aruco2
 ```
+`src/track.js` keeps people at screen speed between two looks of the detector: gyro turn + the person's own speed, limits follow the phone's real pace. `vision.target` and `vision.near` (the HUD lock mark) read from it, and `test/track.test.js` measures it (turning phone 56 -> 2 px, walking person 13 -> 5 px mean error at 90 ms delay).
+Joining: link, 4 letters, `src/scan.js` (QR, only ever returns a room code), or nearby rooms: `near` lists lobbies with the same public address without their code, `knock` asks the host, `letin` answers. One refusal ends that socket's knocks. Mobile data shares addresses between strangers, so the host's yes is always needed.
 ### D. `index.html`, `src/style.css`, `src/loader.js`, `src/ui.js`
 ```js
 runLoader({ tasks:[{ label, run(report 0..1) -> Promise }], minMs }) -> Promise<results[]>

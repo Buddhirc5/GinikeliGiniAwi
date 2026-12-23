@@ -97,12 +97,14 @@ function special(g, at, hit) {
   if (g.boom) { stage.fx.fireworks(at); audio.play('firework', { volume:.7 }); }
   else if (g.chicken) { stage.fx.egg(at); if (hit) stage.fx.feathers(at, 8); }
 }
+const sureOf = h => { if (!room || room.phase !== 'live') return false; if (room.open) return true; const v = room.players.length === 2 ? room.players.find(p => p.id !== joined?.id) : room.players.find(p => p.marker === h.marker); return !!v && v !== me && v.alive && v.online && !(room.mode === 'tdm' && v.team === me?.team); };
 /** The camera says a real person was hit. */
 function landed(g, h, dir) {
   V.aim.copy(dir).multiplyScalar(Math.max(1.2, Math.min(12, h.dist || 4))).add(stage.camera.position);
   if (g.chicken) { stage.fx.egg(V.aim); stage.fx.feathers(V.aim, 10); } else stage.fx.impact(V.aim, h.part === 'head' ? 'head' : 'blood');
   live.hits++;
-  if (plan.kind === 'online') { net.send({ type:'hit', gun:g.id, part:h.part, dist:h.dist, marker:h.marker ?? undefined, who:h.id }); return; }
+  // We know who it is, so the mark comes now and not after the trip to the server. The server still decides the points.
+  if (plan.kind === 'online') { live.told = sureOf(h); if (live.told) mark(h.part === 'head' ? 'head' : 'hit'); net.send({ type:'hit', gun:g.id, part:h.part, dist:h.dist, marker:h.marker ?? undefined, who:h.id }); return; }
   // Practice: the friend has a pretend 100 health on this phone.
   if (now() < live.friendBack) return;
   const dmg = damage(g, h.part, h.dist || 4), head = h.part === 'head'; live.friendHp -= dmg;
@@ -161,7 +163,7 @@ async function begin(asked) {
 }
 async function loadVision(report) {
   const { createVision } = await mods.vision;
-  vision ||= createVision({ video, getFovY:() => stage.fovY });
+  vision ||= createVision({ video, getFovY:() => stage.fovY, turnAt:motion?.turnAt });
   if (!vision.ok) vision.ok = await vision.load(report);
 }
 async function buildSolo(world) {
@@ -249,7 +251,14 @@ async function connect(opts) {
     const mine = plan; setTimeout(() => { if (plan === mine && !joined) { net.leave(); plan = null; ui.error('No answer from the game server. Check your internet and try again.'); } }, 9000);
   } catch (e) { console.warn(e); ui.error('Could not connect.'); } finally { loading = false; }
 }
-function showLobby() { screen = 'lobby'; ui.show('lobby'); paintLobby(); }
+function showLobby() { screen = 'lobby'; ui.show('lobby'); paintLobby(); const tell = () => { if (screen !== 'lobby') return; ui.ping(net?.ping); setTimeout(tell, 1500); }; tell(); }
+/** While the "With friends" page is open: rooms on the same internet, and the QR reader. */
+let nearby = null, scan = null, asking = false;
+async function lookAround(on) { if (!on) { nearby?.stop(); nearby = null; return; } if (nearby) return; const { findNear } = await mods.net; if (!nearby && ui.at === 'online') { ui.near([]); nearby = findNear(ui.near); } }
+async function knockOn(key) {
+  if (asking || !nearby) return; asking = true; ui.toast('Asking the host...'); const code = await nearby.knock(key, profile.name || 'Nameless'); asking = false;
+  if (code) connect({ code }); else if (ui.at === 'online') ui.toast('The host did not let you in.');
+}
 function paintLobby() { if (room && joined) ui.lobby(room, joined.id, joined.code, `${location.origin}${location.pathname}?room=${joined.code}`); }
 function onMessage(m) {
   const h = ui.hud;
@@ -260,9 +269,10 @@ function onMessage(m) {
     if (screen === 'lobby') paintLobby();
     if (live && plan.kind === 'online' && m.phase === 'live') { live.endsAt = now() + m.left; live.score = me?.score || 0; h.score(String(live.score)); h.board(m.players); }
   }
+  else if (m.type === 'knock') { if (screen === 'lobby' || screen === 'ready' || screen === 'armory') { ui.knock(m); audio.play('beep'); if (screen !== 'lobby') ui.toast(`${m.name} wants to join`); } }
   else if (m.type === 'start') { pendingStart = now() + m.liveIn; if (screen === 'lobby' || screen === 'results' || screen === 'armory') play(); }
   else if (!live) return;
-  else if (m.type === 'hitok') { mark(m.part === 'head' ? 'head' : 'hit'); h.points(`+${Math.round(m.dmg / 5)}`); }
+  else if (m.type === 'hitok') { if (!live.told) mark(m.part === 'head' ? 'head' : 'hit'); h.points(`+${Math.round(m.dmg / 5)}`); }
   else if (m.type === 'hurt') { h.hp(m.hp); h.hurt(m.dmg || Math.max(8, (live.hp ?? 100) - m.hp), m.gun); live.hp = m.hp; stage.fx.shake(3); audio.play('hurt'); if (navigator.vibrate) try { navigator.vibrate(80); } catch {} }
   else if (m.type === 'heal') { h.hp(m.hp); live.hp = m.hp; }
   else if (m.type === 'kill') {
@@ -294,6 +304,9 @@ const handlers = {
   story:n => { plan = { kind:'story', chapter:n }; screen = 'ready'; grant(); },
   practice:() => { plan = { kind:'practice' }; screen = 'ready'; ui.show('ready'); },
   create:o => connect(o), join:code => connect({ code:String(code).trim().toUpperCase() }),
+  at:name => { lookAround(name === 'online'); if (name !== 'online') ui?.closeScan(); }, knock:knockOn, letin:(id, ok) => net?.send({ type:'letin', id, ok }),
+  async scan(v) { const my = scan = {}, { startScan } = await import('./scan.js'); const s = await startScan(v, code => { if (scan === s) { ui.closeScan(); connect({ code }); } }); if (scan !== my) return s.stop(); scan = s; if (!s.ok) { ui.closeScan(); ui.error(CAMERA_HELP[s.reason]); } },
+  scanoff() { scan?.stop?.(); scan = null; },
   start:() => net?.send({ type:'start' }), team:() => net?.send({ type:'team' }), leave:() => { net?.leave(); home(); },
   marker:async () => { if (!joined) return; const { printMarker } = await mods.marker; printMarker(joined.marker, profile.name); },
   async armory(open) {
@@ -321,7 +334,7 @@ const handlers = {
 const ui = createUI(handlers);
 ui.setProfile(profile); audio.set(store.get('sound', true)); audio.music(.7);
 // Phones allow sound only after a touch, so the music begins with the first one.
-for (const k of ['pointerup', 'touchend', 'click']) addEventListener(k, function go() { audio.unlock(); if (!live && screen !== 'play') audio.music(screen === 'loading' ? 1 : .7); removeEventListener(k, go); });
+for (const k of ['pointerup', 'touchend', 'click']) addEventListener(k, function go() { audio.unlock(); if (!live && screen !== 'play' && !audio.state.trailer) audio.music(screen === 'loading' ? 1 : .7); removeEventListener(k, go); });
 
 /* ---------- frame ---------- */
 let last = now(), lightAt = 0;
@@ -331,6 +344,8 @@ function frame(t) {
   if (screen === 'armory') { stage.update(dt); stage.render(); return; }
   if (!live) return;
   if (live.paused) return;
+  // AR things sit on the camera picture, so they wait for it. A full 3D place has no camera to wait for.
+  motion.delay = camera?.ok && plan.kind !== 'story' && !(solid() && solo?.world) ? Math.max(0, Math.min(130, camera.lag - 12)) : 0;
   motion.update(dt); stage.camera.quaternion.copy(motion.quaternion);
   const n = now(), w = cur(), g = w.gun;
   live.bloom = Math.max(0, live.bloom - dt * (live.bloom + .6) * 3.2);
@@ -355,8 +370,10 @@ function frame(t) {
   ui.hud.scope(live.ads && g.scope && stage.gun.adsAmount > .92 ? g.zoom : null);
   let kind = 'none';
   if (VISION()) {
-    const tg = vision.target; if (tg) { kind = tg.part === 'head' ? 'head' : 'body'; if (plan.kind === 'online' && !room?.open && room?.players.length > 2 && tg.marker != null) { const p = room.players.find(p => p.marker === tg.marker); if (p) { ui.hud.target(p.name); if (room.mode === 'tdm' && p.team === me?.team) kind = 'friend'; } } else ui.hud.target(null); } else ui.hud.target(null);
-    if (t > lightAt) { lightAt = t + 500; stage.setLight(vision.brightness ?? .7, false); }
+    const tg = vision.target; if (tg) { kind = tg.part === 'head' ? 'head' : 'body'; if (plan.kind === 'online' && !room?.open && room?.players.length > 2 && tg.marker != null) { const p = room.players.find(p => p.marker === tg.marker); if (p) { if (room.mode === 'tdm' && p.team === me?.team) kind = 'friend'; } } }
+    const p = live.dead ? null : vision.near, who = p && plan.kind === 'online' && !room?.open ? room?.players.length === 2 ? room.players.find(o => o.id !== joined?.id) : p.marker != null ? room?.players.find(o => o.marker === p.marker) : null : null;
+    ui.hud.lock(p, who?.name, !!who && room.mode === 'tdm' && who.team === me?.team);
+    if (t > lightAt) { lightAt = t + 500; stage.setLight(vision.brightness ?? .7, false); if (vision.brightness < .2 && n - live.started > 3000 && !live.dim) { live.dim = true; camera?.dim?.(); } }
   } else if (solo.aim) kind = solo.aim(stage.camera) || 'none';
   ui.hud.crosshair(toPx(spreadNow()), kind);
   stage.render();

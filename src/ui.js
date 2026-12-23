@@ -111,7 +111,9 @@ export function createUI(handlers = {}) {
 <section class="scr online" data-scr="online">${scene('fireworks', 'driver')}${head('With friends', `<button class="chip how" data-act="how">${ico('wifi')}How to connect</button>`)}
   <p class="motto"><span>Real friends.</span><span>Real room.</span><span>Fake bullets.</span></p>
   <div class="cols">
-    <form class="card join" novalidate><h2>Got a code?</h2><div class="row"><input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="ABCD" aria-label="Room code, 4 letters"><button class="slab hot" type="submit"><b>Join</b></button></div></form>
+    <form class="card join" novalidate><h2>Got a code?</h2><div class="row"><input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="ABCD" aria-label="Room code, 4 letters"><button class="slab hot" type="submit"><b>Join</b></button></div>
+      <button class="chip scanb" type="button" data-act="scan">Scan a QR code</button>
+      <div class="near"><small>Rooms on your Wi&#8209;Fi</small><ul></ul></div></form>
     <div class="card make"><h2>Make a room</h2>
       ${seg('ids', 'Who can you shoot', [['no', 'No printing', 'Shoot anyone, most kills wins'], ['yes', 'Printed numbers', 'Players get hurt and die']])}
       ${seg('mode', 'Mode', [['ffa', 'All vs all', 'Trust nobody'], ['tdm', 'Two teams', 'Trust half']])}
@@ -119,11 +121,12 @@ export function createUI(handlers = {}) {
       <div class="opt"><span>Minutes</span>${seg('minutes', 'Minutes', [['3', '3'], ['5', '5'], ['10', '10']])}</div>
       <button class="slab sun go" data-act="create"><b>Open the room</b></button></div>
   </div>
+  <div class="scan" hidden role="dialog" aria-label="Scan a QR code"><video playsinline muted autoplay></video><i></i><p>Point at the QR code on your friend's phone</p><button class="slab hot" data-act="closescan"><b>Close</b></button></div>
   <div class="paused howto" hidden role="dialog" aria-label="How to connect"><h2>How to connect</h2>
     <ol class="how">
       <li>${ico('wifi')}<div><b>Every phone needs internet</b><span>Wi-Fi or mobile data. You do not need the same Wi&#8209;Fi.</span></div></li>
       <li>${ico('hot')}<div><b>A friend has no data?</b><span>Turn on Personal Hotspot on one phone that has data. The others join that Wi&#8209;Fi.</span></div></li>
-      <li>${ico('key')}<div><b>One friend opens a room</b><span>The others scan the QR, tap the link, or type the 4 letters.</span></div></li>
+      <li>${ico('key')}<div><b>One friend opens a room</b><span>Same Wi&#8209;Fi: tap its name in the list. Or scan the QR, tap the link, type the 4 letters.</span></div></li>
       <li>${ico('aim')}<div><b>Stand 2 to 8 metres apart</b><span>In good light. Point the camera at your friend and shoot.</span></div></li>
     </ol>
     <button class="slab hot" data-act="closehow"><b>Got it</b></button></div>
@@ -135,7 +138,8 @@ export function createUI(handlers = {}) {
     <ul class="crew" id="l-crew"></ul>
     <p class="need" id="l-need"></p>
     <div class="tools"><button class="chip" data-act="team" id="l-team">${ico('swap')}Change team</button><button class="chip" data-act="marker">${ico('print')}My number</button><button class="chip" data-act="armory">${ico('fire')}Guns</button></div>
-    <p class="net">${ico('wifi')}Any internet works. No data? Join a friend's hotspot.</p>
+    <p class="net">${ico('wifi')}<span id="l-net">Any internet works. No data? Join a friend's hotspot.</span></p>
+    <div class="knock" hidden role="alertdialog" aria-label="Somebody wants to join"><p></p><button class="chip" data-act="knockno">No</button><button class="slab hot" data-act="knockyes"><b>Let in</b></button></div>
     <button class="slab hot go" data-act="start" id="l-start"><b>Start</b><span></span></button>
     <p class="wait" id="l-wait"></p>
   </div>
@@ -163,6 +167,7 @@ export function createUI(handlers = {}) {
 <section class="scr play" data-scr="play">
   <div class="vig"></div><div class="lowhp"></div><div class="bubble"></div><div class="splats" aria-hidden="true"></div>
   <div class="scope" aria-hidden="true"><svg viewBox="-100 -100 200 200"><path d="M-100 0h82M18 0h82M0-100v82M0 18v82" stroke="#061c1f" stroke-width="1.2"/><path d="M-100 0h50M50 0h50M0 50v50" stroke="#061c1f" stroke-width="3.5"/><path d="M-4 18h8M-5 30h10M-6 42h12M-30-3v6M-42-4v8M30-3v6M42-4v8" stroke="#061c1f" stroke-width="1"/><circle r="1.3" fill="#ff2d3d"/><circle r="99" fill="none" stroke="#061c1f" stroke-width="3"/></svg><b></b></div>
+  <div class="lock" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
   <div class="aimpt" aria-hidden="true">
     <div class="xh"><i></i><i></i><i></i><i></i><b></b><svg class="hd" viewBox="-20 -20 40 40"><circle r="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-dasharray="12.4 8" stroke-dashoffset="6.2"/></svg><svg class="no" viewBox="-20 -20 40 40"><circle r="14" fill="none" stroke="currentColor" stroke-width="3.5"/><path d="m-10-10 20 20" stroke="currentColor" stroke-width="3.5"/></svg></div>
     <svg class="ring" viewBox="-40 -40 80 80"><circle r="34" fill="none" stroke="#061c1f" stroke-opacity=".6" stroke-width="7"/><circle class="arc" r="34" fill="none" stroke="#ffb627" stroke-width="5" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" transform="rotate(-90)"/></svg>
@@ -211,6 +216,7 @@ export function createUI(handlers = {}) {
     if (screen) scr[screen].hidden = true;
     if (screen === 'play') release();
     document.activeElement?.blur?.(); screen = name; html.dataset.screen = name; scr[name].hidden = false; top.className = name === 'play' ? 'inplay' : '';
+    call('at', name); if (name !== 'lobby' && (name === 'home' || name === 'play')) { knocks = []; $('.knock').hidden = true; }
     if (name === 'armory') paintArmory(); if (name === 'home') paintKit();
     if (name === 'play') { $('.play .paused').hidden = true; $('.big').hidden = true; }
   }
@@ -228,6 +234,8 @@ export function createUI(handlers = {}) {
     async getapp() { if (await ask()) return; paint($('#getsteps')); $('.settings').hidden = true; $('.getapp').hidden = false; }, closeget() { $('.getapp').hidden = true; },
     lanka() { lankaOn = !lankaOn; mem.set('lanka', lankaOn); call('lanka', lankaOn); paintToggles(); },
     lefty() { const on = !P.classList.contains('lefty'); P.classList.toggle('lefty', on); mem.set('lefty', on); paintToggles(); },
+    scan() { $('.scan').hidden = false; call('scan', $('.scan video')); }, closescan() { closeScan(); },
+    knockyes() { const k = knocks.shift(); if (k) call('letin', k.id, true); knock(); }, knockno() { const k = knocks.shift(); if (k) call('letin', k.id, false); knock(); },
     accept() { const n = $('#name'); if (!n.value.trim()) { n.focus(); shake($('.plate')); toast('Write your name first'); return; } commitName(); const c = invited; invite(null); call('join', c); },
     refuse:() => invite(null),
     async share() {
@@ -237,6 +245,7 @@ export function createUI(handlers = {}) {
   };
   root.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b || b.dataset.hud || b.disabled) return;
+    if (b.dataset.near) { call('tap'); return call('knock', b.dataset.near); }
     call('tap'); const d = b.dataset;
     if (d.act) go[d.act]();
     else if (d.chap) call('story', +d.chap);
@@ -269,6 +278,7 @@ const say = (act, t) => { for (const x of $$(`[data-act=${act}] span`)) x.textCo
   function setName(n) { profile.name = n; nameIn.value = n; call('name', n); }
   function commitName() { const n = nameIn.value.replace(/\s+/g, ' ').trim().slice(0, 14); if (n !== profile.name) setName(n); else nameIn.value = n; }
   nameIn.addEventListener('change', commitName); nameIn.addEventListener('keydown', e => { if (e.key === 'Enter') nameIn.blur(); });
+  function closeScan() { if ($('.scan').hidden) return; $('.scan').hidden = true; call('scanoff'); }
   function invite(code) { invited = code || ''; $('.menu').hidden = !!invited; $('.invite').hidden = !invited; $('.kit').hidden = !!invited; if (invited) { $('#inv').textContent = `Join room ${invited}`; show('home'); } }
   const codeIn = $('#code'); codeIn.addEventListener('input', () => { codeIn.value = codeIn.value.toUpperCase().replace(/[^A-Z]/g, ''); });
   $('.join').addEventListener('submit', e => { e.preventDefault(); const c = codeIn.value; if (c.length !== 4) { shake(codeIn); toast('The code has 4 letters'); codeIn.focus(); return; } codeIn.blur(); call('join', c); });
@@ -326,6 +336,13 @@ const say = (act, t) => { for (const x of $$(`[data-act=${act}] span`)) x.textCo
     s.hidden = !isHost; s.disabled = !!why; $('span', s).textContent = why || `${ps.length} players ready`;
     $('#l-wait').hidden = isHost; $('#l-wait').textContent = `Waiting for ${hostName} to start`;
   }
+  /** Rooms on the same internet: one tap knocks, the host lets you in. */
+  function near(list) {
+    const box = $('.near'), ul = $('.near ul'); ul.replaceChildren(...(list.length ? list.map(r => { const li = make('li'), b = make('button', 'chip'); b.type = 'button'; b.dataset.near = r.key; b.append(make('b', '', `${r.host}'s room`), make('span', '', `${r.n} in`)); li.append(b); return li; }) : [make('li', 'none', 'None yet. Ask a friend to open one.')])); box.classList.toggle('some', !!list.length);
+  }
+  let knocks = [];
+  function knock(k) { if (k && !knocks.some(o => o.id === k.id)) knocks.push(k); const b = $('.knock'); b.hidden = !knocks.length; if (knocks.length) $('p', b).textContent = `${knocks[0].name} wants to join`; }
+  function ping(ms) { $('#l-net').textContent = ms ? `Connection ${ms < 120 ? 'very good' : ms < 250 ? 'good' : 'slow'}, ${ms} ms` : 'Any internet works. No data? Join a friend\'s hotspot.'; }
   const totals = rows => rows.reduce((s, p) => (s[p.team] += p.kills, s), [0, 0]);
   function table(rows, me, teams) {
     const t = make('div', `tbl${open ? ' open' : ''}`); t.setAttribute('role', 'table');
@@ -385,7 +402,7 @@ const say = (act, t) => { for (const x of $$(`[data-act=${act}] span`)) x.textCo
 
   /* ---------- HUD output. Values are compared first, so calling these every frame costs nothing ---------- */
   const c = {}, set = (k, v) => c[k] !== v && (c[k] = v, true), q = s => $(s, P);
-  const E = { hp:q('.hp'), hpn:q('.hp b'), hpu:q('.hp u'), hps:q('.hp s'), low:q('.lowhp'), score:q('.score'), time:q('.time'), tc:q('.tc'), t0:q('.t0'), t1:q('.t1'), left:q('.left'), amn:q('.am b'), amm:q('.am small'), wpn:q('.wpn'), wn:q('.wn b'), wo:q('.wn small'), bomb:q('.bomb'), bn:q('.bomb em'), xh:q('.xh'), arms:$$('.xh i', P), hm:q('.hm'), md:q('.medal'), mdt:q('.medal b'), mds:q('.medal svg'), mdr:q('.medal .rg'), mdf:q('.medal .fl'), ring:q('.ring'), arc:q('.arc'), hint:q('.hint'), pts:q('.pts'), tgt:q('.tgt'), feed:q('.feed'), ban:q('.ban'), status:q('.status'), vig:q('.vig'), splats:q('.splats'), scope:q('.scope'), shield:q('.shield'), bubble:q('.bubble'), dead:q('.dead'), threat:q('.threat') };
+  const E = { hp:q('.hp'), hpn:q('.hp b'), hpu:q('.hp u'), hps:q('.hp s'), low:q('.lowhp'), score:q('.score'), time:q('.time'), tc:q('.tc'), t0:q('.t0'), t1:q('.t1'), left:q('.left'), amn:q('.am b'), amm:q('.am small'), wpn:q('.wpn'), wn:q('.wn b'), wo:q('.wn small'), bomb:q('.bomb'), bn:q('.bomb em'), xh:q('.xh'), arms:$$('.xh i', P), lock:q('.lock'), lks:$$('.lock i', P), lkt:q('.lock b'), hm:q('.hm'), md:q('.medal'), mdt:q('.medal b'), mds:q('.medal svg'), mdr:q('.medal .rg'), mdf:q('.medal .fl'), ring:q('.ring'), arc:q('.arc'), hint:q('.hint'), pts:q('.pts'), tgt:q('.tgt'), feed:q('.feed'), ban:q('.ban'), status:q('.status'), vig:q('.vig'), splats:q('.splats'), scope:q('.scope'), shield:q('.shield'), bubble:q('.bubble'), dead:q('.dead'), threat:q('.threat') };
   let hudMode = 'solo', rows = null, reloadT = 0, shieldT = 0, deadT = 0, ptAt = 0, splatAt = 0, banT = null, reloadAnim = null;
   const DIR = [[0, -1], [1, 0], [0, 1], [-1, 0]], ptEls = Array.from({ length:5 }, () => { const e = make('span'); E.pts.append(e); return e; });
   const splatEls = Array.from({ length:3 }, () => { const e = make('div', 'splat'); E.splats.append(e); return e; });
@@ -396,7 +413,7 @@ const say = (act, t) => { for (const x of $$(`[data-act=${act}] span`)) x.textCo
     place(on) { $('.placer').hidden = !on; P.classList.toggle('placing', !!on); if (on) release(); },
     mode(m) {
       hudMode = m; P.dataset.mode = m; rows = null; if (m !== 'online') tdm = false; P.classList.toggle('tdm', m === 'online' && tdm); release();
-      hud.dead(null); hud.shield(0); hud.scope(null); hud.reloading(0); hud.target(null); hud.status(null); hud.crosshair(12, 'none'); hud.left(null); E.feed.replaceChildren(); E.score.textContent = ''; c.score = '';
+      hud.dead(null); hud.shield(0); hud.scope(null); hud.reloading(0); hud.target(null); hud.lock(null); hud.status(null); hud.crosshair(12, 'none'); hud.left(null); E.feed.replaceChildren(); E.score.textContent = ''; c.score = '';
       for (const e of [E.md, E.ban, E.vig, E.hm, E.threat, ...ptEls, ...splatEls]) e.getAnimations().forEach(a => a.cancel());
     },
     weapon(name, names = []) {
@@ -421,6 +438,13 @@ const say = (act, t) => { for (const x of $$(`[data-act=${act}] span`)) x.textCo
     reloading(s) {
       s = s || 0; if (!s && !c.reload) return; clearTimeout(reloadT); reloadAnim?.cancel(); reloadAnim = null; c.reload = !!s; E.ring.classList.toggle('on', !!s); P.classList.toggle('reloading', !!s); ammoHint();
       if (s) { reloadAnim = E.arc.animate({ strokeDashoffset:[100, 0] }, { duration:s * 1000, fill:'both' }); reloadT = setTimeout(() => { hud.reloading(0); aimAgain(70); }, s * 1000); }
+    },
+    /** Four corners that ride on a real person. p: {x, y, w, h, dist} px from the screen centre, or null. */
+    lock(p, name = '', friend = false) {
+      if (set('lk', !!p)) E.lock.classList.toggle('on', !!p); if (!p) return;
+      const X = innerWidth / 2 - 10, Y = innerHeight / 2 - 10, w = p.w * .54, h = p.h * .52, inside = (v, m) => Math.max(-m, Math.min(m, v)); for (let i = 0; i < 4; i++) E.lks[i].style.transform = `translate3d(${inside(p.x + (i & 1 ? w : -w), X).toFixed(1)}px,${inside(p.y + (i > 1 ? h : -h), Y).toFixed(1)}px,0) scale(${i & 1 ? -1 : 1},${i > 1 ? -1 : 1})`;
+      E.lkt.style.transform = `translate3d(${inside(p.x, X - 40).toFixed(1)}px,${Math.max(p.y - h - 20, 58 - innerHeight / 2).toFixed(1)}px,0) translateX(-50%)`;
+      const t = `${name ? name + ' ' : ''}${Math.max(1, Math.round(p.dist || 0))} m`; if (set('lkt', t)) E.lkt.textContent = t; if (set('lkf', friend)) E.lock.classList.toggle('friend', friend);
     },
     crosshair(px, kind = 'none') {
       const g = Math.round(Math.max(5, Math.min(120, px || 0)) * 2) / 2;
@@ -490,7 +514,7 @@ const say = (act, t) => { for (const x of $$(`[data-act=${act}] span`)) x.textCo
   if (window.visualViewport) visualViewport.addEventListener('resize', () => { if (document.activeElement?.tagName !== 'INPUT') scrollTo(0, 0); });
 
   return {
-    show, error, toast, lobby, results, hud, invite,
+    get at() { return screen; }, near, knock, ping, closeScan, show, error, toast, lobby, results, hud, invite,
     setProfile(p) {
       if (p.name != null) { profile.name = p.name; nameIn.value = p.name; }
       if (p.loadout) { profile.loadout = p.loadout.map(g => ({ ...g })); profile.loadout.forEach(g => kits[g.id] = kitOf(g)); }

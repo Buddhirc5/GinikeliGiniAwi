@@ -27,6 +27,7 @@
     "@mediapipe/tasks-vision": "^1.5.0",
     "cannon-es": "^0.20.0",
     "js-aruco2": "^2.0.0",
+    "jsqr": "^1.4.0",
     "qrcode": "^1.5.4",
     "three": "^0.188.0",
     "ws": "^8.23.4"

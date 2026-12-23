@@ -118,3 +118,13 @@ test('net.js: join, ping, drop and return, room gone, leave', async () => {
   globalThis.WebSocket = Real; for (const s of socks) assert.ok(s.readyState >= 2, 'no socket is left open');
 });
 });
+test('rooms on the same internet: seen without a code, entered only when the host says yes', async () => {
+  const host = await phone(), guest = await phone(), stranger = await phone(); const j = await host.ask({ type:'join', name:'Kamala' }, 'joined');
+  const seen = (await guest.ask({ type:'near' }, 'near')).rooms.find(r => r.host === 'Kamala'); assert.ok(seen); assert.equal(JSON.stringify(seen).includes(j.code), false);
+  const bell = host.next('knock'); guest.say({ type:'knock', key:seen.key, name:'Nimal' }); const k = await bell; assert.equal(k.name, 'Nimal');
+  guest.say({ type:'letin', id:k.id, ok:true });                                // nobody lets themselves in
+  const yes = guest.next('answer'); await sleep(80); host.say({ type:'letin', id:k.id, ok:true }); const a = await yes; assert.equal(a.ok, true); assert.equal(a.code, j.code);
+  const bell2 = host.next('knock'); stranger.say({ type:'knock', key:seen.key, name:'X' }); const k2 = await bell2, no = stranger.next('answer'); host.say({ type:'letin', id:k2.id, ok:false }); assert.deepEqual(await no, { type:'answer', ok:false });
+  assert.equal((await stranger.ask({ type:'knock', key:seen.key, name:'X' }, 'answer')).ok, false);
+  host.say({ type:'leave' }); await sleep(80); assert.equal((await stranger.ask({ type:'near' }, 'near')).rooms.some(r => r.host === 'Kamala'), false);
+});
