@@ -23,9 +23,10 @@ export class Match {
     const count = t => [...this.players.values()].filter(p => p.team === t).length;
     const p = { id, name, marker, team: count(0) <= count(1) ? 0 : 1, loadout:[], online:true,
       hp:100, alive:true, kills:0, deaths:0, score:0, streak:0, shield:0, respawnAt:0, lastHurt:0, budget:new Map() };
+    if (this.phase === 'live') p.shield = Math.max(this.liveAt, this.now()) + SHIELD;     // walked into a running match
     this.players.set(id, p); return p;
   }
-  remove(id) { this.players.delete(id); }
+  remove(id) { this.players.delete(id); if (this.phase === 'live' && this.canStart()) this.end(); }     // nobody left to fight
   enemies(p) { return [...this.players.values()].filter(o => o !== p && (this.mode === 'ffa' || o.team !== p.team)); }
   canStart() {
     if (this.players.size < 2) return 'Need at least 2 players';
@@ -42,7 +43,7 @@ export class Match {
   /** A phone says "I hit someone". Checks everything that can be checked. */
   hit(id, { gun, part, dist, marker }) {
     const p = this.players.get(id), t = this.now(), kit = p?.loadout.find(l => l.id === gun);
-    if (!p || this.phase !== 'live' || t < this.liveAt || !p.alive || !GUN[gun] || !kit) return 'ignored';
+    if (!p || this.phase !== 'live' || t < this.liveAt || !p.alive || !Object.hasOwn(GUN, gun) || !kit) return 'ignored';
     if (!['head','body','limb'].includes(part)) return 'ignored';
     // Fire-rate limit: a small bucket that refills at the real speed of the gun.
     const gap = 60000 / GUN[gun].rpm, b = p.budget.get(gun) || { n:4, t };
@@ -71,7 +72,7 @@ export class Match {
     const t = this.now(), pool = part === 'head' ? HEADS : DEATHS;
     v.alive = false; v.deaths++; v.streak = 0; v.respawnAt = t + RESPAWN;
     p.kills++; p.streak++; p.score += 100 + (part === 'head' ? 50 : 0) + (p.streak > 1 ? 25 * p.streak : 0);
-    const text = pool[Math.floor(this.rand() * pool.length)].replace('{k}', p.name).replace('{v}', v.name);
+    const text = pool[Math.floor(this.rand() * pool.length)].replace(/\{([kv])\}/g, (_, c) => (c === 'k' ? p : v).name);
     this.emit('kill', { killer:p.id, victim:v.id, k:p.name, v:v.name, gun, head:part === 'head', dist:Math.round(dist), text, streak:STREAK[p.streak] || null, respawn:RESPAWN });
     const total = this.mode === 'tdm' ? [...this.players.values()].filter(o => o.team === p.team).reduce((s,o) => s + o.kills, 0) : p.kills;
     if (total >= this.limit) this.end();
@@ -87,5 +88,5 @@ export class Match {
     }
   }
   board() { return [...this.players.values()].map(({ id,name,team,marker,kills,deaths,score,alive,online }) => ({ id,name,team,marker,kills,deaths,score,alive,online })).sort((a,b) => b.score - a.score); }
-  state() { return { mode:this.mode, limit:this.limit, minutes:this.minutes, phase:this.phase, left:this.endsAt ? Math.max(0, this.endsAt - this.now()) : 0, players:this.board() }; }
+  state() { return { mode:this.mode, limit:this.limit, minutes:this.minutes, phase:this.phase, left:this.phase === 'live' ? Math.max(0, this.endsAt - this.now()) : 0, players:this.board() }; }
 }

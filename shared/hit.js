@@ -21,6 +21,8 @@ export function hitPart(person, x, y, assist = 0) {
         const hx = face.reduce((s,p)=>s+p.x,0)/face.length, hy = face.reduce((s,p)=>s+p.y,0)/face.length - sw*.06;
         const dx = (x-hx)/(sw*.3+assist), dy = (y-hy)/(sw*.42+assist);
         if (dx*dx + dy*dy <= 1) return 'head';
+        // The neck: without this a shot between chin and collar went straight through.
+        if (y > hy && y < mid.y && segDist(x, y, { x:hx, y:hy }, mid) <= sw*.2 + assist) return 'body';
       }
       const low = hip || { x:mid.x, y:Math.max(mid.y + sw*1.4, box.y + box.h) };
       if (segDist(x, y, mid, low) <= sw*.52 + assist && y > mid.y - sw*.2) return 'body';
@@ -42,13 +44,15 @@ export function hitPart(person, x, y, assist = 0) {
 }
 /** Rough metres to a person. frameH = pixels covering `fovY` radians. */
 export function distanceTo(person, frameH, fovY) {
-  const perPx = 2 * Math.tan(fovY / 2) / frameH, p = person.pose;
+  const perPx = 2 * Math.tan(fovY / 2) / frameH, p = person.pose; let near = Infinity;
   if (p) {
     const ls = V(p,11), rs = V(p,12), lh = V(p,23), rh = V(p,24);
     if (ls && rs && lh && rh) {
       const t = Math.hypot((ls.x+rs.x-lh.x-rh.x)/2, (ls.y+rs.y-lh.y-rh.y)/2);
       if (t > 2) return .5 / (t * perPx);
     }
+    // No hips in the picture: the box may be only the top half of someone, and the shoulders know better.
+    if (ls && rs) near = .36 / (Math.max(Math.hypot(ls.x-rs.x, ls.y-rs.y), 2) * perPx);
   }
-  return (person.box.h > person.box.w * 1.5 ? 1.65 : .7) / (person.box.h * perPx);
+  return Math.min(near, (person.box.h > person.box.w * 1.5 ? 1.65 : .7) / (person.box.h * perPx));
 }

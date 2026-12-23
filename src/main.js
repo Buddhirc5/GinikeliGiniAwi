@@ -222,7 +222,7 @@ function paintLobby() { if (room && joined) ui.lobby(room, joined.id, joined.cod
 function onMessage(m) {
   const h = ui.hud;
   if (m.type === 'joined') { const first = !joined; joined = m; if (first) { screen = 'ready'; ui.show('ready'); } else if (live) { live.dead = !m.alive; h.hp(m.hp); h.dead(null); } }
-  else if (m.type === 'error') { if (!joined) { net.leave(); plan = null; } ui.error(m.text); }
+  else if (m.type === 'error') { if (m.gone) { net.leave(); if (plan?.kind === 'online') home(); } else if (!joined) { net.leave(); plan = null; } ui.error(m.text); }
   else if (m.type === 'state') {
     room = m; me = m.players.find(p => p.id === joined?.id); needIds();
     if (screen === 'lobby') paintLobby();
@@ -313,7 +313,7 @@ function frame(t) {
     const s = Math.max(0, Math.ceil((live.endsAt - n) / 1000)); if (s !== live.sec) { live.sec = s; ui.hud.timer(s); if (s <= 5 && s > 0) audio.play('beep'); if (s === 0 && plan.kind === 'practice' && !live.dead) finish({ title:'TIME UP', solo:{ score:live.score, kills:live.kills, text:live.kills ? `Your friend was sent to buy bread ${live.kills} times.` : 'Your friend is still alive. Embarrassing.' } }); }
   }
   stage.update(dt);
-  const z = stage.zoom; if (z !== live.z) { live.z = z; video.style.transform = z > 1.001 ? `scale(${z.toFixed(3)})` : ''; vision?.setZoom(z); }
+  const z = stage.zoom; if (z !== live.z) { live.z = z; video.style.transform = z > 1.001 ? `scale(${z.toFixed(3)})` : ''; vision?.setZoom(z); motion.sensitivity = 1 / z; }
   ui.hud.scope(live.ads && g.scope && stage.gun.adsAmount > .92 ? g.zoom : null);
   let kind = 'none';
   if (VISION()) {

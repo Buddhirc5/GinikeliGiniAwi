@@ -1,0 +1,7 @@
+# One free web service: serves the game and runs the rooms. Rooms live in memory, so keep it at one instance.
+services:
+  - type: web
+    name: gini-awi-gini-keli
+    runtime: docker
+    plan: free
+    healthCheckPath: /health

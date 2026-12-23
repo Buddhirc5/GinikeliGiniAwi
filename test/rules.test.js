@@ -39,3 +39,21 @@ test('distance and damage are sane', () => {
   const d = distanceTo(man, 640, 65*Math.PI/180); assert.ok(d > 3 && d < 6, String(d));
   const g = resolveGun('klb56', { mag:'ext', muzzle:'comp' }); assert.equal(g.mag, 45); assert.ok(damage(g,'head',2) > damage(g,'body',2) && damage(g,'body',60) < damage(g,'body',2));
 });
+test('no holes in the body: the neck counts, the air beside it does not', () => {
+  for (let y = 25; y < 150; y++) assert.ok(hitPart(man,100,y), 'hole at y=' + y);
+  assert.equal(hitPart(man,100,62),'body'); assert.equal(hitPart(man,125,55),null); assert.equal(hitPart(man,78,55),null);
+});
+test('a gun that is only a property name is not a gun, and names with $ stay as typed', () => {
+  const { m } = game(); m.players.get('p0').loadout = [{ id:'constructor' }, { id:'peek' }]; m.players.get('p0').name = "$&$'";
+  assert.equal(m.hit('p0', { gun:'constructor', part:'body', dist:1 }), 'ignored'); assert.equal(m.players.get('p1').hp, 100);
+  m.hit('p0', { gun:'peek', part:'head', dist:1 }); assert.ok(m.drain().find(e => e.type === 'kill').text.includes("$&$'"));
+});
+test('late joiner is shielded, clock is zero after the end, last one standing ends it', () => {
+  const { m } = game(3); assert.ok(m.state().left > 0); const n = m.add('late', 'Late'); assert.ok(n.shield > m.now());
+  assert.equal(m.hit('p0', { gun:'klb56', part:'body', marker:n.marker }), 'shielded');
+  m.remove('late'); m.remove('p2'); assert.equal(m.phase, 'live'); m.remove('p1'); assert.equal(m.phase, 'over'); assert.equal(m.state().left, 0);
+});
+test('half a person at the edge of the picture is not far away', () => {
+  const f = 65*Math.PI/180, full = distanceTo(man, 640, f), top = pose.slice(0, 17), half = distanceTo({ box:{ x:75, y:15, w:60, h:120 }, pose:top }, 640, f);
+  assert.ok(Math.abs(half / full - 1) < .35, `${half} and ${full}`);
+});

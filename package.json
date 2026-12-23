@@ -1,12 +1,14 @@
 {
   "name": "gini-awi-gini-keli",
   "version": "1.0.0",
-  "description": "",
+  "description": "Mobile AR shooter in the browser",
   "scripts": {
-    "test": "node --test test/rules.test.js",
+    "dev": "npm run models && vite",
+    "server": "node server/index.js",
+    "models": "node scripts/fetch-models.mjs",
+    "build": "npm run models && vite build && node scripts/compress.mjs",
     "start": "node server/index.js",
-    "build": "vite build",
-    "dev": "vite"
+    "test": "node --test test/*.test.js"
   },
   "repository": {
     "type": "git",
@@ -14,7 +16,7 @@
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
+  "license": "UNLICENSED",
   "bugs": {
     "url": "https://github.com/Buddhirc5/GinikeliGiniAwi/issues"
   },
@@ -35,5 +37,8 @@
     "vite": "^8.4.5"
   },
   "type": "module",
-  "private": true
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  }
 }
