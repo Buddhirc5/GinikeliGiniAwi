@@ -27,7 +27,7 @@ const rooms = new Map();
 const wss = new WebSocketServer({ server, path:'/ws', maxPayload:4096 });
 const send = (ws, m) => ws?.readyState === 1 && ws.send(JSON.stringify(m));
 const cleanName = n => String(n ?? '').replace(/[\p{C}<>]/gu, '').trim().slice(0, 14) || 'Nameless';
-const cleanLoadout = l => (Array.isArray(l) ? l : []).slice(0, 2).filter(g => GUN[g?.id]).map(g => {
+const cleanLoadout = l => (Array.isArray(l) ? l : []).slice(0, 2).filter(g => GUN[g?.id] && !GUN[g.id].soon).map(g => {
   const o = { id:g.id }; for (const k of ['optic','muzzle','mag','under']) o[k] = ATTACH[k].some(a => a.id === g[k]) ? g[k] : ATTACH[k][0].id; return o;
 });
 const newCode = () => { const A = 'ABCDEFGHJKMNPQRSTUVWXYZ'; let c; do c = Array.from({ length:4 }, () => A[randomInt(A.length)]).join(''); while (rooms.has(c)); return c; };

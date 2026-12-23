@@ -1,5 +1,4 @@
 node_modules
 dist
 public/mp
-public/models
 *.log
