@@ -80,13 +80,13 @@ export function createNet({ onMessage = () => {}, onStatus = () => {} } = {}) {
 
 /** Open rooms on the same internet. onList([{key, host, n}]). knock(key, name) -> Promise<code | null>. */
 export function findNear(onList) {
-  let ws = null, timer = 0, off = false, answer = null, last = '';
+  let ws = null, timer = 0, off = false, answer = null, last = '', empty = 0;
   const say = m => { if (ws?.readyState === 1) ws.send(JSON.stringify(m)); };
   function open() {
     if (off) return; try { ws = new WebSocket(wsUrl()); } catch { return; }
-    ws.onopen = () => { say({ type:'near' }); timer = setInterval(() => document.hidden || say({ type:'near' }), 2500); };
-    ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch { return; } if (m.type === 'near') { const s = JSON.stringify(m.rooms); if (s !== last) { last = s; onList(m.rooms); } } else if (m.type === 'answer') { answer?.(m.ok ? m.code : null); answer = null; } };
-    ws.onclose = () => { clearInterval(timer); answer?.(null); answer = null; if (!off) setTimeout(open, 3000); };
+    empty = 0; ws.onopen = () => { say({ type:'near' }); timer = setInterval(() => document.hidden || say({ type:'near' }), 2500); };
+    ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch { return; } if (m.type === 'near') { const s = JSON.stringify(m.rooms); if (s !== last) { last = s; onList(m.rooms); } if (m.rooms.length) empty = 0; else if (++empty > 2 && !answer) ws.close(); } else if (m.type === 'answer') { answer?.(m.ok ? m.code : null); answer = null; } };
+    ws.onclose = () => { clearInterval(timer); answer?.(null); answer = null; if (!off) setTimeout(open, empty > 2 ? 200 : 3000); };   // nothing here: the room may live in another copy of the server
   }
   open();
   return { knock:(key, name) => new Promise(ok => { answer?.(null); answer = ok; say({ type:'knock', key, name }); setTimeout(() => { if (answer === ok) { answer = null; ok(null); } }, 30000); }), stop() { off = true; clearInterval(timer); answer = null; const s = ws; ws = null; if (s) { s.onclose = s.onmessage = null; try { s.close(); } catch {} } } };
