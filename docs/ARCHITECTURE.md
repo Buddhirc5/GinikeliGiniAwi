@@ -80,3 +80,7 @@ ui.hud: mode('solo'|'practice'|'online'), weapon(name, slotNames), ammo(n,max), 
         crosshair(spreadPx, 'none'|'body'|'head'|'friend'), hitmarker('hit'|'head'|'kill'), points(text), feed(text, mine), banner(title, sub), hurt(amount, gun), dead({text,seconds}|null), scope(zoom|null), target(text|null), board(rows|null), status(text|null), shield(seconds)
 ```
 ### E. `src/main.js`, `src/audio.js`, `vite.config.js`, deploy files, integration: lead.
+
+## Pictures and styles
+- `node scripts/render-parts.cjs` draws the accessory and gun pictures in `public/art/part_*.webp` from the same 3D parts the game uses. Run it again after changing a part.
+- `src/style.css` holds the base layout; `src/look.css` loads after it and holds the look of every screen, the play buttons and the kill mark.

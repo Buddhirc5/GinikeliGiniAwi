@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <title>Gini Awi &amp; Gini Keli</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<script>
+// Chrome, Firefox, Edge and the Google app on iPhone already keep the page away from the notch. Asking for the notch area
+// there moves everything twice and cuts the right side, so only Safari and the Home Screen app get the full screen.
+if (/iPhone|iPad|iPod/.test(navigator.userAgent) && /CriOS|FxiOS|EdgiOS|GSA\/|OPT\/|OPiOS|DuckDuckGo/.test(navigator.userAgent)) {
+  document.querySelector('meta[name=viewport]').content = 'width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no'; document.documentElement.classList.add('inset');
+}
+</script>
 <meta name="description" content="A funny camera shooter for phones. Roosters, drones and angry uncles.">
 <meta name="theme-color" content="#061c1f">
 <meta name="color-scheme" content="dark">
@@ -22,6 +29,7 @@
 @font-face{font-family:'Stick No Bills';font-weight:700;font-display:swap;src:url(/node_modules/@fontsource/stick-no-bills/files/stick-no-bills-latin-700-normal.woff2) format('woff2')}
 @font-face{font-family:'Barlow Condensed';font-weight:600;font-display:swap;src:url(/node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-600-normal.woff2) format('woff2')}
 :root{--night:#0b2f33;--deep:#061c1f;--orange:#ff5a1f;--turmeric:#ffb627;--paper:#fff3dc;--haze:#dcd9f2;--red:#ff2d3d;--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
+html.inset{--sl:0px;--sr:0px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--deep);-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{position:fixed;inset:0;font:600 16px/1.2 'Barlow Condensed','Arial Narrow',sans-serif;color:var(--paper);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}

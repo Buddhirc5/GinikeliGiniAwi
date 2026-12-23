@@ -130,6 +130,13 @@ export function createFx({ scene, camera }) {
         for (let i = 0; i < 14; i++) P.add(F.streak, ADD, x, y, z, n.x * 2.4 + rs(2.8), n.y * 2 + rnd(-.6, 3.4), n.z * 2.4 + rs(2.8), rnd(.22, .6), .008 * k, .003 * k, i % 3 ? 0xffb347 : 0xfff2c8, 1, 1.2, 9, .035);
         if (kind === 'metal') P.add(F.puff, SMOKE, x, y, z, n.x * .3, .3, n.z * .3, .7, .05 * k, .22 * k, 0x9a9a9a, .4, 1, -.2, 0, 1);
         flash(p, 0xffc070, 2.5);
+      } else if (kind === 'head') {
+        // Headshot: one white crack, a fast red spray out of the back, then dark drops. Over in half a second.
+        const bx = -n.x, bz = -n.z;
+        P.add(F.star, ADD, x, y, z, 0, 0, 0, .05, .2 * k, .42 * k, 0xffffff, 1); P.add(F.ring, ADD, x, y, z, 0, 0, 0, .13, .05 * k, .42 * k, 0xffd8c8, .5);
+        for (let i = 0; i < 7; i++) P.add(F.puff, SMOKE, x, y, z, bx * rnd(.6, 2.2) + rs(.8), rnd(.1, 1.3), bz * rnd(.6, 2.2) + rs(.8), rnd(.22, .42), .04 * k, rnd(.14, .24) * k, i % 2 ? 0x8d0a18 : 0xb30f1f, .8, 4, .6, 0, rs(2));
+        for (let i = 0; i < 16; i++) P.add(F.streak, SOLID, x, y, z, bx * rnd(1, 4.5) + rs(2.2), rnd(-.3, 3.4), bz * rnd(1, 4.5) + rs(2.2), rnd(.25, .55), .014 * k, .005 * k, i % 3 ? 0xa00d1c : 0x5e0610, 1, .8, 10, .03);
+        for (let i = 0; i < 6; i++) P.add(F.streak, ADD, x, y, z, n.x * 2.5 + rs(3), rnd(0, 3), n.z * 2.5 + rs(3), rnd(.1, .2), .008 * k, .003 * k, 0xfff0d0, 1, 1, 6, .035);
       } else if (kind === 'blood') {
         // Bright paint-red burst: arcade, not gore.
         P.add(F.glow, ADD, x, y, z, 0, 0, 0, .1, .22 * k, .1 * k, 0xff5a50, .6);

@@ -27,26 +27,13 @@ const I = {
   hands:'<path d="M7.5 2a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zM16.5 2a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zM1.5 21c0-7 2-10.5 6-10.5 2 0 3.5 1 4.5 2.7 1-1.7 2.5-2.7 4.5-2.7 4 0 6 3.5 6 10.5z"/>',
   eye:'<path fill-rule="evenodd" d="M12 4c5 0 9 3.5 11 8-2 4.5-6 8-11 8S3 16.5 1 12c2-4.5 6-8 11-8zm0 3.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z"/><circle cx="12" cy="12" r="2.2"/>',
   slow:'<path d="M13.5 1.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM10 7.5l4 .5 1.5 4 3.5 1.5-1 2.5-4.5-1.8-.5-1-1 3.3 3 3.5V23h-3v-2.5l-3-3L7.5 23H4.3L8 13l.3-2.5L6.5 12v3H4v-4.5z"/>',
+  edit:'<path d="M15.5 3.2 20.8 8.5 8.6 20.7 2.5 21.5l.8-6.1zM13.6 7.6l2.8 2.8"/>',
   close:'<path d="m5 2 7 7 7-7 3 3-7 7 7 7-3 3-7-7-7 7-3-3 7-7-7-7z"/>',
   hand:'<path d="M8 11V4a1.7 1.7 0 0 1 3.4 0v6h1V2.7a1.7 1.7 0 0 1 3.4 0V10h1V4.7a1.6 1.6 0 0 1 3.2 0V15c0 5-2.5 8-7 8-4 0-5.5-2-7-5l-2.7-5.3c-.8-1.7 1.3-3 2.5-1.5z"/>',
 };
 const ico = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">${I[n]}</svg>`;
-const PISTOL = '<svg viewBox="0 0 640 278" aria-hidden="true"><path d="M168 118h108l-34 134q-3 10-13 10h-86q-13 0-10-13z" fill="#20282a"/><path d="M262 118h128l-9 48q-3 17-20 17h-70q-14 0-13-13l2-20-24-6zm34 18-3 26h58q9 0 10-9l3-17z" fill="#2c3639"/><path d="M316 136q-16 14-10 34" stroke="#6f7f80" stroke-width="7" fill="none"/><path d="M138 48q0-14 14-14h344q10 0 10 10v50H138z" fill="#4a585b"/><path d="M138 94h368v14q0 12-12 12H150q-12 0-12-12z" fill="#2c3639"/><path d="M152 46h340v7H152z" fill="#7f9192"/><path d="M160 58h10v32h-10zm17 0h10v32h-10zm17 0h10v32h-10zm17 0h10v32h-10z" fill="#20282a"/><path d="M300 42h70v24h-70z" fill="#b98a3a"/><path d="M150 24h20v12h-20zM470 22h12v14h-12z" fill="#20282a"/><path d="M176 134h76l-28 112h-76z" fill="none" stroke="#3f4d50" stroke-width="5" stroke-dasharray="6 7"/></svg>';
-const RIFLE = '<svg viewBox="0 0 640 200" aria-hidden="true"><path d="M8 104l120-22 60 2 250 4v26l-242 4-40 34h-28l6-30-20-2L14 168q-8 2-8-6z" fill="#7a4a26"/><path d="M8 104l120-22 60 2 250 4v7l-256-4-54 0L8 114z" fill="#a86a38"/><path d="M4 102h10v68H4z" fill="#20282a"/><path d="M180 72h140v20H180z" fill="#4a585b"/><path d="M320 74h300v10H320zM616 68h16v22h-16z" fill="#39474a"/><path d="M176 40h150v18H176zM160 34h34v30h-34zM318 32h46v34h-46zM214 58h12v16h-12zM290 58h12v16h-12z" fill="#20282a"/><path d="M170 40h16v5h-16zM330 38h26v5h-26z" fill="#7f9192"/><path d="M212 90l22 26" stroke="#9fb0b0" stroke-width="8"/><circle cx="237" cy="119" r="8" fill="#9fb0b0"/><path d="M196 114h36q2 22-14 24-16 0-22-24z" fill="none" stroke="#20282a" stroke-width="6"/><path d="M360 90h40v26h-40z" fill="#d9c9a4"/><path d="M364 92l8 24m4-24 8 24m4-24 8 24" stroke="#a8946a" stroke-width="3"/></svg>';
-// Side views of the accessories, muzzle to the right.
-const PART = {
-  iron:'<path d="M8 26h44v5H8zM12 14h4v12h-4zM44 12h4v14h-4zM41 12h10v3H41z"/>',
-  reddot:'<path fill-rule="evenodd" d="M16 6h26v18H16zm5 4v10h16V10z"/><path d="M14 24h32v7H14z"/><circle cx="29" cy="15" r="2.5" fill="#ff2d3d"/>',
-  holo:'<path fill-rule="evenodd" d="M12 5h30l6 8v11H12zm5 5v10h24v-6l-3-4z"/><path d="M10 24h40v7H10z"/><path d="M25 15h8m-4-4v8" stroke="#ff2d3d" stroke-width="2"/>',
-  x4:'<path d="M6 9h12v12H6zM18 11h22v8H18zM40 7h14v16H40zM26 5h7v6h-7zM20 19h5v8h-5zM34 19h5v8h-5zM16 26h27v5H16z"/>',
-  x8:'<path d="M2 9h11v12H2zM13 11h28v8H13zM41 5h17v20H41zM22 4h8v7h-8zM17 19h5v8h-5zM34 19h5v8h-5zM13 26h30v5H13z"/>',
-  none:'<path d="M10 15h34v7H10zM44 13h5v11h-5z"/>', silencer:'<path d="M2 15h12v7H2zM14 9h44v19H14z"/>',
-  comp:'<path fill-rule="evenodd" d="M4 15h16v7H4zM20 10h30v17H20zm6 4v9h4v-9zm8 0v9h4v-9zm8 0v9h4v-9z"/>', choke:'<path d="M2 16h52v5H2zM54 14h5v9h-5zM2 13h14v11H2z"/>',
-  std:'<path d="M22 4h15l4 28H26z"/>', ext:'<path d="M23 1h13l6 34H28z"/><path d="m26 18 13-2" stroke="#061c1f" stroke-width="2"/>', fast:'<path d="M16 5h12l3 22H19zM33 5h12l3 22H36z"/><path d="M14 27h22v5H20zM36 27h16l1 5H37z" fill="#ff5a1f"/>',
-  bare:'<path d="M6 10h48v5H6z"/><path d="M14 22h6m4 0h6m4 0h6m4 0h6" stroke="currentColor" stroke-width="3"/>', grip:'<path d="M6 6h48v5H6zM24 11h13l-2 21q-5 4-10 0z"/>', laser:'<path d="M6 6h48v5H6zM12 13h24v11H12z"/><path d="M36 18.5h24" stroke="#ff2d3d" stroke-width="2.5"/>',
-};
-const partPic = (t, id) => `<svg class="at" viewBox="0 0 60 36" aria-hidden="true" fill="currentColor">${PART[t === 'under' && id === 'none' ? 'bare' : id]}</svg>`;
-const gunPic = id => id === 'podi9' ? PISTOL : id === 'peek' ? RIFLE : `<img src="/art/gun_${id}.webp" alt="" draggable="false" decoding="async">`;
+const pic = (file, cls = '') => `<img class="${cls}" src="/art/${file}.webp" alt="" draggable="false" decoding="async">`;
+const partPic = (t, id) => pic(`part_${t}_${id}`, 'at'), gunPic = id => pic(`gun_${id}`);
 const scene = (bg, who, cls = '') => `<div class="scene ${cls}" aria-hidden="true"><img class="bg" src="/art/bg_${bg}.webp" alt="" draggable="false">${who ? `<img class="who ${who}" src="/art/load_${who}.webp" alt="" draggable="false">` : ''}</div>`;
 const head = (title, sub = '') => `<header><button class="ib" data-act="back" aria-label="Back">${ico('back')}</button><h1>${title}</h1>${sub}</header>`;
 const seg = (name, label, opts) => `<div class="seg" role="group" aria-label="${label}" data-seg="${name}">${opts.map(([v, t, s]) => `<button data-v="${v}">${t}${s ? `<small>${s}</small>` : ''}</button>`).join('')}</div>`;
@@ -90,23 +77,17 @@ export function createUI(handlers = {}) {
   <div class="gatebox"><h1>This gun needs a&nbsp;phone</h1><p>You cannot run around the house with a computer. Aunty tried. This is an AR game: it plays on top of the real world. Scan this with your phone.</p><div class="qr" id="g-qr"></div><p class="url" id="g-url"></p></div>
 </section>
 
-<section class="scr home" data-scr="home">${scene('colombo', 'uncle')}
-  <div class="phone" aria-hidden="true"><div class="lens"><img class="bg" src="/art/bg_colombo.webp" alt=""><img class="who uncle" src="/art/load_uncle.webp" alt=""><img class="foe f1" src="/art/enemy_crow.webp" alt=""><img class="foe f2" src="/art/enemy_mosquito.webp" alt=""><span class="tag r g0">Real friend</span><span class="tag g1">AR crow</span><span class="tag g2">Mosquito</span></div><svg class="cross" viewBox="-32 -32 64 64"><path d="M-28 0h16M12 0h16M0-28v16M0 12v16" stroke="#061c1f" stroke-width="8"/><path d="M-27 0h14M13 0h14M0-27v14M0 13v14" stroke="currentColor" stroke-width="5"/><circle r="3" fill="currentColor"/></svg><div class="bezel"></div></div>
+<section class="scr home" data-scr="home">${scene('colombo', 'uncle')}<div class="shade" aria-hidden="true"></div>
   <img class="logo" src="/art/logo.webp" alt="Gini Awi and Gini Keli">
-  <button class="ib snd" data-act="sound"></button>
-  <button class="ib gear" data-act="settings" aria-label="Settings">${ico('gear')}</button>
-  <div class="homebox">
-    <p class="strip">${ico('camera')}<span>Point your phone at the real world and shoot</span></p>
-    <label class="plate"><span class="wp">WP</span><input id="name" maxlength="14" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="Your name" aria-label="Your name"><span class="bolt"></span></label>
-    <nav class="menu">
-      <button class="slab hot solo" data-act="maps"><b>Solo</b><span>AR enemies in your own room</span><img src="/art/enemy_rooster.webp" alt="" draggable="false"></button>
-      <button class="slab friends" data-act="online"><b>With friends</b><span>Shoot them through your camera</span><img src="/art/load_driver.webp" alt="" draggable="false"></button>
-      <button class="slab half" data-act="practice"><b>Practice</b><span>One friend, 90 seconds</span></button>
-      <button class="slab half" data-act="armory"><b>Armory</b><span>Pick two guns</span></button>
-    </nav>
-    <div class="invite" hidden><button class="slab hot" data-act="accept"><b id="inv">Join room</b><span>Your friends are waiting with loaded guns</span></button><button class="txt" data-act="refuse">Not now</button></div>
-  </div>
-  <div class="paused settings" hidden role="dialog" aria-label="Settings"><h2>Settings</h2><p>Lanka mode plays Sri Lankan meme sounds when you shoot, win or lose.</p><button class="slab" data-act="lanka"><b>Lanka mode</b><span></span></button><button class="slab" data-act="sound2"><b>Sound</b><span></span></button><button class="slab" data-act="lefty"><b>Fire button</b><span></span></button><button class="slab hot" data-act="closeset"><b>Done</b></button></div>
+  <div class="me"><label class="plate"><input id="name" maxlength="14" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="Your name" aria-label="Your name">${ico('edit')}</label><button class="ib gear" data-act="settings" aria-label="Settings">${ico('gear')}</button></div>
+  <nav class="menu">
+    <button class="mode main" data-act="maps"><b>Solo</b><span>AR enemies in your room</span>${pic('enemy_rooster')}</button>
+    <button class="mode" data-act="online"><b>With friends</b><span>Shoot real people</span>${pic('load_driver', 'face')}</button>
+    <button class="mode small" data-act="practice"><b>Practice</b><span>90 seconds</span></button>
+  </nav>
+  <button class="kit" data-act="armory" aria-label="Guns"><span id="k-pics"></span><b>Guns</b><small id="k-names"></small></button>
+  <div class="invite" hidden><button class="mode main" data-act="accept"><b id="inv">Join room</b><span>Your friends are waiting</span></button><button class="txt" data-act="refuse">Not now</button></div>
+  <div class="paused settings" hidden role="dialog" aria-label="Settings"><h2>Settings</h2><p>Lanka mode plays Sri Lankan meme sounds.</p><button class="slab" data-act="lanka"><b>Lanka mode</b><span></span></button><button class="slab" data-act="sound2"><b>Sound</b><span></span></button><button class="slab" data-act="lefty"><b>Fire button</b><span></span></button><button class="slab hot" data-act="closeset"><b>Done</b></button></div>
 </section>
 
 <section class="scr maps" data-scr="maps">${head('Pick a fight')}
@@ -142,10 +123,12 @@ export function createUI(handlers = {}) {
 <section class="scr armory" data-scr="armory">
   <div class="turn" aria-label="Drag to turn the gun" role="img"></div>
   <header><button class="ib" data-act="back" aria-label="Back">${ico('back')}</button><div class="gname"><h1 id="a-name"></h1><p><b id="a-cls"></b> <span id="a-joke"></span></p></div></header>
-  <div class="panel">
+  <div class="spec">
     <div class="slots" role="group" aria-label="Gun slot"><button data-slot="0"><small>1</small><span></span></button><button data-slot="1"><small>2</small><span></span></button></div>
-    <div class="stats" id="a-stats">${['Damage', 'Speed', 'Aim', 'Calm', 'Range'].map(s => `<div><span>${s}</span><i><u></u></i></div>`).join('')}<div class="nums"><span><b id="a-mag"></b> in mag</span><span><b id="a-rel"></b>s reload</span></div></div>
-    <div class="tabs" role="tablist">${[['gun', 'Gun'], ['optic', 'Sight'], ['muzzle', 'Muzzle'], ['mag', 'Mag'], ['under', 'Under'], ['skin', 'Skin']].map(([k, t]) => `<button role="tab" data-tab="${k}">${t}</button>`).join('')}</div>
+    <div class="stats" id="a-stats">${['Damage', 'Speed', 'Aim', 'Calm', 'Range'].map(s => `<div><span>${s}</span><i><u></u></i></div>`).join('')}<div class="nums"><span><b id="a-mag"></b> bullets</span><span><b id="a-rel"></b>s reload</span></div></div>
+  </div>
+  <div class="dock">
+    <div class="tabs" role="tablist">${[['gun', 'Gun'], ['optic', 'Sight'], ['muzzle', 'Muzzle'], ['mag', 'Mag'], ['under', 'Grip'], ['skin', 'Skin']].map(([k, t]) => `<button role="tab" data-tab="${k}">${t}</button>`).join('')}</div>
     <div class="shelf" id="a-shelf"></div>
   </div>
 </section>
@@ -162,7 +145,8 @@ export function createUI(handlers = {}) {
   <div class="aimpt" aria-hidden="true">
     <div class="xh"><i></i><i></i><i></i><i></i><b></b><svg class="hd" viewBox="-20 -20 40 40"><circle r="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-dasharray="12.4 8" stroke-dashoffset="6.2"/></svg><svg class="no" viewBox="-20 -20 40 40"><circle r="14" fill="none" stroke="currentColor" stroke-width="3.5"/><path d="m-10-10 20 20" stroke="currentColor" stroke-width="3.5"/></svg></div>
     <svg class="ring" viewBox="-40 -40 80 80"><circle r="34" fill="none" stroke="#061c1f" stroke-opacity=".6" stroke-width="7"/><circle class="arc" r="34" fill="none" stroke="#ffb627" stroke-width="5" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" transform="rotate(-90)"/></svg>
-    <svg class="hm" viewBox="-30 -30 60 60"><path d="M-22-22l11 11M22-22 11-11M-22 22l11-11M22 22 11 11" stroke="#061c1f" stroke-width="7"/><path d="M-22-22l11 11M22-22 11-11M-22 22l11-11M22 22 11 11" stroke="currentColor" stroke-width="4"/></svg>
+    <svg class="hm" viewBox="-30 -30 60 60"><path d="M-18-18l10 10M18-18 8-8M-18 18 -8 8M18 18 8 8" stroke="#000" stroke-opacity=".45" stroke-width="4.500" stroke-linecap="round"/><path d="M-18-18l10 10M18-18 8-8M-18 18 -8 8M18 18 8 8" stroke="currentColor" stroke-width="2.500" stroke-linecap="round"/></svg>
+    <div class="medal"><i class="fl"></i><svg viewBox="-50 -50 100 100"><defs><linearGradient id="mt" x1="0" y1="0" x2=".5" y2="1"><stop stop-color="#fff"/><stop offset=".5" stop-color="#d3d8d8"/><stop offset="1" stop-color="#7f898b"/></linearGradient></defs><g class="rg" fill="none" stroke="#ff3b30"><circle r="38" stroke-width="4.500" stroke-dasharray="41 18.7" stroke-dashoffset="-9.3"/><path d="M0-48v18M0 30v18M-48 0h18M30 0h18" stroke-width="5"/></g><g class="sk"><path fill="url(#mt)" stroke="#0a0e10" stroke-width="2" d="M0-25c-14 0-23 9-23 21 0 7 3 11 6.500 14 1.500 1.500 1.500 4 2 6 .4 1.700 1.500 2.500 3 2.500H-9V24c0 1.500 1 2.500 2.500 2.500h13C8 26.500 9 25.500 9 24v-5.500h2.500c1.500 0 2.600-.8 3-2.500.5-2 .5-4.500 2-6C20 7 23 3 23-4c0-12-9-21-23-21z"/><path fill="#0f1517" d="M-14.500-4c3-3 9-2.500 11 .5 1.500 3-.5 8-5 8.500-5 .5-9-5-6-9zM14.500-4c-3-3-9-2.500-11 .5-1.500 3 .5 8 5 8.500 5 .5 9-5 6-9zM0 6l3 7H-3z"/><path stroke="#0f1517" stroke-width="1.800" d="M-4.500 19v7M0 19v7M4.500 19v7"/><g class="hole"><path d="M5-15l-8-7M5-15l10-5M5-15l3 9M5-15l-11 3" stroke="#2a0a08" stroke-width="1.600" fill="none"/><circle cx="5" cy="-15" r="4" fill="#ff3b30" stroke="#2a0a08" stroke-width="1.600"/></g></g></svg><b></b></div>
     <div class="pts"></div><div class="tgt"></div><div class="hint">Reload</div>
   </div>
   <div class="tl"><div class="hp" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="100"><b>100</b><i><s></s><u></u></i></div><div class="shield">${ico('shield')}<span></span></div></div>
@@ -206,7 +190,7 @@ export function createUI(handlers = {}) {
     if (screen) scr[screen].hidden = true;
     if (screen === 'play') release();
     document.activeElement?.blur?.(); screen = name; html.dataset.screen = name; scr[name].hidden = false; top.className = name === 'play' ? 'inplay' : '';
-    if (name === 'armory') paintArmory();
+    if (name === 'armory') paintArmory(); if (name === 'home') paintKit();
     if (name === 'play') { $('.play .paused').hidden = true; $('.big').hidden = true; }
   }
   const go = { // what the buttons do
@@ -245,8 +229,7 @@ export function createUI(handlers = {}) {
     for (const s of $$('[data-seg]')) for (const b of s.children) b.setAttribute('aria-pressed', b.dataset.v === pick[s.dataset.seg]);
   }
   function paintToggles() {
-    const b = $('.snd'); b.innerHTML = ico(soundOn ? 'sound' : 'mute'); b.setAttribute('aria-label', soundOn ? 'Sound is on' : 'Sound is off');
-    const say = (act, t) => { for (const x of $$(`[data-act=${act}] span`)) x.textContent = t; };
+const say = (act, t) => { for (const x of $$(`[data-act=${act}] span`)) x.textContent = t; };
     say('sound2', soundOn ? 'On' : 'Off'); say('lanka', lankaOn ? 'On' : 'Off'); say('lefty', P.classList.contains('lefty') ? 'Left hand' : 'Right hand');
   }
   if (mem.get('lefty')) P.classList.add('lefty');
@@ -254,10 +237,11 @@ export function createUI(handlers = {}) {
 
   /* ---------- name, invite, code ---------- */
   const nameIn = $('#name');
+  function paintKit() { $('#k-pics').innerHTML = profile.loadout.map(g => gunPic(g.id)).join(''); $('#k-names').textContent = profile.loadout.map(g => GUN[g.id].name).join(' + '); }
   function setName(n) { profile.name = n; nameIn.value = n; call('name', n); }
   function commitName() { const n = nameIn.value.replace(/\s+/g, ' ').trim().slice(0, 14); if (n !== profile.name) setName(n); else nameIn.value = n; }
   nameIn.addEventListener('change', commitName); nameIn.addEventListener('keydown', e => { if (e.key === 'Enter') nameIn.blur(); });
-  function invite(code) { invited = code || ''; $('.menu').hidden = !!invited; $('.invite').hidden = !invited; if (invited) { $('#inv').textContent = `Join room ${invited}`; show('home'); } }
+  function invite(code) { invited = code || ''; $('.menu').hidden = !!invited; $('.invite').hidden = !invited; $('.kit').hidden = !!invited; if (invited) { $('#inv').textContent = `Join room ${invited}`; show('home'); } }
   const codeIn = $('#code'); codeIn.addEventListener('input', () => { codeIn.value = codeIn.value.toUpperCase().replace(/[^A-Z]/g, ''); });
   $('.join').addEventListener('submit', e => { e.preventDefault(); const c = codeIn.value; if (c.length !== 4) { shake(codeIn); toast('The code has 4 letters'); codeIn.focus(); return; } codeIn.blur(); call('join', c); });
 
@@ -272,10 +256,10 @@ export function createUI(handlers = {}) {
   }
   function fit(id) { equip(slot, { ...profile.loadout[slot], [tab]:id }); paintArmory(); }
   const pct = (v, word) => v ? `${word} ${v > 1 ? '+' : '\u2212'}${Math.round(Math.abs(v - 1) * 100)}%` : '';
-  const effect = (t, a) => t === 'optic' ? `Zoom ${a.zoom}x` : [pct(a.mag, 'Bullets'), pct(a.recoil, 'Kick'), pct(a.spread, 'Spread'), pct(a.range, 'Range'), pct(a.reload, 'Reload'), a.quiet && 'Quiet', a.laser && 'Red dot on target'].filter(Boolean).slice(0, 2).join(', ') || 'Nothing added';
+  const effect = (t, a) => t === 'optic' ? `Zoom ${a.zoom}x` : [pct(a.mag, 'Bullets'), pct(a.recoil, 'Kick'), pct(a.spread, 'Spread'), pct(a.range, 'Range'), pct(a.reload, 'Reload'), a.quiet && 'Quiet', a.laser && 'Laser dot'].filter(Boolean).slice(0, 2).join(', ');
   let shelfKey = '';
   function paintArmory() {
-    const fresh = shelfKey !== tab, me = profile.loadout[slot], g = GUN[me.id], r = resolveGun(me.id, me), shelf = $('#a-shelf');
+    const me = profile.loadout[slot], g = GUN[me.id], r = resolveGun(me.id, me), shelf = $('#a-shelf');
     $('#a-name').textContent = g.name; $('#a-cls').textContent = g.cls; $('#a-joke').textContent = g.joke;
     $$('.slots button').forEach((b, i) => { b.setAttribute('aria-pressed', i === slot); b.lastChild.textContent = GUN[profile.loadout[i].id].name; });
     const v = [r.dmg / 95, r.rpm / 900, 1 / (1 + r.adsSpread * 1.4), 1 - r.recoil / 4, Math.sqrt(r.range / 62)];
@@ -285,10 +269,10 @@ export function createUI(handlers = {}) {
     if (shelfKey !== tab) {                                 // all text here comes from shared/guns.js
       shelfKey = tab; shelf.className = `shelf ${tab}`;
       shelf.innerHTML = tab === 'gun' ? PLAYABLE.map(o => `<button data-gun="${o.id}">${gunPic(o.id)}<b>${o.name}</b><small>${o.cls}</small></button>`).join('')
-        : ATTACH[tab].map(a => `<button data-part="${a.id}">${tab === 'skin' ? `<i class="sw ${a.id}"></i>` : partPic(tab, a.id)}<b>${a.name}</b>${tab === 'skin' ? '' : `<small>${effect(tab, a)}</small>`}</button>`).join('');
+        : ATTACH[tab].map(a => `<button data-part="${a.id}">${tab === 'skin' ? `<i class="sw ${a.id}"></i>` : partPic(tab, a.id)}<b>${a.name}</b>${tab !== 'skin' && effect(tab, a) ? `<small>${effect(tab, a)}</small>` : ''}</button>`).join('');
     }
     const on = tab === 'gun' ? me.id : me[tab] || ATTACH[tab][0].id;
-    for (const b of shelf.children) { const id = b.dataset.gun || b.dataset.part; b.setAttribute('aria-pressed', id === on); b.classList.toggle('other', tab === 'gun' && id === profile.loadout[1 - slot].id); if (fresh && id === on) shelf.scrollLeft = b.offsetLeft - shelf.firstChild.offsetLeft - 44; }
+    for (const b of shelf.children) { const id = b.dataset.gun || b.dataset.part; b.setAttribute('aria-pressed', id === on); b.classList.toggle('other', tab === 'gun' && id === profile.loadout[1 - slot].id);  }
   }
   const turn = $('.turn'); let turnX = null, turnId = null;
   turn.addEventListener('pointerdown', e => { if (turnId !== null) return; turnId = e.pointerId; turnX = e.clientX; turn.setPointerCapture(e.pointerId); });
@@ -372,7 +356,7 @@ export function createUI(handlers = {}) {
 
   /* ---------- HUD output. Values are compared first, so calling these every frame costs nothing ---------- */
   const c = {}, set = (k, v) => c[k] !== v && (c[k] = v, true), q = s => $(s, P);
-  const E = { hp:q('.hp'), hpn:q('.hp b'), hpu:q('.hp u'), hps:q('.hp s'), low:q('.lowhp'), score:q('.score'), time:q('.time'), tc:q('.tc'), t0:q('.t0'), t1:q('.t1'), left:q('.left'), amn:q('.am b'), amm:q('.am small'), wpn:q('.wpn'), wn:q('.wn b'), wo:q('.wn small'), bomb:q('.bomb'), bn:q('.bomb em'), xh:q('.xh'), arms:$$('.xh i', P), hm:q('.hm'), ring:q('.ring'), arc:q('.arc'), hint:q('.hint'), pts:q('.pts'), tgt:q('.tgt'), feed:q('.feed'), ban:q('.ban'), status:q('.status'), vig:q('.vig'), splats:q('.splats'), scope:q('.scope'), shield:q('.shield'), bubble:q('.bubble'), dead:q('.dead'), threat:q('.threat') };
+  const E = { hp:q('.hp'), hpn:q('.hp b'), hpu:q('.hp u'), hps:q('.hp s'), low:q('.lowhp'), score:q('.score'), time:q('.time'), tc:q('.tc'), t0:q('.t0'), t1:q('.t1'), left:q('.left'), amn:q('.am b'), amm:q('.am small'), wpn:q('.wpn'), wn:q('.wn b'), wo:q('.wn small'), bomb:q('.bomb'), bn:q('.bomb em'), xh:q('.xh'), arms:$$('.xh i', P), hm:q('.hm'), md:q('.medal'), mdt:q('.medal b'), mds:q('.medal svg'), mdr:q('.medal .rg'), mdf:q('.medal .fl'), ring:q('.ring'), arc:q('.arc'), hint:q('.hint'), pts:q('.pts'), tgt:q('.tgt'), feed:q('.feed'), ban:q('.ban'), status:q('.status'), vig:q('.vig'), splats:q('.splats'), scope:q('.scope'), shield:q('.shield'), bubble:q('.bubble'), dead:q('.dead'), threat:q('.threat') };
   let hudMode = 'solo', rows = null, reloadT = 0, shieldT = 0, deadT = 0, ptAt = 0, splatAt = 0, banT = null, reloadAnim = null;
   const DIR = [[0, -1], [1, 0], [0, 1], [-1, 0]], ptEls = Array.from({ length:5 }, () => { const e = make('span'); E.pts.append(e); return e; });
   const splatEls = Array.from({ length:3 }, () => { const e = make('div', 'splat'); E.splats.append(e); return e; });
@@ -384,7 +368,7 @@ export function createUI(handlers = {}) {
     mode(m) {
       hudMode = m; P.dataset.mode = m; rows = null; if (m !== 'online') tdm = false; P.classList.toggle('tdm', m === 'online' && tdm); release();
       hud.dead(null); hud.shield(0); hud.scope(null); hud.reloading(0); hud.target(null); hud.status(null); hud.crosshair(12, 'none'); hud.left(null); E.feed.replaceChildren(); E.score.textContent = ''; c.score = '';
-      for (const e of [E.ban, E.vig, E.hm, E.threat, ...ptEls, ...splatEls]) e.getAnimations().forEach(a => a.cancel());
+      for (const e of [E.md, E.ban, E.vig, E.hm, E.threat, ...ptEls, ...splatEls]) e.getAnimations().forEach(a => a.cancel());
     },
     weapon(name, names = []) {
       const i = names.indexOf(name); if (i >= 0) slot = i; dropAim();
@@ -415,24 +399,35 @@ export function createUI(handlers = {}) {
       if (set('kind', kind)) E.xh.dataset.k = kind;
     },
     hitmarker(kind = 'hit') {
-      if (set('hm', kind)) E.hm.dataset.k = kind; const big = kind === 'kill' ? 1.9 : kind === 'head' ? 1.5 : 1.15;
+      if (set('hm', kind)) E.hm.dataset.k = kind; const big = kind === 'kill' ? 1.7 : kind === 'head' ? 1.4 : 1.15;
       E.hm.getAnimations().forEach(a => a.cancel()); E.hm.animate([{ opacity:1, transform:`scale(${big})` }, { opacity:1, transform:'scale(1)', offset:.35 }, { opacity:0, transform:'scale(.9)' }], { duration:kind === 'kill' ? 420 : 240, easing:'ease-out' });
     },
-    points(text) {
-      const e = ptEls[ptAt++ % 5], x = ptAt % 2 ? 1 : -1; e.textContent = text; e.classList.toggle('hs', /head/i.test(text)); e.getAnimations().forEach(a => a.cancel());
-      e.animate([{ opacity:0, transform:'translate(-50%,0) scale(.6)' }, { opacity:1, transform:`translate(calc(-50% + ${x * 6}px),-16px) scale(1.15)`, offset:.14 }, { opacity:1, transform:`translate(calc(-50% + ${x * 10}px),-26px) scale(1)`, offset:.6 }, { opacity:0, transform:`translate(calc(-50% + ${x * 14}px),-58px) scale(1)` }], { duration:900, easing:'ease-out' });
+    points(text) {                                         // a small number beside the aim, never over the target
+      const e = ptEls[ptAt++ % 5]; e.textContent = text; for (const o of ptEls) o.getAnimations().forEach(a => a.cancel());
+      e.animate([{ opacity:0, transform:'translate(0,-50%) scale(1.5)' }, { opacity:1, transform:'translate(0,-50%) scale(1)', offset:.1 }, { opacity:1, transform:'translate(0,-50%) scale(1)', offset:.75 }, { opacity:0, transform:'translate(8px,-50%) scale(1)' }], { duration:850, easing:'cubic-bezier(.2,.9,.3,1)' });
+    },
+    /** Kill mark: slams in, holds, gone. A headshot gets the red sight around the skull. */
+    medal(head, title = '') {
+      const t = title || (head ? 'Headshot' : ''), T = head ? 1250 : 800, still = calm(), cut = 'cubic-bezier(.12,.9,.25,1)'; E.mdt.textContent = t; E.md.classList.toggle('head', !!head);
+      for (const e of [E.md, E.mds, E.mdr, E.mdf, E.mdt]) e.getAnimations().forEach(a => a.cancel());
+      E.md.animate([{ opacity:0 }, { opacity:1, offset:.04 }, { opacity:1, offset:.84 }, { opacity:0 }], T); if (still) return;
+      E.mds.animate([{ transform:`scale(${head ? 2.7 : 1.7})` }, { transform:'scale(.88)', offset:.55 }, { transform:'none' }], { duration:head ? 210 : 150, easing:'cubic-bezier(.5,0,.7,1)' });
+      E.mdt.animate([{ opacity:0, letterSpacing:'.7em' }, { opacity:1, letterSpacing:'.16em' }], { duration:260, delay:head ? 90 : 0, fill:'backwards', easing:cut });
+      if (!head) return;
+      E.mdr.animate([{ opacity:0, transform:'scale(1.9) rotate(-50deg)' }, { opacity:1, transform:'none' }], { duration:300, delay:70, fill:'backwards', easing:cut });
+      E.mdf.animate([{ opacity:0, transform:'scale(.2,.2)' }, { opacity:1, transform:'scale(1,1)', offset:.2 }, { opacity:0, transform:'scale(2.6,.12)' }], { duration:300, delay:105, easing:'ease-out' });
     },
     feed(text, mine) {
-      const e = make('div', mine ? 'mine' : '', text); E.feed.prepend(e); while (E.feed.children.length > 3) E.feed.lastChild.remove(); setTimeout(() => e.remove(), 5200);
+      const e = make('div', mine ? 'mine' : '', text); E.feed.prepend(e); while (E.feed.children.length > 2) E.feed.lastChild.remove(); setTimeout(() => e.remove(), 3200);
     },
     banner(title, sub = '') {
       E.ban.firstChild.textContent = title; E.ban.lastChild.textContent = sub; E.ban.classList.toggle('long', title.length > 13); banT?.cancel();
-      const still = calm(); banT = E.ban.animate([{ opacity:0, transform:still ? 'none' : 'translateX(-46%) skewX(-14deg)' }, { opacity:1, transform:'none', offset:.1 }, { opacity:1, transform:still ? 'none' : 'translateX(1.5%)', offset:.82 }, { opacity:0, transform:still ? 'none' : 'translateX(46%) skewX(-14deg)' }], { duration:/^\d$/.test(title) ? 950 : 2100, easing:'cubic-bezier(.2,.8,.3,1)' });
+      const still = calm(); banT = E.ban.animate([{ opacity:0, transform:still ? 'none' : 'translateX(-46%) skewX(-14deg)' }, { opacity:1, transform:'none', offset:.1 }, { opacity:1, transform:still ? 'none' : 'translateX(1.5%)', offset:.82 }, { opacity:0, transform:still ? 'none' : 'translateX(46%) skewX(-14deg)' }], { duration:/^\d$/.test(title) ? 950 : 1700, easing:'cubic-bezier(.2,.8,.3,1)' });
     },
     hurt(amount = 10, gun) {
       const k = Math.min(1, .45 + amount / 70); E.vig.getAnimations().forEach(a => a.cancel()); E.vig.animate({ opacity:[k, k * .8, 0] }, { duration:650, easing:'ease-out' });
-      const e = splatEls[splatAt++ % 3], [word, art] = SPLATS[SPLAT_OF[gun] || 'paint'], side = Math.random() < .5, a = Math.random() * 40 - 20, size = Math.round(110 + Math.min(70, amount * 1.3));
-      e.innerHTML = `<svg viewBox="0 0 100 100">${art}</svg><b>${word}</b>`; e.style.cssText = `width:${size}px;height:${size}px;${side ? 'left' : 'right'}:${Math.round(Math.random() * 12 - 4)}%;top:${Math.round(12 + Math.random() * 28)}%`;
+      const e = splatEls[splatAt++ % 3], [word, art] = SPLATS[SPLAT_OF[gun] || 'paint'], side = Math.random() < .5, a = Math.random() * 40 - 20, size = Math.round(64 + Math.min(36, amount * .8));
+      e.innerHTML = `<svg viewBox="0 0 100 100">${art}</svg><b>${word}</b>`; e.style.cssText = `width:${size}px;height:${size}px;${side ? 'left' : 'right'}:${Math.round(Math.random() * 6 + 8)}%;top:${Math.round(12 + Math.random() * 28)}%`;
       e.getAnimations().forEach(x => x.cancel()); e.animate([{ opacity:0, transform:`scale(2.1) rotate(${a}deg)` }, { opacity:1, transform:`scale(1) rotate(${a}deg)`, offset:.08 }, { opacity:1, transform:`translateY(6px) scale(1) rotate(${a}deg)`, offset:.55 }, { opacity:0, transform:`translateY(34px) scale(1) rotate(${a}deg)` }], { duration:1300, easing:'ease-out' });
     },
     dead(d) {
@@ -471,7 +466,7 @@ export function createUI(handlers = {}) {
       if (p.name != null) { profile.name = p.name; nameIn.value = p.name; }
       if (p.loadout) { profile.loadout = p.loadout.map(g => ({ ...g })); profile.loadout.forEach(g => kits[g.id] = kitOf(g)); }
       if (p.sound != null) { soundOn = !!p.sound; paintToggles(); }
-      if (screen === 'armory') paintArmory();
+      if (screen === 'armory') paintArmory(); if (screen === 'home') paintKit();
     },
   };
 }

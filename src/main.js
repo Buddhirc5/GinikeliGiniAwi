@@ -1,5 +1,6 @@
 // Ties everything together: screens, camera, gun, solo waves, practice and online matches.
 import './style.css';
+import './look.css';
 import * as THREE from 'three';
 import { lockSideways, sideways } from './sideways.js';
 import { runLoader } from './loader.js';
@@ -73,7 +74,7 @@ function shot() {
       const h = solo.shoot({ origin:stage.camera.position, dir:V.dir, gun:pellet });
       if (h?.point) V.to.copy(h.point); else V.to.copy(V.dir).multiplyScalar(30).add(stage.camera.position);
       if (i < 4) stage.fx.tracer(V.muzzle, V.to);
-      if (h) { if (h.part !== 'prop') { points++; if (!best || h.killed || (h.part === 'head' && !best.killed)) best = h; } if (!g.boom) stage.fx.impact(h.point, h.part === 'prop' ? 'dust' : 'spark'); }
+      if (h) { if (h.part !== 'prop') { points++; if (!best || h.killed || (h.part === 'head' && !best.killed)) best = h; } if (!g.boom) stage.fx.impact(h.point, h.part === 'prop' ? 'dust' : h.part === 'head' && !h.fly ? 'head' : 'spark'); }
       if (i === 0) special(g, V.to, !!h);
     }
     if (points) { live.hits++; mark(best.killed ? 'kill' : best.part === 'head' ? 'head' : 'hit'); }
@@ -95,7 +96,7 @@ function special(g, at, hit) {
 /** The camera says a real person was hit. */
 function landed(g, h, dir) {
   V.aim.copy(dir).multiplyScalar(Math.max(1.2, Math.min(12, h.dist || 4))).add(stage.camera.position);
-  if (g.chicken) { stage.fx.egg(V.aim); stage.fx.feathers(V.aim, 10); } else stage.fx.impact(V.aim, 'blood');
+  if (g.chicken) { stage.fx.egg(V.aim); stage.fx.feathers(V.aim, 10); } else stage.fx.impact(V.aim, h.part === 'head' ? 'head' : 'blood');
   live.hits++;
   if (plan.kind === 'online') { net.send({ type:'hit', gun:g.id, part:h.part, dist:h.dist, marker:h.marker ?? undefined, who:h.id }); return; }
   // Practice: the friend has a pretend 100 health on this phone.
@@ -105,15 +106,16 @@ function landed(g, h, dir) {
   else {
     live.friendHp = 100; live.friendBack = now() + 1500; live.kills++; live.streak++; if (head) live.heads++;
     const p = 100 + (head ? 50 : 0) + (live.streak > 1 ? 25 * live.streak : 0), pool = head ? HEADS : DEATHS;
-    live.score += p; mark('kill'); ui.hud.points(`+${p}${head ? ' HEADSHOT' : ''}`);
+    live.score += p; mark('kill'); ui.hud.points(`+${p}`); if (head) audio.play('head');
     ui.hud.feed(pool[Math.floor(Math.random() * pool.length)].replace('{k}', profile.name || 'You').replace('{v}', 'your friend'), true);
-    streak(STREAK[live.streak]); stage.fx.confetti(V.aim);
+    streak(STREAK[live.streak], head);
   }
   ui.hud.score(String(live.score));
 }
 const cheer = (head, run) => audio.meme(run ? 'streak' : head ? 'head' : 'kill');
 function mark(kind) { ui.hud.hitmarker(kind); audio.play(kind); if (kind === 'kill') audio.play('hit'); }
-function streak(name) { if (name) { ui.hud.banner(name, ''); audio.say(name.toLowerCase()); } }
+/** The kill mark under the aim. Two or more quick kills write their name there. */
+function streak(name, head) { ui.hud.medal(head, name || ''); if (name) audio.say(name.toLowerCase()); }
 
 /* ---------- starting a game ---------- */
 const VISION = () => plan.kind !== 'solo';
@@ -194,8 +196,8 @@ function onSolo(e) {
   if (!live) return; const h = ui.hud;
   if (e.type === 'wave') { h.banner(`WAVE ${e.n}`, e.title); h.bombs(e.bombs); live.wave = e.n; if (!audio.meme(e.n === 1 ? 'start' : 'wave')) audio.say(`Wave ${e.n}. ${e.title}`); }
   else if (e.type === 'kill') {
-    live.kills = e.kills; live.score = e.score; h.score(String(e.score)); h.points(`+${e.points}${e.head ? ' HEADSHOT' : ''}`); if (e.head) live.heads++;
-    h.feed(e.text, true); streak(STREAK[e.streak]); cheer(e.head, STREAK[e.streak]);
+    live.kills = e.kills; live.score = e.score; h.score(String(e.score)); h.points(`+${e.points}`); if (e.head) live.heads++;
+    h.feed(e.text, true); streak(STREAK[e.streak], e.head); if (e.head) audio.play('head'); cheer(e.head, STREAK[e.streak]);
   }
   else if (e.type === 'hurt') { h.hp(e.hp); h.hurt(Math.max(5, (live.hp ?? 100) - e.hp), null); live.hp = e.hp; stage.fx.shake(2.5); audio.play('hurt'); if (navigator.vibrate) try { navigator.vibrate(60); } catch {} }
   else if (e.type === 'heal') { h.hp(e.hp); live.hp = e.hp; }
@@ -241,7 +243,7 @@ function onMessage(m) {
   else if (m.type === 'heal') { h.hp(m.hp); live.hp = m.hp; }
   else if (m.type === 'kill') {
     const mine = m.killer === joined.id; h.feed(m.text, mine);
-    if (mine) { mark('kill'); h.points(`+${m.head ? 150 : 100}${m.head ? ' HEADSHOT' : ''}`); live.kills++; if (m.head) live.heads++; streak(m.streak); cheer(m.head, m.streak); }
+    if (mine) { mark('kill'); h.points(`+${m.head ? 150 : 100}`); live.kills++; if (m.head) live.heads++; streak(m.streak, m.head); cheer(m.head, m.streak); }
     if (m.victim === joined.id) { live.dead = true; live.trigger = false; aim(false); stage.gun.show(false); h.hp(0); h.dead({ text:m.text, seconds:m.respawn / 1000 }); if (!audio.meme('dead')) audio.play('crow', { volume:.7 }); }
   }
   else if (m.type === 'respawn') { live.dead = false; live.hp = 100; slots.forEach(s => s.ammo = s.gun.mag); h.dead(null); h.hp(100); h.shield(m.shield / 1000); stage.gun.show(true); hold(slot, true); audio.play('respawn'); }
@@ -250,7 +252,7 @@ function onMessage(m) {
   else if (m.type === 'friendly') { h.hitmarker('hit'); if (now() > (live.noidAt || 0)) { live.noidAt = now() + 2500; ui.toast(`${m.name} is on your team!`); audio.meme('friendly'); } }
   else if (m.type === 'shielded') { if (now() > (live.noidAt || 0)) { live.noidAt = now() + 1500; ui.toast(`${m.name} is still protected`); } }
   else if (m.type === 'over') {
-    const top = m.board[0], won = room?.mode === 'tdm' ? teamWon(m.board) : top?.id === joined.id; if (won) { stage.fx.confetti(V.aim.set(0, 0, -4).applyQuaternion(stage.camera.quaternion)); }
+    const top = m.board[0], won = room?.mode === 'tdm' ? teamWon(m.board) : top?.id === joined.id; 
     if (!audio.meme(won ? 'win' : 'lose')) audio.say(won ? 'Victory' : 'Defeat'); finish({ title:won ? 'VICTORY' : 'DEFEAT', board:m.board, me:joined.id, mode:room?.mode });
   }
 }
@@ -354,3 +356,11 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && li
 for (const ev of ['gesturestart', 'dblclick', 'contextmenu']) document.addEventListener(ev, e => { if (e.target.tagName !== 'INPUT') e.preventDefault(); }, { passive:false });
 if (import.meta.env.DEV || params.has('dev')) window.__gini = { get live() { return live; }, get stage() { return stage; }, get solo() { return solo; }, get vision() { return vision; }, get motion() { return motion; }, get room() { return room; }, get screen() { return screen; }, slots, handlers, ui };
 boot().catch(e => { console.error(e); ui.error('The game could not start. Your browser may be too old. Try Safari or Chrome, updated.'); });
+// Chrome on iPhone changes the page width when the phone turns and can keep old sizes on screen. One forced layout clears them.
+if (document.documentElement.classList.contains('inset')) {
+  let w = innerWidth, t = 0;
+  addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => {
+    if (innerWidth === w || document.activeElement?.matches('input')) return;
+    w = innerWidth; const u = document.getElementById('ui'); u.style.display = 'none'; void u.offsetWidth; u.style.display = '';
+  }, 250); });
+}

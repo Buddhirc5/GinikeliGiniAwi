@@ -272,6 +272,11 @@ function muzzlePart(k, id, y, f, r, big, thin, short) {
   if (id === 'choke') { const R = big ? big * .92 : Math.max(.0105, r), L = big && !thin ? .16 : .13; k.steel().lathe([[r*.9,f-.022],[R*1.3,f-.02],[R*1.3,f+.004],[R,f+.008],[R,f+L-.02],[R*1.18,f+L-.018],[R*1.18,f+L-.002],[R*1.1,f+L],[R*.72,f+L]], 0, y, 24); k.style(0x030303, 0, .95).lathe([[R*.72,f+L],[R*.72,f+L-.03],[0,f+L-.03]], 0, y, 20); return L; }
   return 0;
 }
+/** Foregrip or laser box. The laser returns where its beam starts. */
+function underPart(K, id, uf, uy, pistol, sx, sy) {
+  if (id === 'grip') { const s = pistol ? .62 : 1; K.steel().box(.022 * s, .008, uf - .022 * s, uf + .022 * s, 0, uy - .003); K.poly(); let y = uy - .007; const seg = [[.017, .019], [.0145, .0165], [.0158, .0178], [.0145, .0165], [.0158, .0178], [.0148, .0168], [.0165, .0185]]; seg.forEach(([w, d], i) => { const hh = .0125 * s; K.box(w * 2 * s * .86, hh + .001, uf - d * s - i * .0012, uf + d * s * .8 - i * .0012, 0, y - hh / 2, .005 * s); y -= hh; }); K.steel().box(.031 * s, .005, uf - .024 * s, uf + .009 * s, 0, y - .001, .004 * s); }
+  if (id === 'laser') { const lx = pistol ? 0 : sx, ly = pistol ? uy - .012 : sy; K.poly().box(.021, .022, uf - .03, uf + .034, lx, ly, .003); K.steel().box(.014, .014, uf - .014, uf + .014, lx + (pistol ? 0 : .011), ly + (pistol ? .011 : 0), .002); K.pipe(.0065, .005, uf + .03, uf + .042, lx, ly + .002, 14); K.style(0xff2418, 0, .3).box(.005, .003, uf - .031, uf - .029, lx, ly + .004, .0005); K.style(0xffb627, .1, .5).box(.0215, .003, uf - .02, uf + .02, lx, ly - .007, .0005); return new THREE.Vector3(lx, ly + .002, -(uf + .043)); }
+}
 /** Rocket for the fireworks launcher and shell for the shotgun: loose parts used while loading. */
 function rocketKit() { const k = new Kit(); k.style(0xc22a2f, .05, .5).rod(.027, -.16, .02, 0, 0, 18); k.style(0xe8b23a, .9, .3).lathe([[.0275,-.02],[.0275,.012]], 0, 0, 18).lathe([[.0275,-.14],[.0275,-.115]], 0, 0, 18); k.style(0xf4d9a0, .1, .5).lathe([[.031,.018],[.031,.022],[0,.085]], 0, 0, 18); return k; }
 function shotKit() { const k = new Kit(); k.style(0xb8201a, .05, .45).rod(.0098, -.02, .046, 0, 0, 14); k.style(0xd9a441, .95, .25).rod(.0104, -.028, -.012, 0, 0, 14); return k; }
@@ -453,8 +458,7 @@ function assemble(id, kit, art, mats) {
   // Under barrel
   if (art.low != null) c.fore[3] = c.fore[1] - art.low;                       // seat hand and grip on the real underside
   const fo = c.fore || [c.underAt[0], c.underAt[1], .012, .012], uf = c.underAt ? c.underAt[0] : fo[0] + (c.tubes ? -.42 : .03), uy = c.underAt ? c.underAt[1] : c.pump ? .008 : c.tubes ? .02 : fo[1] - fo[3] + .006;
-  if (kit.under === 'grip') { const s = c.pistol ? .62 : 1; K.steel().box(.022 * s, .008, uf - .022 * s, uf + .022 * s, 0, uy - .003); K.poly(); let y = uy - .007; const seg = [[.017, .019], [.0145, .0165], [.0158, .0178], [.0145, .0165], [.0158, .0178], [.0148, .0168], [.0165, .0185]]; seg.forEach(([w, d], i) => { const hh = .0125 * s; K.box(w * 2 * s * .86, hh + .001, uf - d * s - i * .0012, uf + d * s * .8 - i * .0012, 0, y - hh / 2, .005 * s); y -= hh; }); K.steel().box(.031 * s, .005, uf - .024 * s, uf + .009 * s, 0, y - .001, .004 * s); }
-  if (kit.under === 'laser') { const lx = c.pistol ? 0 : -(fo[2] + .013), ly = c.pistol ? uy - .012 : fo[1] + .006; K.poly().box(.021, .022, uf - .03, uf + .034, lx, ly, .003); K.steel().box(.014, .014, uf - .014, uf + .014, lx + (c.pistol ? 0 : .011), ly + (c.pistol ? .011 : 0), .002); K.pipe(.0065, .005, uf + .03, uf + .042, lx, ly + .002, 14); K.style(0xff2418, 0, .3).box(.005, .003, uf - .031, uf - .029, lx, ly + .004, .0005); K.style(0xffb627, .1, .5).box(.0215, .003, uf - .02, uf + .02, lx, ly - .007, .0005); out.laser = new THREE.Vector3(lx, ly + .002, -(uf + .043)); }
+  const lit = underPart(K, kit.under, uf, uy, c.pistol, -(fo[2] + .013), fo[1] + .006); if (lit) out.laser = lit;
 
   const s1 = mesh(K.geometry(), mats.kit); own.push(s1.geometry); if (Mv.p.length) { const s2 = mesh(Mv.geometry(), mats.kit, mover); own.push(s2.geometry); }
   for (const [w, h, y, f, kind, cy] of lens) { const geo = kind ? new THREE.PlaneGeometry(w * 2, h * 2) : new THREE.CircleGeometry(w, 28), o = mesh(geo, mats.lens[kind], c.pistol && !c.rail ? mover : g); o.position.set(0, y, -f); o.renderOrder = 5; own.push(geo); }
@@ -475,7 +479,7 @@ function assemble(id, kit, art, mats) {
 class Spring { constructor(w, z) { this.x = 0; this.v = 0; this.w = w; this.z = z; } kick(peak) { this.v += peak * this.w * 2.1; } step(dt, to = 0) { this.v += (-this.w * this.w * (this.x - to) - 2 * this.z * this.w * this.v) * dt; this.x += this.v * dt; } zero() { this.x = this.v = 0; } }
 
 // Hip pose: where the trigger hand sits in camera space [right, down, away] and the point the barrel looks at.
-const HIP = { portrait:{ p:[.075, -.142, .43], aim:[-.03, .04, 3], fov:58, ads:.05 }, landscape:{ p:[.15, -.118, .42], aim:[-.02, .03, 3], fov:62, ads:0 } };
+const HIP = { portrait:{ p:[0.101, -0.192, 0.581], aim:[-.03, .04, 3], fov:58, ads:.05 }, landscape:{ p:[.205, -.172, .6], aim:[-.02, .03, 3], fov:62, ads:0 } };
 
 export function createGunView({ stage, load, env }) {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1, .012, 12); scene.environment = env;
@@ -637,8 +641,8 @@ export function createGunView({ stage, load, env }) {
       inspK += ((insp ? 1 : 0) - inspK) * (1 - Math.exp(-dt * 9)); if (!insp && inspK < .002) inspK = 0;
       if (inspK) {
         inspTouch -= dt; if (inspTouch < 0) inspYaw += dt * .45; else { inspYaw += inspV * dt; inspV *= Math.exp(-dt * 5); }
-        const b = cur.box, L = b.max.z - b.min.z, th = Math.tan(camera.fov * PI / 360), d = Math.max(L * .5 / (th * camera.aspect * .92) + L * .22 * (camera.aspect < 1 ? 1 : .4), (b.max.y - b.min.y) * 1.5 / th);
-        q2.setFromEuler(e1.set(.16, inspYaw + PI / 2, 0, 'XYZ')); v1.set(0, (b.min.y + b.max.y) / 2, (b.min.z + b.max.z) / 2).applyQuaternion(q2); v2.set(0, d * th * (camera.aspect < 1 ? .42 : .3), -d).sub(v1); pos.lerp(v2, inspK); quat.slerp(q2, inspK);
+        const b = cur.box, L = b.max.z - b.min.z, th = Math.tan(camera.fov * PI / 360), tall = camera.aspect < 1, d = Math.max(L * .5 / (th * camera.aspect * (tall ? .92 : .62)) + L * .22 * (tall ? 1 : .4), (b.max.y - b.min.y) * (tall ? 1.5 : 1.25) / th);
+        q2.setFromEuler(e1.set(.16, inspYaw + PI / 2, 0, 'XYZ')); v1.set(0, (b.min.y + b.max.y) / 2, (b.min.z + b.max.z) / 2).applyQuaternion(q2); v2.set(tall ? 0 : -d * th * camera.aspect * .14, d * th * (tall ? .4 : .22), -d).sub(v1); pos.lerp(v2, inspK); quat.slerp(q2, inspK);
       }
       rig.position.copy(pos); rig.quaternion.copy(quat);
 
@@ -651,4 +655,17 @@ export function createGunView({ stage, load, env }) {
     },
   };
   layout(); return gun;
+}
+
+/** One accessory (or a whole gun without hands) alone, for the armory pictures. Used by scripts/parts.html only. */
+export async function partModel(tab, id, { load, env }) {
+  const mats = { env, kit:kitMaterial(env), lens:[lensMaterial(0), lensMaterial(1)], rocket:rocketKit().geometry(), shot:shotKit().geometry() }, g = new THREE.Group();
+  if (tab === 'gun') { const o = assemble(id, id === 'peek' ? { optic:'x4' } : {}, await prepare(id, load), mats); o.left.removeFromParent(); o.right.removeFromParent(); g.add(o.group); return g; }
+  if (tab === 'mag') { const o = assemble('klb56', { mag:id }, await prepare('klb56', load), mats); g.add(o.mag); return g; }
+  const K = new Kit(), lens = [], add = () => { g.add(new THREE.Mesh(K.geometry(), mats.kit)); for (const [w, h, y, f, kind] of lens) { const o = new THREE.Mesh(kind ? new THREE.PlaneGeometry(w * 2, h * 2) : new THREE.CircleGeometry(w, 40), mats.lens[kind]); o.position.set(0, y, -f); g.add(o); } return g; };
+  if (tab === 'optic') { const n = id === 'iron' ? .07 : id === 'x8' ? .085 : id === 'x4' ? .055 : .045; rail(K, 0, -n, n); if (id === 'iron') irons(K, .009, SIGHT_H.iron, -.045, .045, .006); else optic(K, lens, id, .009, 0); add();
+    const red = new THREE.MeshBasicMaterial({ color:0xff1a1a, depthTest:false, side:THREE.DoubleSide, toneMapped:false }), dot = (geo, y, f) => { const o = new THREE.Mesh(geo, red); o.position.set(0, y, -f); o.renderOrder = 9; g.add(o); };
+    if (id === 'reddot') dot(new THREE.CircleGeometry(.0018, 20), .039, 0); if (id === 'holo') { dot(new THREE.CircleGeometry(.0013, 20), .043, .012); dot(new THREE.RingGeometry(.0066, .0078, 40), .043, .012); } return g; }
+  if (tab === 'muzzle') { K.steel(); if (id === 'none') K.lathe([[.0092,-.08],[.0092,.0],[.0145,.004],[.0145,.02],[.011,.021]], 0, 0, 30).style(0x060606, .3, .8).lathe([[.011,.021],[.011,.03]], 0, 0, 30).steel().lathe([[.011,.03],[.0145,.03],[.0145,.036],[.011,.036]], 0, 0, 30).pipe(.0145, .008, .036, .05, 0, 0, 30); else { K.lathe([[.0092,-.055],[.0092,.0]], 0, 0, 30); muzzlePart(K, id, 0, 0, .0092, 0); } return add(); }
+  K.poly().box(.036, .03, -.075, .075, 0, .017, .006); rail(K.at(M(0, 0, 0, 0, 0, PI)), -.004, -.07, .07); K.at(); if (id !== 'none') underPart(K, id, 0, -.004, id === 'laser', 0, 0); return add();
 }

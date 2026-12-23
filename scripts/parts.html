@@ -1,0 +1,21 @@
+<!doctype html><meta charset="utf-8"><title>Armory pictures</title>
+<!-- Draws the armory pictures from the real 3D gun parts. Run by scripts/render-parts.cjs, not part of the game. -->
+<canvas id="c"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { createStage } from '/src/stage.js';
+import { partModel } from '/src/gunview.js';
+const canvas = document.getElementById('c'), stage = await createStage({ canvas }), r = stage.renderer;
+const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, -5, 5); scene.environment = stage.scene.environment; scene.environmentIntensity = 1.5;
+const key = new THREE.DirectionalLight(0xfff4e6, 4), rim = new THREE.DirectionalLight(0xa9d2ff, 5); key.position.set(-2, 3, 2.5); rim.position.set(3, 2.5, -1); scene.add(key, rim);
+const load = n => stage.loadModel(n);
+window.shot = async (tab, id, w, h, yaw, pitch, pad) => {
+  const g = await partModel(tab, id, { load, env:scene.environment }), box = new THREE.Box3(), v = new THREE.Vector3();
+  g.rotation.set(pitch, yaw, 0, 'XYZ'); scene.add(g); g.updateMatrixWorld(true);
+  g.traverse(o => { if (o.isMesh && o.visible) { const a = o.geometry.attributes.position; for (let i = 0; i < a.count; i++) box.expandByPoint(v.fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld)); } });
+  const c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3()), k = Math.max(s.x / w, s.y / h) * pad / 2;
+  cam.left = c.x - w * k; cam.right = c.x + w * k; cam.top = c.y + h * k; cam.bottom = c.y - h * k; cam.updateProjectionMatrix();
+  r.setPixelRatio(1); r.setSize(w * 2, h * 2, false); r.setClearColor(0, 0); r.clear(); r.render(scene, cam); const u = canvas.toDataURL('image/png'); scene.remove(g); return u;
+};
+window.ready = true;
+</script>

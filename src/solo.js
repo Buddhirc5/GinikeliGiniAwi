@@ -273,11 +273,11 @@ export async function createSolo({ stage, audio, map, world = false, onEvent = (
     } else if (H.what === 'prop') { name = at.type; shotProp(at, d, damage(g, 'body', t), HIT); }
     else if (H.what === 'bolt') { at.on = false; score += 25; part = 'body'; name = 'laser'; fx.impact?.(HIT, 'spark'); sound('hit', at.x, at.y, at.z, .6, 1.5); }
     else if (H.what === 'egg') { breakEgg(at, true); part = 'body'; name = 'egg'; }
-    else if (H.what === 'gift') { gift.on = false; hp = Math.min(100, hp + 25); score += 50; part = 'body'; name = 'thambili'; killed = true; fx.confetti?.(HIT); audio?.play?.('bounce', { rate:1.6 }); onEvent({ type:'heal', hp, text:'Thambili! Doctor approved.' }); }
+    else if (H.what === 'gift') { gift.on = false; hp = Math.min(100, hp + 25); score += 50; part = 'body'; name = 'thambili'; killed = true; fx.impact?.(HIT, 'spark'); audio?.play?.('bounce', { rate:1.6 }); onEvent({ type:'heal', hp, text:'Thambili! Doctor approved.' }); }
     else name = H.what === 'air' ? 'air' : HIT.y < FLOOR + .05 ? 'road' : 'wall';
     if (g.boom) { const x = HIT.x - d.x * .15, y = HIT.y - d.y * .15, z = HIT.z - d.z * .15, r = explode(x, y, z, 2.5, g.dmg * 1.05, 6, 0, 'gun'); if (r.hits && part === 'prop') { part = 'body'; name = r.name; } killed ||= r.killed > 0; }
     else if (g.chicken && H.what === 'foe' && e.on && !e.gone && e.type !== 'boss') { e.stun = Math.max(e.stun, .45); e.roll += rs(.8); if (Math.random() < .4) sound('cluck', e.x, 0, e.z, .9, 1.4); }
-    return result(o, d, t, part, name, killed);
+    const r = result(o, d, t, part, name, killed); r.fly = H.what === 'foe' && !!e.F.fly; return r;
   }
   function result(o, d, t, part, name, killed) { const point = points8[points8.i = (points8.i + 1) % 8].copy(d).multiplyScalar(t).add(o); last.point.copy(point); last.dist = t; last.name = name; return { point, dist:t, part, name, killed }; }
   function shotProp(p, d, dmg, at) {

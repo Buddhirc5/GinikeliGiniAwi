@@ -39,8 +39,9 @@ const SOUNDS = {
   laser: () => { const o = tone(1); return make(.28, t => Math.sign(o(t, 260 + 1700 * Math.exp(-t / .06))) * env(t, .002, .08)); },
   hurt: () => { const o = tone(1), l = low(); return make(.3, t => o(t, 55 + 130 * Math.exp(-t / .03)) * env(t, .002, .09) * 1.6 + l(rnd(), .2) * env(t, .001, .03) * 2); },
   hit: () => { const o = tone(1900), l = low(); return make(.09, t => o(t) * env(t, .0005, .014) + l(rnd(), .6) * env(t, .0005, .006)); },
-  head: () => { const o = tone(2637), p = tone(3951); return make(.4, t => (o(t) + p(t) * .6) * env(t, .0008, .09)); },
-  kill: () => { const o = tone(1); return make(.42, t => { const k = Math.floor(t / .075); return Math.sign(o(t, [659, 880, 1319][Math.min(2, k)])) * .5 * env(t - Math.min(2, k) * .075, .002, .1); }); },
+  // Headshot: a hard metal "dink" on top of a short thump. Kill: one dry punch with a low ring.
+  head: () => { const o = tone(3150), p = tone(4730), q = tone(7100), b = tone(1), l = low(); return make(.42, t => (o(t) * .8 + p(t) * .5 + q(t) * .3) * env(t, .0004, .06) + l(rnd(), .8) * env(t, .0003, .007) * 1.4 + b(t, 70 + 170 * Math.exp(-t / .018)) * env(t, .001, .055) * 1.1); },
+  kill: () => { const o = tone(1), p = tone(620), l = low(); return make(.3, t => o(t, 62 + 150 * Math.exp(-t / .02)) * env(t, .001, .07) * 1.5 + l(rnd(), .35) * env(t, .0005, .018) * 1.3 + p(t) * env(t, .002, .05) * .35); },
   throw: () => { const l = low(); return make(.3, t => l(rnd(), .08 + .25 * Math.sin(Math.PI * t / .3)) * Math.sin(Math.PI * t / .3)); },
   bounce: () => { const o = tone(1); return make(.14, t => o(t, 170 + 180 * Math.exp(-t / .01)) * env(t, .001, .03)); },
   crate: () => { const l = low(), o = tone(140); return make(.4, t => l(rnd(), .35) * env(t, .001, .05) * 1.6 + o(t) * env(t, .002, .05) + (Math.abs(rnd()) > .97 ? rnd() : 0) * env(t, .02, .12)); },
