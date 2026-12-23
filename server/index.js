@@ -26,4 +26,4 @@ const server = http.createServer((req, res) => {
 
 attach(server, req => new URL(req.url, 'http://x').pathname === '/ws');
 const port = process.env.PORT || 8080;
-server.listen(port, () => console.log(`Gini Awi & Gini Keli on :${server.address().port}`));
+server.listen(port, () => console.log(`Machan Strike on :${server.address().port}`));

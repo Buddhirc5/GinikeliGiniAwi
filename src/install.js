@@ -17,8 +17,8 @@ const A = {
 };
 function steps() {
   if (inside) return [[A.dots, 'Tap the menu of this app'], [A.globe, `Tap <b>Open in ${ios ? 'Safari' : 'Chrome'}</b>`], [A.home, 'Tap <b>Get app</b> again there']];
-  if (ios) return [[A.share, crIos ? 'Tap <b>Share</b> next to the address' : 'Tap <b>Share</b>. No Share button? Tap <b>•••</b> first'], [A.plus, 'Scroll down. Tap <b>Add to Home Screen</b>'], [A.home, 'Tap <b>Add</b>, then open Gini Awi from your Home Screen']];
-  return [[A.dotsV, 'Tap the browser menu'], [A.plus, 'Tap <b>Install app</b> or <b>Add to Home screen</b>'], [A.home, 'Open Gini Awi from your Home screen']];
+  if (ios) return [[A.share, crIos ? 'Tap <b>Share</b> next to the address' : 'Tap <b>Share</b>. No Share button? Tap <b>•••</b> first'], [A.plus, 'Scroll down. Tap <b>Add to Home Screen</b>'], [A.home, 'Tap <b>Add</b>, then open Machan Strike from your Home Screen']];
+  return [[A.dotsV, 'Tap the browser menu'], [A.plus, 'Tap <b>Install app</b> or <b>Add to Home screen</b>'], [A.home, 'Open Machan Strike from your Home screen']];
 }
 export const paint = el => { el.innerHTML = steps().map(([i, t], n) => `<li><i>${n + 1}</i>${i}<span>${t}</span></li>`).join(''); };
 

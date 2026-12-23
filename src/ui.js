@@ -29,6 +29,9 @@ const I = {
   eye:'<path fill-rule="evenodd" d="M12 4c5 0 9 3.5 11 8-2 4.5-6 8-11 8S3 16.5 1 12c2-4.5 6-8 11-8zm0 3.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z"/><circle cx="12" cy="12" r="2.2"/>',
   slow:'<path d="M13.5 1.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM10 7.5l4 .5 1.5 4 3.5 1.5-1 2.5-4.5-1.8-.5-1-1 3.3 3 3.5V23h-3v-2.5l-3-3L7.5 23H4.3L8 13l.3-2.5L6.5 12v3H4v-4.5z"/>',
   edit:'<path d="M15.5 3.2 20.8 8.5 8.6 20.7 2.5 21.5l.8-6.1zM13.6 7.6l2.8 2.8"/>',
+  wifi:'<path d="M12 21.500 8.500 17a5.500 5.500 0 0 1 7 0zM12 10c-3.300 0-6.200 1.200-8.400 3.200L1.500 10.500A16 16 0 0 1 12 6.500c4 0 7.700 1.500 10.500 4l-2.100 2.700A12.500 12.500 0 0 0 12 10z"/>',
+  hot:'<path fill-rule="evenodd" d="M7 1h10v22H7zm2.500 3v13h5V4zM3.500 6 5 7.200a8 8 0 0 0 0 9.600L3.500 18a10 10 0 0 1 0-12zM20.500 6 19 7.200a8 8 0 0 1 0 9.600l1.500 1.200a10 10 0 0 0 0-12z"/>',
+  key:'<path fill-rule="evenodd" d="M2 4h20v16H2zm3 5v6h2.500V9zm4.500 0v6H12V9zM14 9v6h2.500V9zm4.500 0v6H20V9z"/>',
   app:'<path fill-rule="evenodd" d="M5 1h14v22H5zm3 3v13h8V4zM10.700 5.500h2.600v4.700H16l-4 4.600-4-4.600h2.700zM10 19v1.600h4V19z"/>',
   close:'<path d="m5 2 7 7 7-7 3 3-7 7 7 7-3 3-7-7-7 7-3-3 7-7-7-7z"/>',
   hand:'<path d="M8 11V4a1.7 1.7 0 0 1 3.4 0v6h1V2.7a1.7 1.7 0 0 1 3.4 0V10h1V4.7a1.6 1.6 0 0 1 3.2 0V15c0 5-2.5 8-7 8-4 0-5.5-2-7-5l-2.7-5.3c-.8-1.7 1.3-3 2.5-1.5z"/>',
@@ -52,7 +55,7 @@ const SPLATS = {
 };
 const SPLAT_OF = { kukula:'egg', ginikeli:'boom', mama12:'holes', peek:'crack', bambara:'sting' };
 const NAMES = ['Captain Roti', 'Mr Parippu', 'Isso Vade', 'Pol Sambol', 'Punchi Boss', 'Kos Ata', 'Kottu King', 'Loku Trouble'];
-const TEAMS = ['Team Awi', 'Team Keli'];
+const TEAMS = ['Team Machan', 'Team Malli'];
 const RANKS = [[0, 'Tourist'], [300, 'Bus passenger'], [900, 'Kottu apprentice'], [2000, 'Junction boss'], [4000, 'Rooster\'s bad dream'], [8000, 'Legend of Pettah']];
 
 export const needsGate = () => !new URLSearchParams(location.search).has('dev') && !(matchMedia('(pointer: coarse)').matches || /iPhone|iPad|Android/i.test(navigator.userAgent));
@@ -75,12 +78,12 @@ export function createUI(handlers = {}) {
 
   root.innerHTML = `
 <section class="scr gate" data-scr="gate">${scene('colombo', 'aunty')}
-  <img class="logo" src="/art/logo.webp" alt="Gini Awi and Gini Keli">
+  <img class="logo" src="/art/logo.webp" alt="Machan Strike">
   <div class="gatebox"><h1>This gun needs a&nbsp;phone</h1><p>You cannot run around the house with a computer. Aunty tried. This is an AR game: it plays on top of the real world. Scan this with your phone.</p><div class="qr" id="g-qr"></div><p class="url" id="g-url"></p></div>
 </section>
 
 <section class="scr home" data-scr="home">${scene('colombo', 'uncle')}<div class="shade" aria-hidden="true"></div>
-  <img class="logo" src="/art/logo.webp" alt="Gini Awi and Gini Keli">
+  <img class="logo" src="/art/logo.webp" alt="Machan Strike">
   <div class="me"><label class="plate"><input id="name" maxlength="14" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="Your name" aria-label="Your name">${ico('edit')}</label><button class="getbtn" data-act="getapp" aria-label="Get app">${ico('app')}Get app</button><button class="ib gear" data-act="settings" aria-label="Settings">${ico('gear')}</button></div>
   <nav class="menu">
     <button class="mode main" data-act="maps"><b>Solo</b><span>AR enemies in your room</span>${pic('enemy_rooster')}</button>
@@ -99,7 +102,7 @@ export function createUI(handlers = {}) {
   <button class="chip alt" data-act="street">${ico('cube')}No camera? Use the full 3D street</button></div>
 </section>
 
-<section class="scr online" data-scr="online">${scene('fireworks', 'driver')}${head('With friends')}
+<section class="scr online" data-scr="online">${scene('fireworks', 'driver')}${head('With friends', `<button class="chip how" data-act="how">${ico('wifi')}How to connect</button>`)}
   <p class="motto"><span>Real friends.</span><span>Real room.</span><span>Fake bullets.</span></p>
   <div class="cols">
     <form class="card join" novalidate><h2>Got a code?</h2><div class="row"><input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="ABCD" aria-label="Room code, 4 letters"><button class="slab hot" type="submit"><b>Join</b></button></div></form>
@@ -110,6 +113,14 @@ export function createUI(handlers = {}) {
       <div class="opt"><span>Minutes</span>${seg('minutes', 'Minutes', [['3', '3'], ['5', '5'], ['10', '10']])}</div>
       <button class="slab sun go" data-act="create"><b>Open the room</b></button></div>
   </div>
+  <div class="paused howto" hidden role="dialog" aria-label="How to connect"><h2>How to connect</h2>
+    <ol class="how">
+      <li>${ico('wifi')}<div><b>Every phone needs internet</b><span>Wi-Fi or mobile data. You do not need the same Wi&#8209;Fi.</span></div></li>
+      <li>${ico('hot')}<div><b>A friend has no data?</b><span>Turn on Personal Hotspot on one phone that has data. The others join that Wi&#8209;Fi.</span></div></li>
+      <li>${ico('key')}<div><b>One friend opens a room</b><span>The others scan the QR, tap the link, or type the 4 letters.</span></div></li>
+      <li>${ico('aim')}<div><b>Stand 2 to 8 metres apart</b><span>In good light. Point the camera at your friend and shoot.</span></div></li>
+    </ol>
+    <button class="slab hot" data-act="closehow"><b>Got it</b></button></div>
 </section>
 
 <section class="scr lobby" data-scr="lobby">${head('Lobby', '<span class="rules" id="l-rules"></span>')}
@@ -118,6 +129,7 @@ export function createUI(handlers = {}) {
     <ul class="crew" id="l-crew"></ul>
     <p class="need" id="l-need"></p>
     <div class="tools"><button class="chip" data-act="team" id="l-team">${ico('swap')}Change team</button><button class="chip" data-act="marker">${ico('print')}My number</button><button class="chip" data-act="armory">${ico('fire')}Guns</button></div>
+    <p class="net">${ico('wifi')}Any internet works. No data? Join a friend's hotspot.</p>
     <button class="slab hot go" data-act="start" id="l-start"><b>Start</b><span></span></button>
     <p class="wait" id="l-wait"></p>
   </div>
@@ -198,7 +210,7 @@ export function createUI(handlers = {}) {
   }
   const go = { // what the buttons do
     back() { if (screen === 'armory') { call('armory', false); if (screen === 'armory') show(from); } else if (screen === 'lobby') { call('leave'); if (screen === 'lobby') show('home'); } else show('home'); },
-    maps:() => show('maps'), online() { if (!profile.name) { setName(NAMES[Math.random() * NAMES.length | 0]); toast(`You are now ${profile.name}`); } show('online'); },
+    maps:() => show('maps'), online() { if (!profile.name) { setName(NAMES[Math.random() * NAMES.length | 0]); toast(`You are now ${profile.name}`); } show('online'); if (!mem.get('how')) $('.howto').hidden = false; }, how() { $('.howto').hidden = false; }, closehow() { mem.set('how', 1); $('.howto').hidden = true; },
     practice:() => call('practice'),
     armory() { from = screen; show('armory'); call('armory', true); },
     solo:() => call('solo', { map:pick.map, world:false }), street:() => call('solo', { map:pick.map, world:true }),
@@ -214,7 +226,7 @@ export function createUI(handlers = {}) {
     refuse:() => invite(null),
     async share() {
       const url = $('#l-qr').dataset.text; if (!url) return;
-      try { if (navigator.share) await navigator.share({ title:'Gini Awi & Gini Keli', text:`Join my room ${$('#l-code').textContent}`, url }); else { await navigator.clipboard.writeText(url); toast('Link copied'); } } catch (e) { if (e?.name !== 'AbortError') toast(url); }
+      try { if (navigator.share) await navigator.share({ title:'Machan Strike', text:`Join my room ${$('#l-code').textContent}`, url }); else { await navigator.clipboard.writeText(url); toast('Link copied'); } } catch (e) { if (e?.name !== 'AbortError') toast(url); }
     },
   };
   root.addEventListener('click', e => {

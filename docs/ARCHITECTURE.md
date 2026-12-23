@@ -1,4 +1,4 @@
-# Gini Awi & Gini Keli: build contract
+# Machan Strike: build contract
 
 Mobile-only AR shooter in the browser. Back camera is a full-screen `<video>`; a transparent WebGL canvas sits on top; HUD is DOM on top of that.
 Modes: **Solo** (AR drones and roosters, waves), **Practice** (shoot a real friend, no network), **Online** (rooms, 2-8 phones, server scored).

@@ -200,3 +200,14 @@ header h1{background:none;clip-path:none;padding:0 0 0 4px;margin:0;text-shadow:
 #getsteps i{font:700 18px/1 var(--txt);color:var(--turmeric)}#getsteps svg{width:26px;height:26px;flex:none}#getsteps b{font-weight:700;color:#fff}
 @media (orientation:landscape){.getapp{grid-template-columns:minmax(0,540px)}}
 @media (orientation:portrait){.home .me .plate{width:136px;min-width:0}.home .getbtn{width:44px;padding:0;justify-content:center;gap:0;font-size:0}}
+
+/* ---------- how to connect ---------- */
+.howto{z-index:9;grid-template-columns:minmax(0,640px)}.howto[hidden]{display:none}
+.how:not(button){list-style:none;margin:0 0 4px;padding:0;display:grid;gap:6px}
+.how li{display:flex;align-items:center;gap:14px;padding:9px 14px;border-radius:4px;background:rgba(255,255,255,.09)}
+.how li .i{width:26px;height:26px;flex:none;color:var(--turmeric)}.how li b{display:block;font:700 18px/1.15 var(--txt)}.how li span{font:500 16px/1.2 var(--txt);color:var(--soft)}
+header .how{margin-left:auto}
+.net{display:flex;align-items:center;gap:8px;margin:0;font:500 15px/1.2 var(--txt);color:var(--soft)}.net .i{width:17px;height:17px;flex:none}
+@media (orientation:landscape){.howto{grid-template-columns:minmax(0,720px)}.how:not(button){grid-template-columns:1fr 1fr}}
+@media (orientation:landscape){header .how{margin-left:10px;background:none;padding-inline:8px}}
+@media (orientation:portrait){.home .logo{width:112px}}

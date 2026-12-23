@@ -8,7 +8,7 @@ export const GUNS = [
   { id:'mama12', name:'Mama-12', cls:'Shotgun', joke:'Uncle is not happy with you.', dmg:88, head:1.3, rpm:75, mag:6, reload:2.6, spread:4, recoil:3, range:6, pellets:8, snd:{f:70,d:.34,n:1.2} },
   { id:'peek', name:'Peek-a-Boom', cls:'Sniper', joke:'You peek. It booms.', dmg:92, head:2, rpm:42, mag:5, reload:2.8, spread:2.2, ads:.04, recoil:3.6, range:60, snd:{f:60,d:.55,n:1.3} },
   { id:'kadala', name:'Kadala LMG', cls:'LMG', joke:'Hot peanuts, 80 at a time.', dmg:20, head:1.6, rpm:720, mag:80, reload:4, spread:1.8, recoil:.8, range:22, auto:true, snd:{f:105,d:.17,n:1} },
-  { id:'ginikeli', name:'Gini Keli 5000', cls:'Fireworks', joke:'Avurudu came early.', dmg:70, head:1.2, rpm:60, mag:4, reload:3, spread:1.2, recoil:2.6, range:18, boom:true, snd:{f:320,d:.6,n:.8,whistle:true} },
+  { id:'ginikeli', name:'Rathinna 5000', cls:'Fireworks', joke:'Avurudu came early.', dmg:70, head:1.2, rpm:60, mag:4, reload:3, spread:1.2, recoil:2.6, range:18, boom:true, snd:{f:320,d:.6,n:.8,whistle:true} },
   { id:'kukula', name:'Kukula Cannon', cls:'Chicken', joke:'Fires eggs. No refunds.', dmg:34, head:2, rpm:170, mag:12, reload:1.6, spread:1, recoil:1.2, range:15, chicken:true, snd:{f:420,d:.16,n:.3,cluck:true} },
 ];
 // Set soon:true on a gun to hide it until its art is ready.

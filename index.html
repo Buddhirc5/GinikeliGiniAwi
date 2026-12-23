@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Gini Awi &amp; Gini Keli</title>
+<title>Machan Strike: AR Shooter with Friends</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <script>
 // Chrome, Firefox, Edge and the Google app on iPhone already keep the page away from the notch. Asking for the notch area
@@ -12,14 +12,18 @@ if (/iPhone|iPad|iPod/.test(navigator.userAgent) && /CriOS|FxiOS|EdgiOS|GSA\/|OP
 }
 </script>
 <script>addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.__install = e; });</script>
-<meta name="description" content="AR team shooter for phones. Your real street is the map. Shoot your friends or fight alone.">
+<meta name="description" content="Machan Strike is a free AR shooter for iPhone and Android. Point your camera, shoot your real friends, or play the story in a Sri Lankan town. No download.">
 <meta name="theme-color" content="#061c1f">
 <meta name="color-scheme" content="dark">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Gini Awi">
+<meta name="apple-mobile-web-app-title" content="Machan Strike">
 <meta name="format-detection" content="telephone=no">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Machan Strike: AR Shooter with Friends">
+<meta property="og:description" content="Point your phone camera and shoot your real friends. Free, no download.">
+<meta property="og:image" content="https://gini-awi-gini-keli.vercel.app/art/icon-512.png">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="180x180" href="/art/icon-180.png">
 <link rel="apple-touch-icon" href="/art/icon-180.png">
@@ -38,7 +42,7 @@ body{position:fixed;inset:0;font:600 16px/1.2 'Barlow Condensed','Arial Narrow',
 #cam{object-fit:cover;transform-origin:50% 50%}
 #gl{touch-action:none}
 
-#loader{--lw:min(68vw,320px);--top:calc(var(--st) + 10px + var(--lw)*.35);position:fixed;inset:0;z-index:50;overflow:hidden;background:var(--haze)}
+#loader{--lw:min(68vw,320px);--top:calc(var(--st) + 10px + var(--lw)*.5);position:fixed;inset:0;z-index:50;overflow:hidden;background:var(--haze)}
 #loader[hidden]{display:none}
 #loader .sl{position:absolute;inset:0;visibility:hidden;overflow:hidden}
 #loader .sl.next{visibility:visible;z-index:0}#loader .sl.on{visibility:visible;z-index:1}
@@ -101,7 +105,7 @@ body{position:fixed;inset:0;font:600 16px/1.2 'Barlow Condensed','Arial Narrow',
 <div id="ui"></div>
 
 <div id="loader" role="progressbar" aria-label="Loading the game" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-  <img class="logo" src="/art/logo.webp" width="900" height="371" alt="Gini Awi and Gini Keli" fetchpriority="high" decoding="async">
+  <img class="logo" src="/art/logo.webp" width="900" height="465" alt="Machan Strike" fetchpriority="high" decoding="async">
   <div class="band">
     <div class="st"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 10 10h-4a6 6 0 1 1-6-6z" fill="#ff5a1f"/></svg><span>Loading <span id="l-pc">0</span>%</span></div>
     <div class="lb" id="l-lb">Waking up the chicken</div>
