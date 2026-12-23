@@ -286,7 +286,7 @@ header h1{display:grid;place-items:center;height:48px;margin-left:-6px;padding:2
 .paused .slab{background:#174950;grid-template-columns:1fr auto;align-items:center;max-width:430px}.paused .slab.hot{background:var(--orange)}.paused .slab span{color:var(--turmeric);font-size:18px}.paused .quit::before{background:var(--red)}
 
 /* ---------- messages ---------- */
-#msgs{position:fixed;inset:0;z-index:70;pointer-events:none}
+#msgs{position:fixed;inset:0 0 auto;height:var(--vh,100%);z-index:70;pointer-events:none}
 .err{position:absolute;left:calc(var(--sl) + 12px);right:calc(var(--sr) + 12px);top:calc(var(--st) + 12px);max-width:520px;margin:auto;display:flex;align-items:center;gap:10px;padding:10px 10px 10px 16px;background:var(--red);color:#fff;pointer-events:auto;animation:drop .22s cubic-bezier(.2,.8,.3,1);box-shadow:0 0 0 4px var(--deep)}
 .err p{flex:1;font-size:19px;line-height:1.15;font-weight:700}
 @keyframes drop{from{transform:translateY(-130%)}}

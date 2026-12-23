@@ -216,7 +216,7 @@ export function createUI(handlers = {}) {
   }
   const go = { // what the buttons do
     back() { if (screen === 'armory') { call('armory', false); if (screen === 'armory') show(from); } else if (screen === 'lobby') { call('leave'); if (screen === 'lobby') show('home'); } else show('home'); },
-    maps:() => show('maps'), story:() => { paintStory(); show('story'); }, online() { if (!profile.name) { setName(NAMES[Math.random() * NAMES.length | 0]); toast(`You are now ${profile.name}`); } show('online'); if (!mem.get('how')) $('.howto').hidden = false; }, how() { $('.howto').hidden = false; }, closehow() { mem.set('how', 1); $('.howto').hidden = true; },
+    maps:() => show('maps'), story:() => { paintStory(); show('story'); new Image().src = '/art/bg_story.webp'; }, online() { if (!profile.name) { setName(NAMES[Math.random() * NAMES.length | 0]); toast(`You are now ${profile.name}`); } show('online'); if (!mem.get('how')) $('.howto').hidden = false; }, how() { $('.howto').hidden = false; }, closehow() { mem.set('how', 1); $('.howto').hidden = true; },
     practice:() => call('practice'),
     armory() { from = screen; show('armory'); call('armory', true); },
     solo:() => call('solo', { map:pick.map, world:false }), street:() => call('solo', { map:pick.map, world:true }),
@@ -361,18 +361,18 @@ const say = (act, t) => { for (const x of $$(`[data-act=${act}] span`)) x.textCo
     const b = $(`[data-hud=${sel}]`);
     // Stops the iPhone double-tap zoom, magnifier and callout. Pointer events still arrive.
     b.addEventListener('touchstart', e => e.preventDefault(), { passive:false });
-    const end = e => { if (!held.has(b) || held.get(b).id !== e.pointerId) return; const h = held.get(b); held.delete(b); b.classList.remove('dn'); up?.(h); };
+    const end = e => { if (!held.has(b) || held.get(b).id !== e.pointerId) return; const h = held.get(b); held.delete(b); b.classList.remove('dn'); h.ms = e.timeStamp - h.t; up?.(h); };   // measured by the finger, so a slow frame cannot turn a tap into a hold
     b.addEventListener('pointerdown', e => {
-      if (e.button > 0 || held.has(b)) return; e.preventDefault(); held.set(b, { id:e.pointerId, t:performance.now(), up }); b.classList.add('dn');
+      if (e.button > 0 || held.has(b)) return; e.preventDefault(); held.set(b, { id:e.pointerId, t:e.timeStamp, up }); b.classList.add('dn');
       try { b.setPointerCapture(e.pointerId); } catch {} down();
     });
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(t, end);
-    b.addEventListener('click', e => { if (e.detail === 0) { down(); up?.({ t:0 }); } });          // keyboard and screen readers
+    b.addEventListener('click', e => { if (e.detail === 0) { down(); up?.({ ms:0 }); } });          // keyboard and screen readers
   }
   let latched = false, wasLatched = false;
   const adsOn = on => { $('.ads').classList.toggle('on', on); call('ads', on); };
   press('fire', () => call('fire', true), () => call('fire', false));
-  press('ads', () => { wasLatched = latched; latched = false; adsOn(true); }, h => { if (!wasLatched && performance.now() - h.t < 230) latched = true; else adsOn(false); });   // hold to aim, or tap to keep aiming
+  press('ads', () => { wasLatched = latched; latched = false; adsOn(true); }, h => { if (!wasLatched && h.ms < 250) latched = true; else adsOn(false); });   // hold to aim, or tap to keep aiming
   press('reload', () => call('reload')); press('swap', () => { dropAim(); call('swap'); aimAgain(380); }); press('bomb', () => call('bomb')); press('recenter', () => call('recenter'));
   press('pause', () => pause(true)); press('board', () => { if (rows) { $('.big').hidden = !$('.big').hidden; paintBig(); } });
   $('.big').addEventListener('pointerdown', () => $('.big').hidden = true);

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { wind, LEAF } from './wind.js';
+import { vehicles } from './cars.js';
 
 const BASE = import.meta.env?.BASE_URL ?? '/', V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), pics = new THREE.TextureLoader();
@@ -58,27 +59,30 @@ const GAIN = 255 / 200;                                              // vertex c
 const CELL = [
   { sign:[.09, .47, .90, .615], aw:[0, .612, .99, .69, 1.1], side:[.83, .68, .36] }, { aw:[.045, .552, .975, .70, 1.5], side:[.62, .77, .5] }, { sign:[.07, .485, .935, .635], side:[.62, .63, .64] },
   { sign:[.205, .585, .82, .682], tile:1, side:[.82, .76, .62] }, { sign:[.08, .375, .935, .535], side:[.9, .92, .9] }, { sign:[.085, .35, .905, .49], aw:[0, .49, 1, .615, 1.4], side:[.9, .62, .5] }, { sign:[.07, .365, .935, .525], side:[.68, .64, .57] }, { side:[.76, .73, .66] },
+  // eight old-town shops; their names are painted on the boards already
+  { own:1, sign:[.176, .508, .722, .608], side:[.8, .74, .6] }, { own:1, tile:1, sign:[.206, .497, .772, .602], side:[.68, .76, .68] }, { own:1, tile:1, sign:[.383, .58, .607, .64], side:[.8, .74, .6] }, { own:1, sign:[.333, .415, .661, .495], side:[.84, .76, .56] },
+  { own:1, sign:[.247, .497, .747, .562], side:[.8, .74, .58] }, { own:1, tile:1, sign:[.25, .428, .745, .546], side:[.84, .77, .62] }, { own:1, sign:[.255, .43, .745, .55], aw:[0, .553, 1, .597, 1.3], side:[.82, .78, .66] }, { own:1, flat:1, side:[.8, .74, .6] },
 ];
 const WORDS = { 0:[0, 8, 6], 2:[4, 7], 3:[3], 4:[2], 5:[1, 8], 6:[5] };   // which name fits which shop
 function shop(B, box, rnd, cell, x, z, ox, oz, w, depth, name, end = 0) {
-  const rx = oz, rz = -ox, y0 = KERB, h = 7, c = CELL[cell], u0 = cell % 4 / 4 + .002, v1 = 1 - (cell >> 2) / 2 - .003, U = .246, T = .494;
+  const rx = oz, rz = -ox, y0 = KERB, h = 7, c = CELL[cell], face = cell > 7 ? 'shopb' : 'shop', u0 = cell % 4 / 4 + .002, v1 = 1 - (cell % 8 >> 2) / 2 - .003, U = .246, T = .494;
   const P = (l, y, o) => [x + rx * l + ox * o, y0 + y, z + rz * l + oz * o], uv = (a, t, b, q) => [u0 + a * U, v1 - q * T, u0 + b * U, v1 - t * T], a = w / 2, k = `|${x < -50 ? 0 : x < 0 ? 1 : x < 50 ? 2 : 3}|${z < 24 ? 0 : 1}`;
-  B.quad('shop' + k, P(-a, 0, 0), P(a, 0, 0), P(a, h, 0), P(-a, h, 0), uv(0, 0, 1, 1), undefined, null, undefined, .86);
-  let H = h; const more = cell !== 3 && rnd() < .42;
+  B.quad(face + k, P(-a, 0, 0), P(a, 0, 0), P(a, h, 0), P(-a, h, 0), uv(0, 0, 1, 1), undefined, null, undefined, .86);
+  let H = h; const more = !c.tile && !c.flat && rnd() < .42;
   if (more) { const q = u => 3 / 4 + .002 + u * U; B.quad('shop' + k, P(-a, h, .02), P(a, h, .02), P(a, h + 3.5, .02), P(-a, h + 3.5, .02), [q(0), 1 - .5 - .25, q(1), 1 - .5 - .003], c.side.map(v => .5 + v * .55)); H += 3.5; B.box('wall' + k, ...P(0, h - .12, -.1 + .35), 0, 0, 0); }
-  const L = (l, y, o, p, q, r, len) => B.quad((rnd() < .35 ? 'old' : 'wall') + k, P(l, y, o), P(p, y, q), P(p, r, q), P(l, r, o), [0, 0, len / 3.5, (r - y) / 3.5], c.side, null, undefined, .72);
+  const L = (l, y, o, p, q, r, len) => B.quad((rnd() < .12 ? 'old' : 'wall') + k, P(l, y, o), P(p, y, q), P(p, r, q), P(l, r, o), [0, 0, len / 3.5, (r - y) / 3.5], c.side, null, undefined, .72);
   const E = s => { const c7 = rnd() < .5 ? 7 : 3, q = [c7 % 4 / 4 + .012, 1 - (c7 >> 2) / 2 - .488, c7 % 4 / 4 + .238, 1 - (c7 >> 2) / 2 - .01], f = P(s * a, 0, s < 0 ? -depth : 0), g = P(s * a, 0, s < 0 ? 0 : -depth), y = KERB; B.quad('shop' + k, [f[0], y, f[2]], [g[0], y, g[2]], [g[0], y + h, g[2]], [f[0], y + h, f[2]], q, [.95, .95, .95], null, undefined, .8); if (H > h) B.quad('wall' + k, [f[0], y + h, f[2]], [g[0], y + h, g[2]], [g[0], y + H, g[2]], [f[0], y + H, f[2]], [0, 0, 2.4, 1], c.side); };
   if (end > 0) E(1); else L(a, 0, 0, a, -depth, H, depth); L(a, 0, -depth, -a, -depth, H, w); if (end < 0) E(-1); else L(-a, 0, -depth, -a, 0, H, depth);
   if (c.sign) {
     const [s0, t0, s1, t1] = c.sign, o = .2, X0 = -a + s0 * w, X1 = -a + s1 * w, Y1 = (1 - t0) * h, Y0 = (1 - t1) * h, col = [.8, .8, .8];
-    B.quad('shop' + k, P(X0, Y0, o), P(X1, Y0, o), P(X1, Y1, o), P(X0, Y1, o), uv(s0 + .012, t0 + .012, s1 - .012, t1 - .012), [1.08, 1.08, 1.08]);
+    B.quad(face + k, P(X0, Y0, o), P(X1, Y0, o), P(X1, Y1, o), P(X0, Y1, o), uv(s0 + .012, t0 + .012, s1 - .012, t1 - .012), [1.08, 1.08, 1.08]);
     for (const [p, y, q, r, t, g] of [[X0, Y1, X1, Y1, 1, 0], [X1, Y0, X0, Y0, 1, 0]]) B.quad('wall' + k, P(p, y, t ? o : 0), P(q, r, t ? o : 0), P(q, r, 0), P(p, y, 0), undefined, [.4, .4, .4]);
     for (const p of [X0, X1]) B.quad('wall' + k, P(p, Y0, p === X0 ? 0 : o), P(p, Y0, p === X0 ? o : 0), P(p, Y1, p === X0 ? o : 0), P(p, Y1, p === X0 ? 0 : o), undefined, [.45, .45, .45]);
-    const N = WORDS[cell], n = name ?? N[rnd() * N.length | 0], hh = (Y1 - Y0) * .9, ww = Math.min(hh * 2.51, (X1 - X0) * .94), m = (X0 + X1) / 2, y = (Y0 + Y1) / 2, sx = n % 2 / 2, sy = 1 - (n >> 1) * .19922;
-    B.quad('text', P(m - ww / 2, y - hh / 2, o + .012), P(m + ww / 2, y - hh / 2, o + .012), P(m + ww / 2, y + hh / 2, o + .012), P(m - ww / 2, y + hh / 2, o + .012), [sx, sy - .1992, sx + .5, sy], [1, 1, 1]);
+    if (!c.own) { const N = WORDS[cell], n = name ?? N[rnd() * N.length | 0], hh = (Y1 - Y0) * .9, ww = Math.min(hh * 2.51, (X1 - X0) * .94), m = (X0 + X1) / 2, y = (Y0 + Y1) / 2, sx = n % 2 / 2, sy = 1 - (n >> 1) * .19922;
+    B.quad('text', P(m - ww / 2, y - hh / 2, o + .012), P(m + ww / 2, y - hh / 2, o + .012), P(m + ww / 2, y + hh / 2, o + .012), P(m - ww / 2, y + hh / 2, o + .012), [sx, sy - .1992, sx + .5, sy], [1, 1, 1]); }
   }
-  if (c.aw) { const [s0, t0, s1, t1, out] = c.aw, Y1 = (1 - t0) * h, Y0 = (1 - t1) * h; for (const e of [0, 1]) B.quad('shop' + k, ...(e ? [P(-a + s1 * w, Y0, out), P(-a + s0 * w, Y0, out), P(-a + s0 * w, Y1, .06), P(-a + s1 * w, Y1, .06)] : [P(-a + s0 * w, Y0, out), P(-a + s1 * w, Y0, out), P(-a + s1 * w, Y1, .06), P(-a + s0 * w, Y1, .06)]), e ? uv(s1, t0, s0, t1) : uv(s0, t0, s1, t1), e ? [.55, .55, .55] : [1.12, 1.12, 1.12]); for (const l of [s0 + .02, s1 - .02]) B.tube('metal', P(-a + l * w, Y0 + .05, out - .06), P(-a + l * w, Y0 + .02, .02), .02, .02, { n:4 }); }
-  if (c.tile || (!more && rnd() < .3)) {                              // clay tiles, sloping to the street
+  if (c.aw) { const [s0, t0, s1, t1, out] = c.aw, Y1 = (1 - t0) * h, Y0 = (1 - t1) * h; for (const e of [0, 1]) B.quad(face + k, ...(e ? [P(-a + s1 * w, Y0, out), P(-a + s0 * w, Y0, out), P(-a + s0 * w, Y1, .06), P(-a + s1 * w, Y1, .06)] : [P(-a + s0 * w, Y0, out), P(-a + s1 * w, Y0, out), P(-a + s1 * w, Y1, .06), P(-a + s0 * w, Y1, .06)]), e ? uv(s1, t0, s0, t1) : uv(s0, t0, s1, t1), e ? [.55, .55, .55] : [1.12, 1.12, 1.12]); for (const l of [s0 + .02, s1 - .02]) B.tube('metal', P(-a + l * w, Y0 + .05, out - .06), P(-a + l * w, Y0 + .02, .02), .02, .02, { n:4 }); }
+  if (c.tile || (!more && !c.flat && rnd() < .3)) {                              // clay tiles, sloping to the street
     const top = H + 2.1, m = -depth / 2, o = .55; B.quad('tiles', P(-a - .2, H - .25, o), P(a + .2, H - .25, o), P(a + .2, top, m), P(-a - .2, top, m), [0, 0, w / 3.2, 1.7]); B.quad('tiles', P(a + .2, H - .25, -depth - o), P(-a - .2, H - .25, -depth - o), P(-a - .2, top, m), P(a + .2, top, m), [0, 0, w / 3.2, 1.7]);
     for (const s of [-1, 1]) { const q = [P(s * a, H - .02, 0), P(s * a, H - .02, -depth), P(s * a, top - .1, m), P(s * a, top - .1, m)]; if (s > 0) B.quad('wall' + k, ...q, undefined, c.side); else B.quad('wall' + k, q[1], q[0], q[2], q[3], undefined, c.side); }
   } else {
@@ -169,9 +173,9 @@ class Way {
 /* ---------- the whole place ---------- */
 export async function createLand(stage, report = () => {}) {
   const { scene, renderer } = stage, group = new THREE.Group(), town = new THREE.Group(), woods = new THREE.Group(); group.add(town, woods); scene.add(group);
-  const T = {}, names = ['asphalt', 'pave', 'plaster', 'oldwall', 'tiles', 'iron', 'leaves', 'mud', 'dirt', 'bark', 'stone', 'plants', 'signs', 'sky']; let got = 0;
-  await Promise.all([...names.map(n => pic(n, !['plants', 'signs', 'sky'].includes(n)).then(t => { T[n] = t; report(++got / 24); })), ...['asphalt', 'pave', 'tiles', 'dirt', 'stone'].map(n => pic(n + '_n', true, false).then(t => { T[n + 'N'] = t; report(++got / 24); })), pic('facades', false, true, 'tex').then(t => { T.shop = t; })]);
-  T.shop.anisotropy = T.asphalt.anisotropy = 8;
+  const T = {}, names = ['asphalt', 'pave', 'plaster', 'oldwall', 'tiles', 'iron', 'leaves', 'mud', 'dirt', 'bark', 'stone', 'plants', 'signs', 'shops2', 'posters', 'vehicles', 'elephants', 'boards', 'shed', 'market', 'mural', 'sky']; let got = 0;
+  await Promise.all([...names.map(n => pic(n, !['plants', 'signs', 'shops2', 'posters', 'vehicles', 'sky'].includes(n)).then(t => { T[n] = t; report(++got / 32); })), ...['asphalt', 'pave', 'tiles', 'dirt', 'stone'].map(n => pic(n + '_n', true, false).then(t => { T[n + 'N'] = t; report(++got / 32); })), pic('facades', false, true, 'tex').then(t => { T.shop = t; })]);
+  T.shop.anisotropy = T.shops2.anisotropy = T.asphalt.anisotropy = 8;
   const rnd = seeded(77), B = new Bake(), solid = new Solid(), put = [], box = (a, b, c, d, h, low) => solid.add(a, b, c, d, h, low), prop = (n, x, z, yaw = 0, s = 1, y = null) => put.push([n, x, y ?? height(x, z), z, yaw, s]);
 
   // sky, light
@@ -183,7 +187,7 @@ export async function createLand(stage, report = () => {}) {
   // materials
   const std = (map, o = {}) => new THREE.MeshStandardMaterial({ map, vertexColors:true, roughness:.92, metalness:0, envMapIntensity:.75, ...o, color:new THREE.Color(o.color ?? 0xffffff).multiplyScalar(GAIN) }), lam = (map, o = {}) => new THREE.MeshLambertMaterial({ map, vertexColors:true, ...o, color:new THREE.Color(o.color ?? 0xffffff).multiplyScalar(GAIN) });
   const fixAlpha = m => { m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n vColor.a = 1.;'); }; m.customProgramCacheKey = () => 'noalpha'; return m; };
-  const M = { road:std(T.asphalt, { normalMap:T.asphaltN, roughness:.86 }), pave:std(T.pave, { normalMap:T.paveN }), shop:std(T.shop, { roughness:.78 }), wall:lam(T.plaster), old:lam(T.oldwall), tiles:std(T.tiles, { normalMap:T.tilesN }), iron:std(T.iron, { roughness:.6, metalness:.25 }), stone:std(T.stone, { normalMap:T.stoneN, color:0xcfc8bb }), dirt:std(T.dirt, { normalMap:T.dirtN }), mud:lam(T.mud), bark:lam(T.bark), leafless:lam(null), metal:std(null, { color:0x4c5054, roughness:.55, metalness:.5 }), paint:lam(null), white:std(T.plaster, { color:0xffffff, roughness:.6 }), text:new THREE.MeshLambertMaterial({ map:T.signs, transparent:true, depthWrite:false }) };
+  const M = { road:std(T.asphalt, { normalMap:T.asphaltN, roughness:.86 }), pave:std(T.pave, { normalMap:T.paveN }), shop:std(T.shop, { roughness:.78 }), shopb:std(T.shops2, { roughness:.82 }), eleph:lam(T.elephants), mural:lam(T.mural), board:lam(T.boards), shed:std(T.shed, { roughness:.65, metalness:.2 }), market:lam(T.market), poster:lam(T.posters, { polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-2 }), wall:lam(T.plaster), old:lam(T.oldwall), tiles:std(T.tiles, { normalMap:T.tilesN }), iron:std(T.iron, { roughness:.6, metalness:.25 }), stone:std(T.stone, { normalMap:T.stoneN, color:0xcfc8bb }), dirt:std(T.dirt, { normalMap:T.dirtN }), mud:lam(T.mud), bark:lam(T.bark), leafless:lam(null), metal:std(null, { color:0x4c5054, roughness:.55, metalness:.5 }), paint:lam(null), white:std(T.plaster, { color:0xffffff, roughness:.6 }), text:new THREE.MeshLambertMaterial({ map:T.signs, transparent:true, depthWrite:false }) };
   Object.assign(M.paint, { polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-2 }); for (const k in M) if (k !== 'text') fixAlpha(M[k]);
   const leafMat = (key, twoSides = true) => { const m = lam(key === 'flag' ? null : T.plants, { color:key === 'flag' ? 0xffffff : 0xb4aea2, alphaTest:key === 'flag' ? 0 : .42, side:twoSides ? THREE.DoubleSide : THREE.FrontSide }); m.onBeforeCompile = s => { s.uniforms.uWind = wind.uWind; s.vertexShader = 'uniform vec4 uWind;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n${LEAF} vColor.a = 1.;`); if (key !== 'flag') s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', 'normal *= faceDirection; \n#include <lights_fragment_begin>').replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * .1;\n#include <opaque_fragment>'); }; m.customProgramCacheKey = () => 'leaf' + key; return m; };
   M.leaf = leafMat('leaf'); M.flag = leafMat('flag');
@@ -194,7 +198,7 @@ export async function createLand(stage, report = () => {}) {
   for (const x of [-50, 0, 50]) { flat('road', x - 4, x + 4, 5, 43.5, 0, 5); flat('road', x - 4, x + 4, 52.5, 74, 0, 5); flat('road', x - 4, x + 4, x ? -26 : -36, -5, 0, 5); }
   for (const s of [[-96, -4], [4, 96]]) flat('mud', s[0], s[1], -36, -26, 0, 4); for (const x of [-50, 50]) flat('mud', x - 4, x + 4, -26.01, -26, 0, 4);
   BX.forEach(([a, b], i) => BZ.forEach(([c, d], j) => {
-    const yard = j === 1 && i === 0; flat(yard ? 'dirt' : 'pave', a, b, c, d, KERB, yard ? 4 : 2.4, j === 1 && i === 3 ? [1.05, 1, .92] : undefined);
+    const yard = j === 1 && i === 0; flat(yard ? 'market' : 'pave', a, b, c, d, KERB, yard ? 5 : 2.4, j === 1 && i === 3 ? [1.05, 1, .92] : undefined);
     for (const [p, q, r, s] of [[a, d, b, d], [b, d, b, c], [b, c, a, c], [a, c, a, d]]) B.quad('wall', [p, 0, q], [r, 0, s], [r, KERB, s], [p, KERB, q], undefined, (Math.floor((p + q) / 3) % 2) ? [.8, .8, .78] : [.8, .8, .78]);
   }));
   const white = [.86, .86, .82], yellow = [.88, .66, .16], line = (x0, x1, z0, z1, c = white) => B.quad('paint', [x0, .006, z1], [x1, .006, z1], [x1, .006, z0], [x0, .006, z0], undefined, c);
@@ -204,13 +208,15 @@ export async function createLand(stage, report = () => {}) {
 
   // shops
   const row = (i, z, oz, cells, gap, names = []) => { const [a, b] = BX[i], n = cells.length, w = (b - a - 1 - (gap >= 0 ? 4.4 : 0)) / n; let x = a + .5; cells.forEach((c, k) => { if (k === gap) x += 4.4; shop(B, box, rnd, c, x + w / 2, z, 0, oz, w - .02, 8.6, names[k], (k === 0 ? -1 : k === n - 1 ? 1 : 0) * oz); x += w; }); };
-  row(0, -8, 1, [0, 1, 6, 5, 3], 3); row(1, -8, 1, [2, 5, 3, 1, 4], 2, [undefined, 0]); row(2, -8, 1, [3, 6, 4, 0, 1], 3, [3]); row(3, -8, 1, [5, 2, 0, 6, 7], 2);
-  row(1, 8, -1, [6, 4, 1, 7, 5], 3); row(2, 8, -1, [1, 2, 5, 0, 3], 2); row(1, 40.5, 1, [0, 3, 1, 5, 2], 2); row(2, 40.5, 1, [4, 7, 5, 3, 1], 3, [undefined, undefined, 8]);
-  row(0, 55.5, -1, [7, 0, 3, 1, 6], 2); row(1, 55.5, -1, [5, 1, 4, 0, 7], 3); row(2, 55.5, -1, [2, 6, 3, 5, 0], 2); row(3, 55.5, -1, [1, 3, 7, 4, 5], 2);
+  row(0, -8, 1, [0, 12, 6, 14, 3], 3); row(1, -8, 1, [2, 13, 8, 1, 4], 2, [undefined, 0]); row(2, -8, 1, [9, 6, 11, 0, 1], 3); row(3, -8, 1, [15, 2, 13, 6, 7], 2);
+  row(1, 8, -1, [6, 14, 1, 15, 9], 3); row(2, 8, -1, [10, 2, 5, 12, 3], 2); row(1, 40.5, 1, [0, 3, 10, 5, 11], 2); row(2, 40.5, 1, [4, 7, 8, 13, 1], 3);
+  row(0, 55.5, -1, [7, 9, 3, 1, 12], 2); row(1, 55.5, -1, [5, 11, 4, 8, 15], 3); row(2, 55.5, -1, [2, 6, 14, 5, 10], 2); row(3, 55.5, -1, [1, 3, 7, 4, 13], 2);
 
   // helper walls
   const wall = (k, x, z, w, h, d = .2, yaw = 0, o = {}) => { const y = height(x, z); B.box(k, x, y, z, w, h, d, { yaw, s:o.s || 3, col:o.col, low:.7 }); const c = Math.abs(Math.cos(yaw)), s = Math.abs(Math.sin(yaw)); box(x - (w * c + d * s) / 2, x + (w * c + d * s) / 2, z - (w * s + d * c) / 2, z + (w * s + d * c) / 2, y + h); };
-  const ply = [.95, .78, .5], blue = [.45, .62, .78], shed = (x, z, w, d, h, yaw = 0, open = 0) => {      // tin roof on posts, tin or board walls
+  /** Paper on a wall: 0 film, 1 music, 2 lottery. yaw 0 looks along +z. */
+  const poster = (i, x, y, z, yaw, h = 1.35) => { const w = h * .333, c = Math.cos(yaw) * w, q = Math.sin(yaw) * w, u = i / 3 + .001; B.quad('poster', [x - c, y, z + q], [x + c, y, z - q], [x + c, y + h, z - q], [x - c, y + h, z + q], [u, .004, u + .331, .996], [.82, .8, .76]); };
+  const shed = (x, z, w, d, h, yaw = 0, open = 0) => {      // tin roof on posts, tin or board walls
     const y = height(x, z), C = Math.cos(yaw), Q = Math.sin(yaw), P = (l, u, o) => [x + l * C + o * Q, y + u, z - l * Q + o * C];
     for (const l of [-1, 1]) for (const o of [-1, 1]) { const p = P(l * w / 2, 0, o * d / 2); B.tube('bark', p, P(l * w / 2, o > 0 ? h : h + .7, o * d / 2), .07, .06, { n:6, col:[.7, .6, .45] }); box(p[0] - .08, p[0] + .08, p[2] - .08, p[2] + .08, y + h); }
     for (const e of [0, 1]) { const q = [P(-w / 2 - .4, h, d / 2 + .5), P(w / 2 + .4, h, d / 2 + .5), P(w / 2 + .4, h + .75, -d / 2 - .5), P(-w / 2 - .4, h + .75, -d / 2 - .5)]; B.quad('iron', ...(e ? [q[1], q[0], q[3], q[2]] : q), [0, 0, w / 2.4, d / 2.4], e ? [.42, .4, .38] : [1.1, 1.02, .95]); }
@@ -218,20 +224,20 @@ export async function createLand(stage, report = () => {}) {
   };
   // market yard: tin sheds, boards, crates (this is where the gang keeps its loot)
   const [YX, YZ] = YARD; for (const [x, z, w, d, y, o] of [[-88, 12, 7, 4, 0], [-78, 11.5, 6, 4, 0, 1], [-89, 25, 6, 4.5, 1.571], [-88.5, 36, 7, 4.5, 1.571], [-74, 38, 8, 4, Math.PI], [-61, 37.5, 6, 4, Math.PI, 1], [-60, 13, 5, 4, 0, 1]]) shed(x, z, w, d, 2.5, y, o);
-  for (const [x, z, w, y] of [[-70, 18, 6, 0], [-82, 20, 5, 1.571], [-66, 27, 5, 1.571], [-76, 29, 6, 0], [-58.5, 22, 4.5, 1.571]]) wall('iron', x, z, w, 2.1, .1, y, { s:2.4, col:rnd() < .5 ? ply : blue });
-  for (const [a, b, c, d] of [[-95.8, 5.4, -95.8, 43], [-95.8, 43, -54.4, 43]]) { const L = Math.hypot(c - a, d - b); wall('iron', (a + c) / 2, (b + d) / 2, a === c ? .1 : L, 2.6, a === c ? L : .1, 0, { s:2.4, col:[.85, .9, .95] }); }
-  for (const [x, z, w] of [[-90, 5.4, 11], [-73, 5.4, 11], [-59, 5.4, 9]]) wall('iron', x, z, w, 2.3, .1, 0, { s:2.4, col:[.55, .75, .7] });
+  for (const [x, z, w, y] of [[-70, 18, 6, 0], [-82, 20, 5, 1.571], [-66, 27, 5, 1.571], [-76, 29, 6, 0], [-58.5, 22, 4.5, 1.571]]) { const wood = rnd() < .5; wall(wood ? 'board' : 'shed', x, z, w, 2.1, .1, y, { s:wood ? 1.8 : 2.6 }); }
+  for (const [a, b, c, d] of [[-95.8, 5.4, -95.8, 43], [-95.8, 43, -54.4, 43]]) { const L = Math.hypot(c - a, d - b); wall('shed', (a + c) / 2, (b + d) / 2, a === c ? .1 : L, 2.6, a === c ? L : .1, 0, { s:2.6 }); }
+  for (const [x, z, w] of [[-90, 5.4, 11], [-73, 5.4, 11], [-59, 5.4, 9]]) { wall('shed', x, z, w, 2.3, .1, 0, { s:2.6 }); [0, 2, 1, 0].forEach((n, i) => { if (Math.abs(i - 1.5) * 1.15 < w / 2 - 1) poster((n + (x < -80 ? 1 : 0)) % 3, x - 1.7 + i * 1.02, .75 + (i % 2) * .06, z - .06, Math.PI, 1.25); }); }
   // courts behind the shops
-  for (const [x, z] of [[-34, 24], [-16, 27], [16, 23], [34, 27]]) { shed(x, z, 5.5, 3.6, 2.4, rnd() < .5 ? 0 : 1.571, 1); wall('old', x + 6, z - 3, 4, 1.3, .22, rnd() < .5 ? 0 : 1.571); }
+  for (const [x, z] of [[-34, 24], [-16, 27], [16, 23], [34, 27]]) { shed(x, z, 5.5, 3.6, 2.4, rnd() < .5 ? 0 : 1.571, 1); wall('mural', x + 6, z - 3, 4, 1.5, .22, rnd() < .5 ? 0 : 1.571, { s:1.5 }); }
   // temple: closed white wall, dagoba inside
-  { const [a, b] = BX[3], c = 5.6, d = 43; for (const [x, z, w, l] of [[(a + b) / 2, c, b - a - 1, .4], [(a + b) / 2, d, b - a - 1, .4], [a + .6, (c + d) / 2, .4, d - c], [b - .6, (c + d) / 2, .4, d - c]]) { B.box('white', x, KERB, z, w, 2.1, l, { s:4, low:.82 }); B.box('white', x, KERB + 2.1, z, w + .2, .16, l + .25, { s:4 }); box(x - w / 2, x + w / 2, z - l / 2, z + l / 2, 4); }
-    for (const s of [-1, 1]) { B.box('white', 75 + s * 2.6, KERB, c - .1, .9, 3.6, .9, { s:4 }); B.box('white', 75 + s * 2.6, KERB + 3.6, c - .1, 1.2, .2, 1.2, { s:4 }); } B.box('white', 75, KERB + 3.9, c - .1, 7, .5, .7, { s:4 }); B.box('bark', 75, KERB, c - .15, 4.3, 3, .2, { s:2, col:[.55, .33, .18] });
+  { const [a, b] = BX[3], c = 5.6, d = 43; for (const [x, z, w, l] of [[(a + b) / 2, c, b - a - 1, .4], [(a + b) / 2, d, b - a - 1, .4], [a + .6, (c + d) / 2, .4, d - c], [b - .6, (c + d) / 2, .4, d - c]]) { B.box('eleph', x, KERB, z, w, 2.1, l, { s:2.1, low:.82, top:false, col:[1.08, 1.06, 1.02] }); B.box('white', x, KERB + 2.1, z, w + .2, .16, l + .25, { s:4 }); box(x - w / 2, x + w / 2, z - l / 2, z + l / 2, 4); }
+    for (const s of [-1, 1]) { B.box('white', 75 + s * 2.6, KERB, c - .1, .9, 3.6, .9, { s:4 }); B.box('white', 75 + s * 2.6, KERB + 3.6, c - .1, 1.2, .2, 1.2, { s:4 }); } B.box('mural', 75, KERB + 3.9, c - .1, 7, .8, .7, { s:1.6 }); B.box('white', 75, KERB + 4.7, c - .1, 7.4, .14, 1, { s:4 }); B.box('bark', 75, KERB, c - .15, 4.3, 3, .2, { s:2, col:[.55, .33, .18] });
     const prof = [[11, 0], [11, .8], [10.2, .8], [10.2, 1.5], [9.4, 1.5], [9.4, 2.2], [8.6, 2.2]]; for (let i = 0; i <= 14; i++) { const t = i / 14 * 1.45; prof.push([8.3 * Math.cos(t) ** .82, 2.2 + 8.6 * Math.sin(t)]); } prof.push([1.9, 10.8], [1.9, 12.4], [2.1, 12.4], [2.1, 12.7], [.95, 12.7], [.85, 13.2], [.12, 17.4], [0, 18.2]);
     const lathe = new THREE.LatheGeometry(prof.map(p => new THREE.Vector2(...p)), 40); const g = new THREE.Mesh(lathe, new THREE.MeshStandardMaterial({ color:0xf4f1e8, roughness:.55, map:T.plaster, envMapIntensity:.8 })); T.plaster.repeat.set(1, 1); g.position.set(75, KERB, 25); g.updateMatrix(); g.matrixAutoUpdate = false; town.add(g); tree(B, '|t', rnd, 60, KERB, 34, 11, 0); }
   // ends of the roads
   for (const s of [-1, 1]) for (const z of [0, 48]) { wall('iron', s * 95.6, z, .15, 3, 10, 0, { s:2.4, col:[.95, .85, .55] }); for (let i = -1; i < 2; i++) { prop('barrier', s * 93.6, z + i * 2.6, 1.571); box(s * 93.6 - .35, s * 93.6 + .35, z + i * 2.6 - .8, z + i * 2.6 + .8, .85); } }
   box(-99, 99, 74.2, 76, 9); box(-99, -96, -200, 76, 9); box(96, 99, -200, 76, 9); for (const s of [[-96, -3.4], [3.4, 96]]) { box(s[0], s[1], -37, -35.6, 1.0); box(s[0], s[1], -48.6, -47.4, 1.2); }
-  for (const x of [-50, 50]) { wall('old', x, -25.8, 8, 2, .3); } for (const x of [-50, 0, 50]) wall('old', x, 73.8, 8, 2.4, .3);
+  for (const x of [-50, 50]) { wall('old', x, -25.8, 8, 2, .3); for (const i of [0, 1, 2]) poster(i, x - 1.4 + i * 1.3, .4, -25.64, 0); } for (const x of [-50, 0, 50]) { wall('old', x, 73.8, 8, 2.4, .3); for (const i of [0, 1, 2]) poster(2 - i, x - 1.5 + i * 1.4, .5, 73.64, Math.PI, 1.5); }
 
   // poles, wires, lamps
   const wires = [], wire = (a, b, sag) => { let p = null; for (let i = 0; i <= 10; i++) { const t = i / 10, q = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t]; if (p) wires.push(...p, ...q); p = q; } };
@@ -243,7 +249,7 @@ export async function createLand(stage, report = () => {}) {
   const FC = [[.9, .2, .15], [.98, .72, .1], [.15, .5, .28], [.95, .95, .9], [.1, .32, .62]]; for (const [x, z0, z1, y] of [[-20, -7.6, 7.6, 6], [-12, -7.6, 7.6, 6.2], [24, -7.6, 7.6, 6.1], [32, -7.6, 7.6, 6]]) for (let i = 0; i < 22; i++) { const t = (i + .5) / 22, z = z0 + (z1 - z0) * t, yy = y - 1.1 * 4 * t * (1 - t), c = FC[i % 5]; B.quad('flag', [x, yy - .42, z - .13], [x, yy - .42, z + .13], [x, yy, z + .2], [x, yy, z - .2], undefined, c, null, [.9, .9, 0, 0]); }
 
   // street things
-  for (const [n, x, z, y, r] of [['car', -36, -3.6, 1.571, 1], ['car', 66, 3.7, 1.571, 1], ['car', -47.8, 30, 0, 1], ['car', 36, 45.2, 1.571, 1], ['cart', -39, -6.6, 0, .6], ['cart', 14, 6.4, 3.14, .6], ['cart', 26, 42, 0, .6], ['bin', -30, -7.3, .4, .3], ['bin', 9, 7.3, 2, .3], ['bin', 44.6, -7.2, 0, .3], ['bin', -60, -7.2, 1, .3], ['bags', -29.2, -7.4, 0, .3], ['bags', 10, 7.4, 1, .3], ['bags', -62, 41, 2, .3], ['bags', 45, 41.8, 2, .3], ['barrier', -53, 10, 0, .7], ['barrier', 5.5, -28, 0, .7], ['barrier', -5.5, -28, 0, .7]]) { prop(n, x, z, y); const s = n === 'car' ? [.95, 2.2] : n === 'barrier' ? [.8, .35] : [r, r], q = Math.abs(Math.sin(y)) > .7; box(x - s[q ? 1 : 0], x + s[q ? 1 : 0], z - s[q ? 0 : 1], z + s[q ? 0 : 1], height(x, z) + (n === 'car' ? 1.4 : n === 'cart' ? 1.2 : .85)); }
+  for (const [n, x, z, y, r] of [['car', -36, -4.1, 1.571, 1], ['car', 66, 3.7, 1.571, 1], ['car', -52.9, -16, 0, 1], ['car', 66, 45, 1.571, 1], ['cart', -39, -6.6, 0, .6], ['cart', 14, 6.4, 3.14, .6], ['cart', 26, 42, 0, .6], ['bin', -30, -7.3, .4, .3], ['bin', 9, 7.3, 2, .3], ['bin', 44.6, -7.2, 0, .3], ['bin', -60, -7.2, 1, .3], ['bags', -29.2, -7.4, 0, .3], ['bags', 10, 7.4, 1, .3], ['bags', -62, 41, 2, .3], ['bags', 45, 41.8, 2, .3], ['barrier', -53, 10, 0, .7], ['barrier', 5.5, -28, 0, .7], ['barrier', -5.5, -28, 0, .7]]) { prop(n, x, z, y); const s = n === 'car' ? [.95, 2.2] : n === 'barrier' ? [.8, .35] : [r, r], q = Math.abs(Math.sin(y)) > .7; box(x - s[q ? 1 : 0], x + s[q ? 1 : 0], z - s[q ? 0 : 1], z + s[q ? 0 : 1], height(x, z) + (n === 'car' ? 1.4 : n === 'cart' ? 1.2 : .85)); }
   for (const [x, y, z, a] of [[-44.2, 4.4, -7.75, 0], [-8, 4.6, -7.75, 0], [22, 4.3, -7.75, 0], [70, 4.5, -7.75, 0], [18, 4.4, 7.8, 3.14], [-22, 4.6, 7.8, 3.14]]) prop('ac', x, z, a, 1, y);
   for (const [x, z, r] of [[-86, 18, 0], [-86.6, 17.3, .5], [-72, 34, 1], [-72, 33.1, 1.2], [-64, 20, .3], [-92, 30, 1.6], [-40, 22, 0], [-20, 32, .7], [28, 20, .4], [38, 32, 0], [-34, -107, .5], [-22, -112, 1.1], [-38, -100, .1]]) { prop('crate', x, z, r); if (rnd() < .5) prop('crate', x, z, r + .3, 1, height(x, z) + .46); box(x - .5, x + .5, z - .5, z + .5, height(x, z) + .9); }
   for (const [x, z, r] of [[-79, 21, 0], [-79.5, 21.8, 1], [-60, 30, .4], [-35, 26, 0], [15, 26, 2], [35, 24, .2], [-19, 24, .6]]) { prop('carton', x, z, r, 1.3); }
@@ -277,19 +283,22 @@ export async function createLand(stage, report = () => {}) {
   for (let i = 0; i < 30; i++) { const x = (rnd() - .5) * 110, z = -54 - rnd() * 136, o = offPath(x, z); if (o < .7) continue; const n = ['boulder', 'rock', 'rockb', 'log', 'stump'][i % 5], s = .7 + rnd() * .7; prop(n, x, z, rnd() * 6.28, s, height(x, z) - .15); if (n !== 'stump') { const w = .8 * s; box(x - w, x + w, z - w, z + w, height(x, z) + .8 * s); } }
   // camp
   const [CX, CZ] = CAMP; shed(CX - 9, CZ - 6, 8, 5, 2.6, .5); shed(CX + 9, CZ - 7, 6, 4.5, 2.5, -.6); shed(CX - 1, CZ - 12, 7, 4, 2.6, 0);
-  for (const [x, z, w, y] of [[-6, 6, 4.5, 0], [5, 8, 4, .5], [9, 1, 4, 1.571], [-12, 3, 4, 1.571], [1, -2, 3.5, 0]]) wall('iron', CX + x, CZ + z, w, 1.5, .1, Math.round(y / 1.571) * 1.571, { s:2.4, col:ply });
+  for (const [x, z, w, y] of [[-6, 6, 4.5, 0], [5, 8, 4, .5], [9, 1, 4, 1.571], [-12, 3, 4, 1.571], [1, -2, 3.5, 0]]) wall('iron', CX + x, CZ + z, w, 1.5, .1, Math.round(y / 1.571) * 1.571, { s:1.8 });
   for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283, x = CX + Math.cos(a) * 16.6, z = CZ + Math.sin(a) * 16.6; if (offPath2(x, z) < 3.2) continue; for (let j = 0; j < 4; j++) { const b = a + j * .036, X = CX + Math.cos(b) * 16.6, Z = CZ + Math.sin(b) * 16.6, y = height(X, Z); B.tube('bark', [X, y - .2, Z], [X + (rnd() - .5) * .12, y + 1.9 + rnd() * .4, Z + (rnd() - .5) * .12], .1, .07, { n:5, col:[.72, .6, .44] }); } box(x - .9, x + .9, z - .9, z + .9, height(x, z) + 1.9); }
   // ruins: stone pillars on a platform, like the old kings' cities
   const [RX, RZ] = RUINS; B.box('stone', RX, 0, RZ - 4, 15, .5, 13, { s:3 }); solid.add(RX - 7.5, RX + 7.5, RZ - 10.5, RZ + 2.5, .5); B.box('stone', RX, 0, RZ + 2.9, 4, .25, .9, { s:3 }); solid.add(RX - 2, RX + 2, RZ + 2.4, RZ + 3.4, .25);
   for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const x = RX - 6.3 + i * 4.2, z = RZ - 9.6 + j * 3.7, h = rnd() < .3 ? 1.1 + rnd() : 3 + rnd() * .7, tx = (rnd() - .5) * .22, tz = (rnd() - .5) * .22; B.box('stone', x, .5, z, .52, h, .52, { yaw:(rnd() - .5) * .2, s:2, low:.75 }); if (h > 2.6) B.box('stone', x + tx, .5 + h, z + tz, .8, .28, .8, { s:2 }); box(x - .3, x + .3, z - .3, z + .3, .5 + h); }
   for (const [x, z, w, h, y] of [[-12, 6, 5, 1.1, 0], [11, 7, 5, 1, 0], [-13, -8, 5, 1.6, 1.571], [13, -7, 5, 1.4, 1.571], [0, 11, 3.5, .95, 0]]) wall('stone', RX + x, RZ + z, w, h, .6, y, { s:2.4 });
 
+  // a bus at the stand by the old market, a lorry on the way to Station Road
+  const car = vehicles(T.vehicles); for (const [k, x, z, yaw] of [['bus', -73, 3.5, 1.5708], ['lorry', -2.75, 29, 0], ['lorry', 87, 50.4, -1.5708]]) { const v = car(k), q = yaw !== 0; v.mesh.position.set(x, 0, z); v.mesh.rotation.y = yaw; v.mesh.updateMatrix(); v.mesh.matrixAutoUpdate = false; town.add(v.mesh); const a = q ? v.hl : v.hw, b = q ? v.hw : v.hl; box(x - a, x + a, z - b, z + b, v.h); }
+
   // things from scans
   const byName = new Map(); for (const p of put) { if (!byName.has(p[0])) byName.set(p[0], []); byName.get(p[0]).push(p); }
   const m4 = new THREE.Matrix4(), qq = new THREE.Quaternion(), UP = V(0, 1, 0); let done = 0;
   await Promise.all([...byName].map(async ([n, list]) => { const g = await loadStory(n); for (const [grp, ps] of [[town, list.filter(p => p[3] > -49)], [woods, list.filter(p => p[3] <= -49)]]) if (ps.length) g.traverse(o => { if (!o.isMesh) return; const im = new THREE.InstancedMesh(o.geometry, o.material, ps.length); ps.forEach((p, i) => im.setMatrixAt(i, m4.compose(V(p[1], p[2], p[3]), qq.setFromAxisAngle(UP, p[4]), V(p[5], p[5], p[5])).multiply(o.matrixWorld))); o.material.envMapIntensity = .7; im.castShadow = n !== 'ac'; im.receiveShadow = true; im.computeBoundingSphere(); im.matrixAutoUpdate = false; grp.add(im); }); report(.8 + .2 * ++done / byName.size); }));
-  const cast = /^(shop|wall|old|iron|bark|leaf|tiles|white|stone|leafless|flag)/, big = [];
-  for (const k of B.m.keys()) { const mat = M[k.split('|')[0]]; if (!mat || !B.get(k).i.length) continue; const m = B.mesh(k, mat); m.castShadow = cast.test(k); m.receiveShadow = !/^(text|leafless)/.test(k); m.geometry.computeBoundingSphere(); (/\|f/.test(k) || k === 'stone' ? woods : /^(bark|leafless|iron)$/.test(k) ? group : town).add(m); if (k === 'text') m.renderOrder = 2; big.push(m); }
+  const cast = /^(shop|eleph|mural|board|shed|wall|old|iron|bark|leaf|tiles|white|stone|leafless|flag)/, big = [];
+  for (const k of B.m.keys()) { const mat = M[k.split('|')[0]]; if (!mat || !B.get(k).i.length) continue; const m = B.mesh(k, mat); m.castShadow = cast.test(k); m.receiveShadow = !/^(text|poster|leafless)/.test(k); m.geometry.computeBoundingSphere(); (/\|f/.test(k) || k === 'stone' ? woods : /^(bark|leafless|iron|board)$/.test(k) ? group : town).add(m); if (k === 'text') m.renderOrder = 2; big.push(m); }
   B.m.clear();
   function offPath2(x, z) { let d = 1e9; for (let i = 1; i < PATH.length; i++) d = Math.min(d, segD(x, z, PATH[i - 1], PATH[i])); return d; }
   // hills behind the fog
@@ -303,7 +312,7 @@ export async function createLand(stage, report = () => {}) {
 
   const way = new Way(solid), t = V(), tg = V(); let n = 0;
   return {
-    group, solid, way, sun, env, lit, height, toSun, fog,
+    group, solid, way, sun, env, lit, height, toSun, fog, car,
     /** Height a pair of feet stands on, with crates and steps. */
     ground:(x, z, y) => Math.max(height(x, z), solid.top(x, z, y)),
     sight(a, b) { t.subVectors(b, a); const l = t.length(); t.multiplyScalar(1 / l); return solid.ray(a, t, l) >= l - .3; },

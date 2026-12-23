@@ -33,7 +33,8 @@
 /* the usual play screen gives way */
 .story .tc,.story .left,.story .rc,.story .threat{display:none}
 .story .paused{z-index:3}
-.story .ads{inset-inline:auto calc(var(--e) + 94px);bottom:calc(var(--b) + 78px)}
+/* zoom sits under the left thumb, so the right thumb is free to shoot */
+.story .ads{inset-inline:calc(max(var(--sl),var(--sr)) + 112px) auto;bottom:calc(var(--b) + 84px);z-index:2}
 .story .bomb{inset-inline-end:calc(var(--e) + 55px);bottom:calc(var(--b) + 128px)}
 .story .fire{inset-inline-end:calc(var(--e) + 4px)}
 .story .tl{left:50%;top:auto;bottom:calc(var(--sb) + 51px);translate:-50% 0}.story .hp{width:176px}
@@ -45,5 +46,5 @@
 .story .dead{background:radial-gradient(circle at 50% 45%,rgba(60,4,4,.35),rgba(20,2,4,.86))}.story .dead .who{display:none}.story .dead>div{left:0;right:0;width:auto;padding:0 24px;text-align:center;top:50%;translate:0 -50%}.story .dead h2{color:#fff}.story .dead .cnt{margin:auto}
 @media (orientation:portrait){.story .hp{width:140px}.sty .cmp{width:170px;height:22px;margin-left:-60px}.sty .task{max-width:60vw}.sty .stick{width:50%;height:36%}.sty .stick i,.lefty .sty .stick i{bottom:136px}.sty .subs{max-width:88vw;bottom:calc(var(--sb) + 270px)}.sty .use{bottom:calc(var(--sb) + 330px);translate:-50% 0}
 .sty .ribbon{min-width:0;padding-right:30px;top:23%}.sty .ribbon b{font-size:21px}
-.story .wpn{inset-inline:0;margin:auto;width:max-content;bottom:calc(var(--sb) + 8px)}.story .rel{inset-inline-end:var(--e);bottom:calc(var(--b) + 2px)}.story .fire{bottom:calc(var(--b) + 62px)}.story .ads{bottom:calc(var(--b) + 82px)}.story .bomb{inset-inline-end:calc(var(--e) + 74px);bottom:calc(var(--b) + 148px)}
+.story .wpn{inset-inline:0;margin:auto;width:max-content;bottom:calc(var(--sb) + 8px)}.story .rel{inset-inline-end:var(--e);bottom:calc(var(--b) + 2px)}.story .fire{bottom:calc(var(--b) + 62px)}.story .ads{inset-inline:var(--e) auto;bottom:calc(var(--b) + 198px)}.story .bomb{inset-inline-end:calc(var(--e) + 74px);bottom:calc(var(--b) + 148px)}
 .sty .jump{inset-inline-end:var(--e);bottom:calc(var(--b) + 158px)}.sty .duck{inset-inline-end:calc(var(--e) + 72px);bottom:calc(var(--b) + 26px)}}

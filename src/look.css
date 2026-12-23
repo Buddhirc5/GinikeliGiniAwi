@@ -222,5 +222,5 @@ header .how{margin-left:auto}
 .chap .list [disabled] img{filter:grayscale(1) brightness(.45)}.chap .list [disabled] small{color:#c4cecb}
 .chap .list .now{box-shadow:0 0 0 2px #ffc531}
 .mode img.snap{right:0;top:0;width:112px;height:100%;object-fit:cover;opacity:.9;-webkit-mask-image:linear-gradient(90deg,transparent,#000 55%);mask-image:linear-gradient(90deg,transparent,#000 55%)}
-.chap{padding:calc(var(--st) + 66px) calc(var(--sr) + 14px) calc(var(--sb) + 12px) calc(var(--sl) + 14px);overflow-y:auto}.chap .list{width:min(100%,calc((100dvh - 92px)/2*5.333 + 20px))}
+.chap{padding:calc(var(--st) + 66px) calc(var(--sr) + 14px) calc(var(--sb) + 12px) calc(var(--sl) + 14px);overflow-y:auto}.chap .list{width:min(100%,calc((var(--vh,100dvh) - 92px)/2*5.333 + 20px))}
 @media (orientation:portrait){.chap .list{grid-template-columns:repeat(2,minmax(0,1fr));width:100%;margin:0}.chap .list b{font-size:18px}}

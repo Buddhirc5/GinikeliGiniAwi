@@ -24,8 +24,8 @@ async function cover() {
  * If a task fails the promise rejects: the first loading screen stays and offers "try again", later ones close.
  */
 export function runLoader(opts) { const p = queue.then(() => run(opts)); queue = p.catch(() => {}); return p; }
-async function run({ tasks = [], minMs = 0 } = {}) {
-  const boot = window.giniBoot; boot.show(minMs);
+async function run({ tasks = [], minMs = 0, slide } = {}) {
+  const boot = window.giniBoot; boot.show(minMs, slide);
   const total = tasks.reduce((s, t) => s + (t.weight || 1), 0) || 1, base = Math.min(.12, boot.shown), results = [];
   let done = 0;
   try {

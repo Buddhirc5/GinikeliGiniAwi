@@ -63,6 +63,8 @@ export async function createStage({ canvas }) {
       renderer.shadowMap.enabled = !!land; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.type = THREE.PCFShadowMap; stage.fx.brass.material.envMap = land ? land.env : null; stage.fx.floor(land ? 0 : undefined); if (!land) { camera.position.set(0, 0, 0); stage.fx.setLight(1); } else stage.fx.setLight(1);
     },
     renderer, scene, camera, fovY:LONG_FOV, zoom:1, fps:60,
+    /** Height of the picture in CSS pixels. innerHeight can be too small on an iPhone that was turned. */
+    get h() { return h; },
     get quality() { return scale; },
     get info() { return renderer.info.render; },
     setZoom(z) { zoomTo = Math.max(1, z || 1); },

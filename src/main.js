@@ -58,7 +58,7 @@ function rayDir(out, spreadDeg) {
   return out.set(Math.cos(a) * Math.tan(r), Math.sin(a) * Math.tan(r), -1);
 }
 const spreadNow = () => { const g = cur().gun; return (live.ads && stage.gun.adsAmount > .6 ? g.adsSpread : g.spread) * (1 + live.bloom); };
-const toPx = deg => Math.tan(deg * Math.PI / 180) / Math.tan(stage.fovY / 2) * innerHeight / 2 * stage.zoom;
+const toPx = deg => Math.tan(deg * Math.PI / 180) / Math.tan(stage.fovY / 2) * stage.h / 2 * stage.zoom;
 
 function shot() {
   const w = cur(), g = w.gun, t = now();
@@ -83,7 +83,7 @@ function shot() {
     if (points) { live.hits++; mark(best.killed ? 'kill' : best.part === 'head' ? 'head' : 'hit'); }
   } else {
     rayDir(V.dir, g.pellets ? spread * .35 : spread);
-    const k = innerHeight / 2 / Math.tan(stage.fovY / 2) * stage.zoom, dx = V.dir.x * k, dy = -V.dir.y * k;
+    const k = stage.h / 2 / Math.tan(stage.fovY / 2) * stage.zoom, dx = V.dir.x * k, dy = -V.dir.y * k;
     V.dir.normalize().applyQuaternion(stage.camera.quaternion); V.to.copy(V.dir).multiplyScalar(9).add(stage.camera.position);
     stage.fx.tracer(V.muzzle, V.to); const dir = V.dir.clone(), run = live; let done = false;
     vision.shoot({ dx, dy }).then(h => { if (h && live === run && !done) { done = true; landed(g, h, dir); } }).catch(() => {});
@@ -139,7 +139,7 @@ const CAMERA_HELP = {
 async function begin(asked) {
   const p = plan; let cam = null; const story = p.kind === 'story', useCam = !story && !(p.kind === 'solo' && p.world);
   audio.play('intro'); audio.music(1); screen = 'loading'; ui.show('ready'); document.body.classList.add('loading');
-  await runLoader({ minMs:params.has('fast') ? 0 : 5200, tasks:[
+  await runLoader({ minMs:params.has('fast') ? 0 : 5200, slide:story ? 'chase' : '', tasks:[
     { label:story ? 'Making the tea' : 'Waking the camera', run:async r => { if (useCam) cam = await openCamera(); r(1); } },
     { label:'Cleaning the guns', run:async r => { fillSlots(); await stage.gun.preload(slots.map(s => s.id)); r(1); } },
     { label:story ? 'Calling the three-wheelers' : 'Teaching the phone what a head is', run:async r => { if (VISION()) await loadVision(r); r(1); } },
