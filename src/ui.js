@@ -177,6 +177,7 @@ export function createUI(handlers = {}) {
     <button class="hb rel" data-hud="reload" aria-label="Reload">${ico('reload')}</button>
     <button class="wpn" data-hud="swap" aria-label="Swap gun"><span class="am"><b>0</b><small>/0</small></span><span class="wn"><b></b><small></small></span>${ico('swap')}</button>
   </div>
+  <div class="placer" hidden><p><b>Point at your floor</b><span>Pick an empty spot for the crates and barrels.</span></p><button class="slab hot" data-act="place"><b>Put them here</b></button></div>
   <div class="big" hidden><div class="table"></div></div>
   <div class="dead" hidden><img class="who chicken" src="/art/load_chicken.webp" alt=""><div><h2>Aiyo.</h2><p></p><div class="cnt"><span>Back in</span><b>5</b></div></div></div>
   <div class="paused" hidden role="dialog" aria-label="Paused"><h2>Tea break</h2><p></p><button class="slab hot" data-act="resume"><b>Keep shooting</b></button><button class="slab" data-act="recenter"><b>Center the view</b></button><button class="slab" data-act="lefty"><b>Fire button</b><span></span></button><button class="slab" data-act="sound2"><b>Sound</b><span></span></button><button class="slab quit" data-act="home"><b>Go home</b></button></div>
@@ -212,7 +213,7 @@ export function createUI(handlers = {}) {
     solo:() => call('solo', { map:pick.map, world:false }), street:() => call('solo', { map:pick.map, world:true }),
     create:() => call('create', { mode:pick.mode, limit:+pick.limit, minutes:+pick.minutes }),
     start:() => call('start'), team:() => call('team'), marker:() => call('marker'), grant:() => call('grant'), again:() => call('again'), home:() => call('home'),
-    recenter() { call('recenter'); pause(false); }, resume:() => pause(false),
+    recenter() { call('recenter'); pause(false); }, resume:() => pause(false), place:() => call('place'),
     sound() { soundOn = !soundOn; mem.set('sound', soundOn); call('sound', soundOn); paintToggles(); }, sound2:() => go.sound(),
     lefty() { const on = !P.classList.contains('lefty'); P.classList.toggle('lefty', on); mem.set('lefty', on); paintToggles(); },
     accept() { const n = $('#name'); if (!n.value.trim()) { n.focus(); shake($('.plate')); toast('Write your name first'); return; } commitName(); const c = invited; invite(null); call('join', c); },
@@ -371,6 +372,7 @@ export function createUI(handlers = {}) {
   function paintBig() { if (!rows || $('.big').hidden) return; $('.big .table').replaceChildren(table([...rows].sort((a, b) => b.score - a.score), meId, tdm)); }
   function countdown(secs, tick, done) { const end = performance.now() + secs * 1000; let last = -1; const f = () => { const n = Math.ceil((end - performance.now()) / 1000); if (n <= 0) { clearInterval(id); done(); return; } if (n !== last) tick(last = n); }; const id = setInterval(f, 120); f(); return id; }
   const hud = {
+    place(on) { $('.placer').hidden = !on; P.classList.toggle('placing', !!on); if (on) release(); },
     mode(m) {
       hudMode = m; P.dataset.mode = m; rows = null; if (m !== 'online') tdm = false; P.classList.toggle('tdm', m === 'online' && tdm); release();
       hud.dead(null); hud.shield(0); hud.scope(null); hud.reloading(0); hud.target(null); hud.status(null); hud.crosshair(12, 'none'); hud.left(null); E.feed.replaceChildren(); E.score.textContent = ''; c.score = '';

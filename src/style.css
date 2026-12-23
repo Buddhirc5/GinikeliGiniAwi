@@ -438,3 +438,11 @@ header h1{display:grid;place-items:center;height:48px;margin-left:-6px;padding:2
 .turnph i{display:block;width:26px;height:6px;margin:6px auto;background:var(--paper);border-radius:3px}
 @keyframes turnph{0%,18%{transform:rotate(0)}52%,100%{transform:rotate(-90deg)}}
 @media (prefers-reduced-motion:reduce){.turnph{animation:none;transform:rotate(-90deg)}}
+/* Choosing the place for the AR items */
+.placer{position:absolute;inset:auto 0 calc(var(--sb) + 18px);display:grid;justify-items:center;gap:10px;pointer-events:none;text-align:center}
+.placer[hidden]{display:none}
+.placer p{display:grid;gap:2px;padding:10px 18px 11px;background:var(--night);color:var(--paper);font-size:17px}
+.placer p b{font:700 28px/1 var(--sign);text-transform:uppercase;color:var(--turmeric)}
+.placer .slab{pointer-events:auto;min-height:60px;padding:0 30px}
+.placing .hb:not(.pz),.placing .wpn,.placing .aimpt,.placing .left,.placing .threat,.placing .ban{visibility:hidden}
+@media (orientation:landscape){.placer{grid-template-columns:auto auto;justify-content:space-between;align-items:end;padding:0 calc(var(--sr) + 16px) 0 calc(var(--sl) + 16px)}.placer p{text-align:start;max-width:230px}}

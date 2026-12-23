@@ -171,7 +171,8 @@ const PROPS = {
     ['gas', 1.9, -6.6, 0], ['gas', 2.4, -7, 1], ['gas', 4.9, -4.6, 2], ['gas', 4.9, 1, 1],
     ['barrel', -1.4, -9, 0], ['barrel', 3.2, -9.4, 1], ['barrel', 5, -.8, 2], ['barrel', -3.4, 4, 2],
   ],
-  ar:[['tuk', 3.9, -7.2, 2.7], ['crate', -2.3, -5.4, .3], ['crate', -1.7, -5.8, -.3], ['crate', -2, -5.6, .1, .36], ['gas', 1.5, -5.6, 0], ['gas', 2, -5.9, 1], ['barrel', -3.8, -6.2, 0], ['barrel', 4.8, -3.6, 1], ['gas', -4.6, -2.8, 1]],
+  // One tidy group. Metres from its middle: right, towards the player. The player puts it on the floor.
+  ar:[['crate', -.42, 0, .12], ['crate', .5, -.08, -.1], ['crate', .02, -.03, .06, .36], ['gas', 1.2, .1, 0], ['barrel', -1.25, -.12, 0], ['barrel', 1.75, -.2, 1]],
 };
 
 export async function createWorld({ stage, map, world }) {

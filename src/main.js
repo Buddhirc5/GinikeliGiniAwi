@@ -63,7 +63,6 @@ function shot() {
   w.ammo--; ui.hud.ammo(w.ammo, g.mag); live.next = t + 60000 / g.rpm; live.shots++;
   stage.gun.fire(); audio.gun(g); if (navigator.vibrate) try { navigator.vibrate(g.recoil > 2 ? 40 : 12); } catch {}
   if (!g.chicken && g.cls !== 'Revolver') setTimeout(() => audio.play('shell', { pan:.4 }), 330);
-  stage.fx.shake(g.recoil * (live.ads ? .5 : 1));
   const spread = spreadNow(); live.bloom = Math.min(2.2, live.bloom + g.recoil * .22);
   stage.gun.muzzleWorld(V.muzzle);
   if (plan.kind === 'solo') {
@@ -172,10 +171,13 @@ function play() {
   document.body.classList.toggle('no-cam', !camera?.ok || (plan.kind === 'solo' && !!solo?.world));
   stage.setLight(.7, false); stage.resize(); stage.gun.inspect(false); stage.gun.show(true); motion.recenter(); hold(0, true); wake(true);
   if (vision) { VISION() ? vision.start() : vision.stop(); vision.setZoom(1); }
-  if (plan.kind === 'solo') { stage.setLight(solo.night ? .45 : .75, !!solo.night); solo.start(); }
+  stage.anchored = !(plan.kind === 'solo' && solo.world);
+  if (plan.kind === 'solo') { stage.setLight(solo.night ? .45 : .75, !!solo.night); stage.camera.quaternion.copy(motion.quaternion); solo.start(); placing(!solo.world); }
   else if (plan.kind === 'practice') { live.endsAt = now() + 90000; ui.hud.banner('PRACTICE', '90 seconds. Aim at a friend.'); audio.play('wave'); }
   else { needIds(); if (pendingStart) countdown(); if (joined && joined.alive === false) lieDown(); else if (joined?.hp < 100) ui.hud.hp(live.hp = joined.hp); if (room) live.endsAt = now() + room.left; }
 }
+/** AR solo: the player chooses the place for the items before the fight. */
+function placing(on) { live.placing = on; live.trigger = live.pulled = false; if (on) aim(false); ui.hud.place(on); stage.gun.show(!on); }
 function lieDown() { live.dead = true; live.trigger = false; aim(false); stage.gun.show(false); ui.hud.hp(0); ui.hud.dead({ text:'You were still on the floor.', seconds:5 }); }
 function stopPlay() {
   live = null; vision?.stop(); stage?.gun.show(false); stage?.setZoom(1); ui.hud.scope(null); ui.hud.dead(null); wake(false); video.style.transform = '';
@@ -274,16 +276,17 @@ const handlers = {
   inspectDrag:dx => stage.gun.inspectDrag(dx),
   grant,
   fire(down) {
-    if (!live || live.paused) return; if (down && !live.trigger) { live.clicked = false; live.pulled = true; } live.trigger = down;
+    if (!live || live.paused || live.placing) return; if (down && !live.trigger) { live.clicked = false; live.pulled = true; } live.trigger = down;
   },
-  ads:on => { if (!live?.paused) aim(on); }, reload:startReload,
-  swap:() => { if (live && !live.dead && !live.paused) hold(1 - slot); },
-  bomb:() => { if (live && !live.dead && solo && plan.kind === 'solo') { if (solo.throwBomb()) audio.play('throw'); else audio.play('empty'); } },
+  ads:on => { if (!live?.paused) aim(on && !live?.placing); }, reload:() => { if (!live?.placing) startReload(); },
+  swap:() => { if (live && !live.dead && !live.paused && !live.placing) hold(1 - slot); },
+  bomb:() => { if (live && !live.dead && !live.placing && solo && plan.kind === 'solo') { if (solo.throwBomb()) audio.play('throw'); else audio.play('empty'); } },
   pause(on) { if (!live) return; if (plan.kind !== 'online') { if (on && !live.paused) live.pausedAt = now(); if (!on && live.paused) { const d = now() - live.pausedAt; for (const k of ['endsAt', 'reloadEnd', 'reloadAt']) if (live[k]) live[k] += d; } live.paused = on; } live.trigger = false; },
   again() { if (plan?.kind === 'online') return room?.phase === 'live' ? play() : showLobby(); if (plan) play(); else home(); },
   home:() => { if (plan?.kind === 'online') net?.leave(); home(); },
   name:t => { profile.name = String(t).trim().slice(0, 14); store.set('name', profile.name); },
-  sound:on => { audio.set(on); store.set('sound', on); }, recenter:() => motion.recenter(), tap:() => { audio.unlock(); audio.play('tap'); },
+  sound:on => { audio.set(on); store.set('sound', on); }, recenter() { if (live && plan.kind === 'solo' && !solo.world) { if (solo.move()) placing(true); } else motion.recenter(); },
+  place() { if (live?.placing) { solo.drop(); placing(false); hold(slot, true); } }, tap:() => { audio.unlock(); audio.play('tap'); },
 };
 const ui = createUI(handlers);
 ui.setProfile(profile); audio.set(store.get('sound', true));

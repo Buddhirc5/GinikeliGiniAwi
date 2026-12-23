@@ -55,6 +55,8 @@ export async function createStage({ canvas }) {
 
   const _q = new THREE.Quaternion();
   const stage = {
+    /** true while the camera picture is the background: 3D things must not move against it. */
+    anchored:false,
     renderer, scene, camera, fovY:LONG_FOV, zoom:1, fps:60,
     get quality() { return scale; },
     get info() { return renderer.info.render; },
@@ -74,7 +76,7 @@ export async function createStage({ canvas }) {
     },
     render() {
       renderer.info.reset(); renderer.clear();
-      _q.copy(camera.quaternion); camera.quaternion.multiply(stage.fx.shakeQ); camera.updateMatrixWorld();
+      _q.copy(camera.quaternion); if (!stage.anchored) camera.quaternion.multiply(stage.fx.shakeQ); camera.updateMatrixWorld();
       renderer.render(scene, camera);
       camera.quaternion.copy(_q); camera.updateMatrixWorld();
       if (stage.gun.visible) { renderer.clearDepth(); renderer.render(stage.gun.scene, stage.gun.camera); }

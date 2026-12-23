@@ -92,7 +92,7 @@ export async function createSolo({ stage, audio, map, world = false, onEvent = (
 
   /* ---------- state ---------- */
   const foes = Array.from({ length:16 }, () => ({ on:false })), dead = Array.from({ length:9 }, () => ({ on:false, body:null })), shots = Array.from({ length:14 }, () => ({ on:false })), eggsL = Array.from({ length:12 }, () => ({ on:false })), bombs = Array.from({ length:3 }, () => ({ on:false, body:null })), booms = Array.from({ length:12 }, () => ({ t:-1, x:0, y:0, z:0, radius:0, dmg:0, power:0, size:0, why:'' }));
-  const gift = { on:false }, things = place.props.map(([type, x, z, ry, up = 0]) => ({ type, x, z, ry, up, d:PROP[type], body:null, hp:0, fuse:-1, flash:0, hitAt:0 }));
+  const gift = { on:false }, things = place.props.map(([type, x, z, ry, up = 0]) => ({ type, x, z, ry, up, lx:x, lz:z, lry:ry, d:PROP[type], body:null, hp:0, fuse:-1, flash:0, hitAt:0 }));
   let mode = 'idle', T = 0, frame = 0, hp = 100, regen = 0, score = 0, kills = 0, wave = 0, title = '', queue = [], cap = 3, gap = 1, spawnAt = 0, pause = 0, front = 0, streak = 0, streakAt = -9, nuts3 = 3, leftShown = -1, lastHurt = -9, giftAt = 1e9, humAt = 0, thudAt = 0, disposed = false, aimAt = -1, aimKind = null, charging = 0, diving = 0, threatAt = -9, lookYaw = 0;
   const last = { point:new THREE.Vector3(), dist:0, name:'' };
 
@@ -105,9 +105,23 @@ export async function createSolo({ stage, audio, map, world = false, onEvent = (
 
   /* ---------- waves ---------- */
   function start() {
-    clear(); mode = 'break'; hp = 100; regen = score = kills = wave = streak = 0; threatAt = -9; streakAt = lastHurt = -9; pause = .9; nuts3 = 3; leftShown = -1; giftAt = 1e9; look(); front = lookYaw;
+    clear(); mode = world ? 'break' : 'place'; then = 'break'; hp = 100; regen = score = kills = wave = streak = 0; threatAt = -9; streakAt = lastHurt = -9; pause = .9; nuts3 = 3; leftShown = -1; giftAt = 1e9; look(); front = lookYaw;
+    if (!world) site();
     for (const p of things) put(p, 0);
   }
+  /* AR only: the player points at a free spot on the floor and the items follow. */
+  let then = 'break';
+  function site() {
+    FWD.set(0, 0, -1).applyQuaternion(cam.quaternion); const flat = Math.hypot(FWD.x, FWD.z) || 1e-3, far = clamp(FWD.y < -.05 ? FLOOR / FWD.y * flat : 9, 2.8, 5), a = Math.atan2(FWD.x, -FWD.z), c = Math.cos(a), s = Math.sin(a);
+    for (const p of things) { p.x = s * far + p.lx * c - p.lz * s; p.z = -c * far + p.lx * s + p.lz * c; p.ry = p.lry - a; }
+  }
+  function carry() {
+    site();
+    for (const p of things) { if (!p.body) continue; const b = p.body; b.position.set(p.x, FLOOR + p.d.half[1] + .004 + p.up, p.z); b.previousPosition.copy(b.position); b.velocity.setZero(); b.angularVelocity.setZero(); phys.turn(b, p.ry); b.sleep(); p.flash = .32 + .16 * Math.sin(performance.now() / 160); }
+  }
+  /** Picks the items up again. The fight waits. */
+  function move() { if (world || mode === 'place' || mode === 'over' || mode === 'idle') return false; then = mode; mode = 'place'; return true; }
+  function drop() { if (mode !== 'place') return; mode = then; look(); front = lookYaw; for (const p of things) p.flash = 0; sound('crate', 0, -1, -3, .7); }
   function clear() {
     for (const e of foes) { e.on = false; } for (const s of shots) s.on = false; for (const s of eggsL) s.on = false; for (const b of booms) b.t = -1; gift.on = false; queue.length = 0;
     for (const c of dead) { c.on = false; c.body = null; } for (const b of bombs) { b.on = false; b.body = null; } for (const p of things) p.body = null; phys.clear();
@@ -121,7 +135,7 @@ export async function createSolo({ stage, audio, map, world = false, onEvent = (
   function nextWave() {
     wave++; plan(wave); mode = 'fight'; nuts3 = 3; spawnAt = 1.5; giftAt = hp < 60 || wave % 2 === 0 || wave % 5 === 0 ? rnd(5, 9) : 1e9;
     if (Math.abs(wrap(lookYaw - front)) > .9) front = lookYaw;                // the player turned round: the front moves with them
-    for (const p of things) if (!p.body) put(p, 6 + Math.random() * 2);         // broken props come back from the sky
+    for (const p of things) if (!p.body) put(p, world ? 6 + Math.random() * 2 : .5);         // broken props come back from the sky
     audio?.play?.('wave', { volume:.8 }); onEvent({ type:'wave', n:wave, title, bombs:3 }); tellLeft();
   }
   function put(p, up) {
@@ -492,7 +506,7 @@ export async function createSolo({ stage, audio, map, world = false, onEvent = (
   }
   function update(dt) {
     if (disposed) return; dt = clamp(dt || 0, 0, .1); frame++;
-    const n = dt > .034 ? Math.ceil(dt / .034) : 1; for (let i = 0; i < n; i++) if (mode !== 'idle') tick(dt / n);
+    const n = dt > .034 ? Math.ceil(dt / .034) : 1; if (mode === 'place') { look(); carry(); } else for (let i = 0; i < n; i++) if (mode !== 'idle') tick(dt / n);
     for (const e of foes) if (e.keep && e.diedAt < frame - 1) e.keep = false;
     place.update(dt, stage.renderer?.domElement?.height || 800, bang); draw();
   }
@@ -501,7 +515,7 @@ export async function createSolo({ stage, audio, map, world = false, onEvent = (
     if (disposed) return; disposed = true; mode = 'idle'; clear(); phys.dispose(); for (const c of crowds) c.dispose(); for (const o of own) o.dispose(); root.removeFromParent(); place.dispose();
   }
   return {
-    start, update, dispose, shoot, throwBomb, aim, last,
+    start, update, dispose, shoot, throwBomb, aim, last, move, drop,
     get hp() { return Math.floor(hp); }, get score() { return score; }, get wave() { return wave; }, get kills() { return kills; }, get bombs() { return nuts3; }, get mode() { return mode; },
     /** For tests only. */
     debug:{ foes, shots, eggs:eggsL, dead, things, bombs, gift, phys, crowds, place, boom, trace(o, d) { trace(o, d); return H.what === 'foe' ? H.part : H.what; }, spawn(type) { queue.push(type); spawn(); return foes.filter(f => f.on).at(-1); }, set(o) { if ('hp' in o) hp = o.hp; if ('wave' in o) wave = o.wave; if ('mode' in o) mode = o.mode; if ('front' in o) front = o.front; if ('gift' in o) giftAt = 0; if ('pause' in o) pause = o.pause; if ('queue' in o) queue.length = o.queue; }, get T() { return T; } },
