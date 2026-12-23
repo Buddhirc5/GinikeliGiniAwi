@@ -1,0 +1,89 @@
+// Renderer, cameras, lights, model cache and adaptive resolution. Draws the world, then the gun on top.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { createFx } from './fx.js';
+import { createGunView } from './gunview.js';
+
+const LONG_FOV = THREE.MathUtils.degToRad(65);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+/** Small studio: warm window, cool strip and dark floor. Baked once to a blurred cube, used for all reflections. */
+function studio(renderer) {
+  const s = new THREE.Scene(), box = new THREE.BoxGeometry(1, 1, 1), mats = [];
+  const panel = (hex, k, x, y, z, w, h, d, back) => { const m = new THREE.MeshBasicMaterial({ color:new THREE.Color(hex).multiplyScalar(k), side:back ? THREE.BackSide : THREE.FrontSide }); mats.push(m); const o = new THREE.Mesh(box, m); o.position.set(x, y, z); o.scale.set(w, h, d); s.add(o); };
+  panel(0x7c8388, .42, 0, 0, 0, 20, 12, 20, true);
+  panel(0x2c2d30, .5, 0, -5.8, 0, 19.8, .3, 19.8);
+  panel(0xfff4e4, 7, -5, 5.6, 2, 7, .2, 5); panel(0xfff0dc, 4, -9.6, 1.5, -2, .2, 5, 6);
+  panel(0xbfe0ff, 6, 9.6, 2.2, -5, .2, 4, 3); panel(0xcfe4ff, 4.5, 3, 5.6, -7, 9, .2, 1.4);
+  panel(0xffffff, 3, 0, 3, 9.7, 12, 1.2, .2); panel(0x11151a, 1, 5, -1, 9.6, 6, 6, .2); panel(0x14181c, 1, -9.5, -2.5, 5, .2, 4, 6);
+  const g = new THREE.PMREMGenerator(renderer), t = g.fromScene(s, .035, .1, 40); g.dispose(); box.dispose(); mats.forEach(m => m.dispose());
+  return t;
+}
+
+export async function createStage({ canvas }) {
+  const dpr0 = Math.min(window.devicePixelRatio || 1, 2);
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha:true, antialias:(window.devicePixelRatio || 1) < 2, powerPreference:'high-performance', stencil:false });
+  renderer.setClearColor(0, 0); renderer.autoClear = false; renderer.info.autoReset = false;
+  renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.08;
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(65, 1, .05, 400);
+  let env = studio(renderer); scene.environment = env.texture; scene.environmentIntensity = .55;
+  const hemi = new THREE.HemisphereLight(0xdfeaff, 0x6b5a48, 1.1), sun = new THREE.DirectionalLight(0xfff0d8, 2.2); sun.position.set(-3, 6, 3); scene.add(hemi, sun);
+
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), cache = new Map();
+  const load = name => {
+    if (!cache.has(name)) cache.set(name, loader.loadAsync(`${import.meta.env?.BASE_URL ?? '/'}models/${name}.glb`).then(({ scene:g }) => {
+      g.traverse(o => { if (!o.isMesh) return; if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals(); for (const m of [].concat(o.material)) { m.flatShading = false; if (m.map) m.map.anisotropy = 4; } });
+      g.updateMatrixWorld(true); return g;
+    }).catch(e => { cache.delete(name); throw e; }));
+    return cache.get(name);
+  };
+
+  let w = 1, h = 1, zoomTo = 1, bright = .7, brightTo = .7, night = false;
+  // Adaptive resolution
+  let scale = 1, frames = 0, t0 = 0, good = 0, ceiling = 1, last = 0, before = 0, useless = 0, frozen = false;
+  const applySize = () => { renderer.setPixelRatio(dpr0 * scale); renderer.setSize(w, h, false); };
+  const lens = () => { camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(stage.fovY / 2) / stage.zoom)); camera.updateProjectionMatrix(); };
+  function adapt() {
+    const now = performance.now(); if (now - last > 250) { frames = 0; t0 = now; } last = now;      // tab was hidden or loading
+    if (!t0) t0 = now; if (++frames < 50) return;
+    const fps = frames * 1000 / (now - t0); frames = 0; t0 = now; stage.fps = fps; if (frozen) return;
+    if (before) { if (fps < before * 1.06) useless++; else useless = 0; before = 0; if (useless >= 2) { scale = 1; frozen = true; applySize(); return; } }  // capped by the system (low power mode): resolution is not the limit
+    if (fps < 50 && scale > .55) { before = fps; ceiling = Math.max(.6, scale - .08); scale = Math.max(.55, scale - .15); good = 0; applySize(); }
+    else if (fps > 57 && scale < ceiling) { if (++good > 9) { good = 0; scale = Math.min(ceiling, scale + .08); applySize(); } }
+  }
+
+  const _q = new THREE.Quaternion();
+  const stage = {
+    renderer, scene, camera, fovY:LONG_FOV, zoom:1, fps:60,
+    get quality() { return scale; },
+    get info() { return renderer.info.render; },
+    setZoom(z) { zoomTo = Math.max(1, z || 1); },
+    resize() {
+      const r = canvas.getBoundingClientRect(); w = Math.max(1, Math.round(r.width || window.innerWidth)); h = Math.max(1, Math.round(r.height || window.innerHeight));
+      camera.aspect = w / h; stage.fovY = h >= w ? LONG_FOV : 2 * Math.atan(Math.tan(LONG_FOV / 2) * h / w); applySize(); lens(); stage.gun?.resize(w, h);
+    },
+    setLight(b, n = night) { brightTo = clamp(+b || 0, 0, 1); night = !!n; },
+    async loadModel(name) { return (await load(name)).clone(true); },
+    update(dt) {
+      dt = Math.min(dt, .1);
+      const z = stage.zoom + (zoomTo - stage.zoom) * (1 - Math.exp(-dt * 13)), nz = Math.abs(z - zoomTo) < .002 ? zoomTo : z; if (nz !== stage.zoom) { stage.zoom = nz; lens(); }
+      bright += (brightTo - bright) * (1 - Math.exp(-dt * 3)); const k = night ? .35 + bright * .45 : .45 + bright * .8;
+      hemi.intensity = 1.1 * k; sun.intensity = (night ? .9 : 2.2) * k; sun.color.set(night ? 0xbcd0ff : 0xfff0d8); scene.environmentIntensity = .55 * k; stage.fx.setLight(Math.min(1, .35 + k * .6));
+      stage.gun.light(k, night); stage.gun.update(dt); stage.fx.update(dt); adapt();
+    },
+    render() {
+      renderer.info.reset(); renderer.clear();
+      _q.copy(camera.quaternion); camera.quaternion.multiply(stage.fx.shakeQ); camera.updateMatrixWorld();
+      renderer.render(scene, camera);
+      camera.quaternion.copy(_q); camera.updateMatrixWorld();
+      if (stage.gun.visible) { renderer.clearDepth(); renderer.render(stage.gun.scene, stage.gun.camera); }
+    },
+  };
+  stage.fx = createFx({ scene, camera });
+  stage.gun = createGunView({ stage, load, env:env.texture });
+  canvas.addEventListener('webglcontextlost', e => e.preventDefault());
+  canvas.addEventListener('webglcontextrestored', () => { env = studio(renderer); scene.environment = env.texture; stage.gun.setEnv(env.texture); });
+  stage.resize();
+  return stage;
+}

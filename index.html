@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gini Awi &amp; Gini Keli</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="description" content="A funny camera shooter for phones. Roosters, drones and angry uncles.">
+<meta name="theme-color" content="#061c1f">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Gini Awi">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="180x180" href="/art/icon-180.png">
+<link rel="apple-touch-icon" href="/art/icon-180.png">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="/node_modules/@fontsource/stick-no-bills/files/stick-no-bills-latin-700-normal.woff2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="/node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-600-normal.woff2">
+<!-- Only what the first loading slide needs. Everything else is in src/style.css. -->
+<style>
+@font-face{font-family:'Stick No Bills';font-weight:700;font-display:swap;src:url(/node_modules/@fontsource/stick-no-bills/files/stick-no-bills-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:'Barlow Condensed';font-weight:600;font-display:swap;src:url(/node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-600-normal.woff2) format('woff2')}
+:root{--night:#0b2f33;--deep:#061c1f;--orange:#ff5a1f;--turmeric:#ffb627;--paper:#fff3dc;--haze:#dcd9f2;--red:#ff2d3d;--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--deep);-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{position:fixed;inset:0;font:600 16px/1.2 'Barlow Condensed','Arial Narrow',sans-serif;color:var(--paper);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#cam,#gl,#ui{position:fixed;inset:0;width:100%;height:100%}
+#cam{object-fit:cover;transform-origin:50% 50%}
+#gl{touch-action:none}
+
+#loader{--lw:min(68vw,320px);--top:calc(var(--st) + 10px + var(--lw)*.35);position:fixed;inset:0;z-index:50;overflow:hidden;background:var(--haze)}
+#loader[hidden]{display:none}
+#loader .sl{position:absolute;inset:0;visibility:hidden;overflow:hidden}
+#loader .sl.next{visibility:visible;z-index:0}#loader .sl.on{visibility:visible;z-index:1}
+#loader .logo,#loader .band{z-index:2}
+#loader .mv{position:absolute;inset:0}
+#loader .bg{--ox:50%;position:absolute;left:-9%;top:-5%;width:118%;height:110%;object-fit:cover;object-position:50% 40%}
+#loader .ch{position:absolute;top:calc(var(--top) + var(--dy,0px));left:50%;height:max(calc(var(--k)*var(--r)*1vw),calc(100% - var(--top) - 66px));width:auto;max-width:none;transform:translateX(calc(-100%*var(--c)))}
+/* k: smallest width in vw. r: height / width of the picture. c: where the head is, across the picture. */
+#loader .uncle{--k:112;--r:1.582;--c:.5}
+#loader .aunty{--k:104;--r:1.431;--c:.5}
+#loader .driver{--k:112;--r:1.814;--c:.51}
+#loader .chicken{--k:126;--r:1.577;--c:.51}
+#loader .grandma{--k:108;--r:1.858;--c:.52}
+#loader .conductor{--k:108;--r:1.771;--c:.48}
+#loader .kottu{--k:112;--r:1.65;--c:.5}
+#loader .lawyer{--k:106;--r:2.032;--c:.51;--dy:-6vw}
+#loader .sl.on .back{animation:lb 11s linear both;will-change:transform}
+#loader .sl.on .front{animation:lf 11s linear both;will-change:transform}
+#loader .sl.odd.on .back{animation-name:lf2}
+#loader .sl.odd.on .front{animation-name:lb2}
+@keyframes lb{from{transform:translate3d(2.6%,0,0)}to{transform:translate3d(-3.4%,.6%,0)}}
+@keyframes lf{from{transform:translate3d(-2.6%,0,0)}to{transform:translate3d(2.6%,-.8%,0) scale(1.03)}}
+@keyframes lf2{from{transform:translate3d(-3%,.5%,0)}to{transform:translate3d(3%,-.5%,0)}}
+@keyframes lb2{from{transform:translate3d(2.4%,0,0) scale(1.03)}to{transform:translate3d(-2.4%,-.6%,0)}}
+#loader .logo{position:absolute;left:calc(var(--sl) + 10px);top:calc(var(--st) + 10px);width:var(--lw);height:auto}
+#loader .band{position:absolute;left:0;right:0;bottom:0;padding:26px calc(var(--sr) + 16px) calc(var(--sb) + 27px) calc(var(--sl) + 16px);min-height:calc(126px + var(--sb));background:var(--deep);clip-path:polygon(0 16px,100% 0,100% 100%,0 100%);display:grid;align-content:start;gap:2px}
+#loader .st{display:flex;align-items:center;gap:9px;font-size:19px;letter-spacing:.05em;text-transform:uppercase;font-variant-numeric:tabular-nums;color:var(--paper)}
+#loader .st svg{width:17px;height:17px;animation:ls .9s steps(8) infinite}
+@keyframes ls{to{transform:rotate(360deg)}}
+#loader .lb{font-size:15px;color:#b9cfca;min-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#loader .tip{margin-top:7px;font-size:16px;line-height:1.18;color:var(--turmeric);min-height:19px;text-wrap:balance;max-width:44ch}
+#loader .bar{position:absolute;left:0;right:0;bottom:calc(var(--sb) + 9px);height:5px;background:#1d4145}
+#loader .bar i{position:absolute;inset:0;background:var(--orange);transform-origin:0 50%;transform:scaleX(0);transition:transform .16s linear}
+#loader .bar b{position:absolute;inset:0;transition:transform .16s linear}
+#loader .bar svg{position:absolute;left:-15px;top:-13px;width:31px;height:31px;animation:lk .5s steps(4) infinite}
+@keyframes lk{25%{transform:rotate(38deg) scale(.8)}50%{transform:rotate(95deg) scale(1.1)}75%{transform:rotate(150deg) scale(.7)}}
+#loader.boom .sl.on .front{animation:none;transform:scale(1.2);transition:transform .42s cubic-bezier(.5,0,.9,.6)}
+#loader button{position:absolute;inset:0;width:100%;border:0;background:none;color:inherit;font:inherit}
+#wipe{position:fixed;inset:0;z-index:60;overflow:hidden;visibility:hidden;pointer-events:none}
+#wipe i{position:absolute;top:0;bottom:0;left:-45%;width:190%;clip-path:polygon(16% 0,100% 0,84% 100%,0 100%);transform:translate3d(-101%,0,0);will-change:transform}
+#wipe i:nth-child(1){background:var(--red)}#wipe i:nth-child(2){background:var(--orange)}#wipe i:nth-child(3){background:var(--turmeric)}#wipe i:nth-child(4){background:var(--night)}
+@media (orientation:landscape){
+#loader{--lw:min(36vw,86vh,420px);--top:3%}
+#loader .bg{object-position:50% 47%}
+#loader .ch{left:var(--hx,67%);height:var(--lh)}
+#loader .uncle{--lh:170%;--hx:68%}#loader .aunty{--lh:158%;--hx:66%}#loader .driver{--lh:186%;--hx:67%}
+#loader .grandma{--lh:172%;--hx:66%}#loader .conductor{--lh:168%;--hx:67%}#loader .kottu{--lh:148%;--hx:67%}#loader .lawyer{--lh:178%;--hx:70%;--dy:-5%}
+#loader .train{object-position:50% 57%}#loader .market{object-position:50% 40%}#loader .teahills{object-position:50% 36%}
+/* The chicken picture is cut at its left side, so flip it and hide that side behind the screen edge. */
+#loader .chicken{--lh:156%;left:auto;right:-3.5%;transform:scaleX(-1)}
+#loader .band{min-height:calc(88px + var(--sb));padding-top:21px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:24px}
+#loader .tip{grid-column:2;grid-row:1/3;margin:3px 0 0;text-align:right;justify-self:end}
+}
+@media (prefers-reduced-motion:reduce){#loader .sl.on .mv,#loader .st svg,#loader .bar svg{animation:none!important}#loader.boom .sl.on .front{transform:none}}
+</style>
+</head>
+<body>
+<video id="cam" playsinline muted autoplay aria-hidden="true" tabindex="-1" disablepictureinpicture></video>
+<canvas id="gl" aria-hidden="true"></canvas>
+<div id="ui"></div>
+
+<div id="loader" role="progressbar" aria-label="Loading the game" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+  <img class="logo" src="/art/logo.webp" width="900" height="371" alt="Gini Awi and Gini Keli" fetchpriority="high" decoding="async">
+  <div class="band">
+    <div class="st"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 10 10h-4a6 6 0 1 1-6-6z" fill="#ff5a1f"/></svg><span>Loading <span id="l-pc">0</span>%</span></div>
+    <div class="lb" id="l-lb">Waking up the chicken</div>
+    <div class="tip" id="l-tip">Uncle is not angry. That is his normal face.</div>
+    <div class="bar"><i id="l-bar"></i><b id="l-sp"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 0l2 11 7-7-5 9 12 3-12 3 5 9-7-7-2 11-2-11-7 7 5-9-12-3 12-3-5-9 7 7z" fill="#ffb627"/><circle cx="16" cy="16" r="5" fill="#fff3dc"/></svg></b></div>
+  </div>
+</div>
+<div id="wipe" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<noscript><p style="position:fixed;z-index:70;inset:auto 0 45%;padding:16px;text-align:center;background:#061c1f">This game needs JavaScript. Please turn it on.</p></noscript>
+
+<!-- The slide show runs before any game code arrives. src/loader.js takes over the numbers later. -->
+<script>
+(() => {
+  const $ = id => document.getElementById(id), L = $('loader');
+  const PAIRS = {
+    uncle: ['train', 'Uncle is not angry. That is his normal face.', 'Low battery is the strongest enemy in this game.'],
+    aunty: ['market', 'Aunty has never missed. Not with the rolling pin either.', 'Head shots hurt more. So does "we need to talk".'],
+    driver: ['colombo', 'The driver knows a short way. It is longer.', 'Hold the aim button for a steady hand. Tea also works.'],
+    chicken: ['fireworks', 'If the chicken wears sunglasses, stay calm. It will not.', 'Eggs from the Kukula Cannon are not for breakfast.'],
+    grandma: ['train', 'Achchi says you look thin. Then she says "reload".', 'Look behind you. Achchi always does.'],
+    conductor: ['colombo', 'The conductor has no change. Only bullets.', 'Move to the back, please. The enemy is at the back.'],
+    kottu: ['market', 'Two knives, one kottu, no survivors.', 'If you hear chopping, it is dinner or the end.'],
+    lawyer: ['teahills', 'She will finish her tea first. Then you.', 'Only aim at friends who agreed. Get it in writing.'],
+  };
+  // A shuffled bag that lives in localStorage: nobody comes back before all eight have been on screen.
+  let bag = []; try { bag = JSON.parse(localStorage.getItem('gini.slides')) || []; } catch {}
+  function draw(prev) {
+    bag = bag.filter(k => PAIRS[k]);
+    if (!bag.length) bag = Object.keys(PAIRS).filter(k => k !== prev).sort(() => Math.random() - .5);
+    let i = bag.findIndex(k => !prev || PAIRS[k][0] !== PAIRS[prev][0]); if (i < 0) i = 0;      // no background twice in a row
+    const k = bag.splice(i, 1)[0]; try { localStorage.setItem('gini.slides', JSON.stringify(bag)); } catch {}
+    return k;
+  }
+  const EVERY = 2900, MOST = 4;                          // ms between cuts, and pairs to download in one loading
+  let cur, next = null, seen = [], timer = 0, prep = 0, since = performance.now(), start = since, pace = 0, creep = 0, now = 0, real = 0, taken = false, last = -1, labels = [];
+  function slide(who, first) {
+    const s = { who, el:document.createElement('div'), ready:!!first, tip:0 }, [bg] = PAIRS[who];
+    s.el.className = 'sl' + (Object.keys(PAIRS).indexOf(who) % 2 ? ' odd' : '');
+    s.el.innerHTML = `<div class="mv back"><img class="bg ${bg}" alt=""></div><div class="mv front"><img class="ch ${who}" alt=""></div>`;
+    const [a, b] = s.el.querySelectorAll('img'); a.decoding = b.decoding = 'async'; a.fetchPriority = b.fetchPriority = first ? 'high' : 'low';
+    a.src = `/art/bg_${bg}.webp`; b.src = `/art/load_${who}.webp`;
+    // Decode one after the other, then lie painted under the slide on screen. The cut itself only hides one layer.
+    if (first) s.done = Promise.allSettled([a.decode(), b.decode()]);
+    else s.done = a.decode().then(() => new Promise(r => setTimeout(r, 120))).then(() => b.decode()).then(() => { s.el.classList.add('next'); setTimeout(() => s.ready = true, 200); }, () => { if (next === s) next = null; s.el.remove(); seen = seen.filter(x => x !== s); });
+    L.prepend(s.el); return s;
+  }
+  function prepare() {
+    if (next) return;
+    if (seen.length < MOST) { next = slide(draw(cur.who)); seen.push(next); }
+    else { next = seen.find(s => s !== cur && s.ready && s.used < cur.used) || null; if (next) next.el.classList.add('next'); }
+  }
+  let uses = 0;
+  function put(s) {
+    if (cur) cur.el.classList.remove('on', 'next');
+    cur = s; next = null; s.used = ++uses; s.el.classList.remove('next'); s.el.classList.add('on'); since = performance.now();
+    const t = PAIRS[s.who]; $('l-tip').textContent = t[1 + s.tip++ % (t.length - 1)];
+    clearTimeout(prep); prep = setTimeout(() => s.done.then(() => cur === s && prepare()), 700);   // never while the slide on screen is still arriving
+  }
+  function paint() {
+    const p = Math.min(1, now), n = Math.floor(p * 100 + .001);
+    $('l-bar').style.transform = `scaleX(${p})`; $('l-sp').style.transform = `translateX(${p * 100}%)`;
+    if (n !== last) { last = n; $('l-pc').textContent = n; L.setAttribute('aria-valuenow', n); }
+    // A label appears when the bar gets to its step, so text and number always agree.
+    let t; while (labels.length && labels[0][0] <= p + .005) t = labels.shift()[1];
+    if (t) $('l-lb').textContent = t;
+  }
+  function tick() {
+    // Follow the real number, but spread it over the shortest showing time. A small creep keeps the bar
+    // alive: up to 11% while the game code downloads, then 3% at most over the real number.
+    const t = performance.now(); creep = Math.min(taken ? .03 : .11, creep + .0008);
+    const goal = Math.min(.99, real + creep, pace ? (t - start) / pace : 1);
+    if (goal > now) { now = Math.min(goal, now + Math.max((goal - now) * .3, .002)); paint(); }
+    if (next && next.ready && t - since > EVERY) put(next);
+  }
+  function broken(e) {
+    const el = e && e.target; if (taken || (el && el.nodeType === 1 && el.tagName !== 'SCRIPT')) return;
+    clearInterval(timer); labels = []; $('l-lb').textContent = 'The game did not load. Tap anywhere to try again.';
+    const b = document.createElement('button'); b.setAttribute('aria-label', 'Try again'); b.onclick = () => location.reload(); L.append(b); taken = true;
+  }
+  addEventListener('error', broken, true);
+  window.giniBoot = {
+    first: true,
+    get shown() { return now; },
+    get start() { return start; },
+    label(t, at) { labels.push([at, t]); paint(); },
+    progress(p) { if (p > real) { real = p; creep = Math.min(creep, .01); } },
+    show(minMs) {
+      taken = true; removeEventListener('error', broken, true); pace = minMs;
+      if (L.hidden) { L.hidden = false; start = performance.now(); now = real = creep = 0; labels = []; paint(); if (next && next.ready) put(next); else { since = start; prepare(); } }
+      L.classList.remove('boom'); clearInterval(timer); timer = setInterval(tick, 125);
+    },
+    hide() {
+      taken = true; this.first = false; clearInterval(timer); clearTimeout(prep); L.hidden = true;
+      // Free the pictures, keep the last one, and fetch one fresh pair quietly for the next loading.
+      if (next && !next.ready) next = null;
+      for (const s of seen) if (s !== cur && s !== next) s.el.remove();
+      seen = [cur]; if (next) seen.push(next); setTimeout(() => { if (L.hidden) prepare(); }, 4000);
+    },
+    finish() { now = real = 1; paint(); },
+    broken() { taken = false; broken(); },
+  };
+  const f = slide(draw(), true); seen.push(f); put(f); timer = setInterval(tick, 125);
+})();
+</script>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
