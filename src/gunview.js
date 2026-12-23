@@ -475,7 +475,7 @@ function assemble(id, kit, art, mats) {
 class Spring { constructor(w, z) { this.x = 0; this.v = 0; this.w = w; this.z = z; } kick(peak) { this.v += peak * this.w * 2.1; } step(dt, to = 0) { this.v += (-this.w * this.w * (this.x - to) - 2 * this.z * this.w * this.v) * dt; this.x += this.v * dt; } zero() { this.x = this.v = 0; } }
 
 // Hip pose: where the trigger hand sits in camera space [right, down, away] and the point the barrel looks at.
-const HIP = { portrait:{ p:[.075, -.142, .43], aim:[-.03, .04, 3], fov:58, ads:.05 }, landscape:{ p:[.135, -.1, .33], aim:[-.02, .03, 3], fov:62, ads:0 } };
+const HIP = { portrait:{ p:[.075, -.142, .43], aim:[-.03, .04, 3], fov:58, ads:.05 }, landscape:{ p:[.15, -.118, .42], aim:[-.02, .03, 3], fov:62, ads:0 } };
 
 export function createGunView({ stage, load, env }) {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1, .012, 12); scene.environment = env;
