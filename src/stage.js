@@ -59,7 +59,7 @@ export async function createStage({ canvas }) {
     anchored:false, world:null,
     /** Story mode brings its own sky, sun and fog. null puts the usual lights back. */
     setWorld(land) {
-      stage.world = land; hemi.visible = sun.visible = !land; scene.environment = land ? null : env.texture; scene.fog = land ? land.fog : null; stage.gun.setEnv(land ? land.env : env.texture);
+      stage.world = land; camera.far = land ? 1500 : 400; camera.updateProjectionMatrix(); hemi.visible = sun.visible = !land; scene.environment = land ? null : env.texture; scene.fog = land ? land.fog : null; stage.gun.setEnv(land ? land.env : env.texture);
       renderer.shadowMap.enabled = !!land; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.type = THREE.PCFShadowMap; stage.fx.brass.material.envMap = land ? land.env : null; stage.fx.floor(land ? 0 : undefined); if (!land) { camera.position.set(0, 0, 0); stage.fx.setLight(1); } else stage.fx.setLight(1);
     },
     renderer, scene, camera, fovY:LONG_FOV, zoom:1, fps:60,

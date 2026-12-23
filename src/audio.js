@@ -54,12 +54,14 @@ const SOUNDS = {
   back: () => { const o = tone(1); return make(.09, t => o(t, 300 + 120 * Math.exp(-t / .02)) * env(t, .001, .02)); },
   step: () => { const l = low(), m = low(); return make(.13, t => l(rnd(), .16) * env(t, .003, .018) * 1.6 + m(rnd(), .5) * env(t - .03 > 0 ? t - .03 : 0, .004, .012) * .35); },
   land: () => { const l = low(), o = tone(1); return make(.2, t => l(rnd(), .14) * env(t, .002, .035) * 1.8 + o(t, 60 + 60 * Math.exp(-t / .02)) * env(t, .002, .04)); },
+  whistle: () => { const o = [1, 2, 3, 4, 5].map(() => tone(1)), l = low(); return make(2.1, t => { let v = 0; const f = [311, 370, 466, 622, 740]; for (let i = 0; i < 5; i++) { const w = o[i](t, f[i] * (1 - .02 * Math.exp(-t / .08))); v += Math.tanh(w * 2.4) * (.3 - i * .035); } const g = Math.min(1, t / .06) * Math.min(1, (2.1 - t) / .5) * (t > .62 && t < .78 ? .12 : 1); return l(v + rnd() * .05, .34) * g; }, .8); },
+  clack: () => { const l = low(), m = low(), o = tone(92); return make(.42, t => { let v = 0; for (const d of [0, .13]) { const u = t - d; if (u > 0) v += l(rnd(), .3) * env(u, .001, .016) * 1.4 + m(rnd(), .06) * env(u, .002, .05) * 1.8 + o(u) * env(u, .002, .045) * .8; } return v; }); },
   horn: () => { const a = tone(1), b = tone(1), l = low(); return make(.42, t => { const f = 415 * (1 - .04 * Math.exp(-t / .03)); return l((a(t, f) > 0 ? 1 : -1) * .6 + (b(t, f * 1.26) > 0 ? 1 : -1) * .45, .3) * Math.min(1, t / .01) * Math.min(1, (.42 - t) / .04); }, .7); },
   crash: () => { const l = low(), m = tone(510), n = tone(830); return make(.6, t => l(rnd(), .4) * env(t, .001, .06) * 1.8 + (m(t) + n(t) * .6) * env(t, .002, .09) * .5 + (Math.abs(rnd()) > .95 ? rnd() : 0) * env(t, .03, .16)); },
   splash: () => { const l = low(); return make(.8, t => l(rnd(), .1 + .3 * Math.exp(-t / .1)) * env(t, .01, .18) * 1.6); },
   beep: () => { const o = tone(880); return make(.14, t => o(t) * env(t, .003, .05)); },
 };
-const VOL = { hit:.4, head:.5, kill:.4, drone:.18, laser:.4, tap:.3, back:.3, beep:.35, shell:.12, empty:.6, out:.7, in:.75, rack:.75, cluck:.5, crow:.6, bounce:.5, throw:.5, step:.16, land:.35, horn:.22, crash:.5, splash:.5, wave:.85, respawn:.6, streak:.6, dead:.9, win:.95, lose:.95, go:.9, intro:.95, sting:.8, firework:.9 };
+const VOL = { hit:.4, head:.5, kill:.4, drone:.18, laser:.4, tap:.3, back:.3, beep:.35, shell:.12, empty:.6, out:.7, in:.75, rack:.75, cluck:.5, crow:.6, bounce:.5, throw:.5, step:.16, land:.35, horn:.22, whistle:.5, clack:.45, crash:.5, splash:.5, wave:.85, respawn:.6, streak:.6, dead:.9, win:.95, lose:.95, go:.9, intro:.95, sting:.8, firework:.9 };
 const CUES = ['boom', 'firework', 'empty', 'wave', 'win', 'lose', 'dead', 'streak', 'respawn', 'go'];
 /** Hands: which magazine and bolt each kind of gun has, and how fast the recording runs. */
 const HANDS = { Pistol:['pistol', 'pistol', 1], SMG:['rifle', 'pistol', 1.12], Revolver:['pistol', 'pistol', .88], Assault:['rifle', 'rifle', 1], Burst:['rifle', 'rifle', 1.07], Shotgun:['heavy', 'pump', 1], Sniper:['heavy', 'heavy', 1], LMG:['heavy', 'rifle', .86], Fireworks:['tube', 'heavy', .92], Chicken:['tube', 'pump', 1.06] };
@@ -187,13 +189,13 @@ export function createAudio() {
       s.connect(g); g.connect(master); s.start(t, .15); music = { s, g };
     },
     /** The three-wheeler: a small one-cylinder engine. speed 0..1, or null to switch it off. */
-    engine(speed) {
+    engine(speed, kind = 'tuk') {
       if (!ready() || speed == null) { if (motor) { const m = motor; motor = null; const t = ctx.currentTime; m.g.gain.setTargetAtTime(0, t, .12); m.a.stop(t + .8); m.b.stop(t + .8); m.n.stop(t + .8); } return; }
       const t = ctx.currentTime; if (!motor) {
         const a = ctx.createOscillator(), b = ctx.createOscillator(), n = ctx.createBufferSource(), chop = ctx.createGain(), f = ctx.createBiquadFilter(), g = ctx.createGain(), k = ctx.createGain(); a.type = 'sawtooth'; b.type = 'square'; n.buffer = buffer('noise', () => make(1.5, () => rnd())); n.loop = true; k.gain.value = .35; chop.gain.value = .5; f.type = 'lowpass'; f.Q.value = 1.2; g.gain.value = 0;
         b.connect(chop.gain); a.connect(chop); n.connect(k); k.connect(chop); chop.connect(f); f.connect(g); g.connect(sfx); a.start(); b.start(); n.start(); motor = { a, b, n, f, g };
       }
-      const r = 24 + speed * 46; motor.a.frequency.setTargetAtTime(r * 2, t, .08); motor.b.frequency.setTargetAtTime(r, t, .08); motor.f.frequency.setTargetAtTime(420 + speed * 1500, t, .1); motor.g.gain.setTargetAtTime(.1 + speed * .1, t, .1);
+      const [low, more, cut, loud] = { tuk:[24, 46, 420, .1], scooter:[38, 78, 620, .075], jeep:[19, 40, 300, .13], bus:[13, 24, 210, .15], plane:[36, 40, 380, .15], train:[9, 17, 170, .24] }[kind] || [24, 46, 420, .1], r = low + speed * more; motor.a.frequency.setTargetAtTime(r * 2, t, .08); motor.b.frequency.setTargetAtTime(r, t, .08); motor.f.frequency.setTargetAtTime(cut + speed * cut * 3.5, t, .1); motor.g.gain.setTargetAtTime(loud * (1 + speed), t, .1);
     },
     /** Air around you: wind always, birds and insects in the trees. wild 0..1, wind 0..1. null stops it. */
     air(wild, wind = .4) {

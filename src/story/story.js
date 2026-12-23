@@ -1,11 +1,15 @@
 // Story mode: walking, driving, people with guns, people without guns, animals and missions in one place.
 import * as THREE from 'three';
-import { createLand, loadStory, height, CAMP, RUINS, YARD } from './land.js';
+import { createLand, loadStory, height, CAMP, RUINS } from './land.js';
 import { Human } from './human.js';
 import { tukPaint, streetPhoto } from './tuk.js';
 import { Beast, Dog, Flock } from './animals.js';
 import { wind, blow } from './wind.js';
 import { createStoryHud } from './hud.js';
+import { createRide, CITIES, cityAt } from './rail.js';
+import { makeJeep } from './machines.js';
+import { createAir } from './air.js';
+import { water, LAKE, ROCK, STRIP, MARK, END, SEA } from './south.js';
 import { CHAPTERS } from './missions.js';
 import { createPhysics, rayBody } from '../physics.js';
 import { resolveGun, damage } from '../../shared/guns.js';
@@ -36,7 +40,7 @@ function loop(x0, x1, z0, z1, back) {
 export async function createStory({ stage, audio, motion, play, onEvent, report = () => {} }) {
   const { scene, camera, fx } = stage, land = await createLand(stage, v => report(v * .55)), { solid, way } = land;
   let got = 0; const load = (n, base) => (base || loadStory)(n).then(g => { report(.55 + .3 * ++got / 38); return land.lit(g); }), M = {};
-  await Promise.all([...PEOPLE.flatMap(n => [n, n + '-far']), 'cow', 'streetdog', 'elephant', 'crow', 'bomb', 'drum', 'crate', 'carton', ...Object.values(GUN).map(g => g[0])].map(async n => { M[n] = await load(n.replace(/^(uncle|aunty|man2|boss)(?=-far|$)/, k => PORTRAIT[k])); }).concat([load('tuk', stage.loadModel).then(g => { M.tuk = g; }), new THREE.TextureLoader().loadAsync('/story/hide.webp').then(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; M.hide = t; })]));
+  await Promise.all([...PEOPLE.flatMap(n => [n, n + '-far']), 'cow', 'streetdog', 'elephant', 'crow', 'bomb', 'drum', 'crate', 'carton', ...Object.values(GUN).map(g => g[0])].map(async n => { M[n] = await load(n.replace(/^(uncle|aunty|man2|boss)(?=-far|$)/, k => PORTRAIT[k])); }).concat([load('tuk', stage.loadModel).then(g => { M.tuk = g; }), load('scooter').then(g => { M.scooter = g; }), new THREE.TextureLoader().loadAsync('/story/hide.webp').then(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; M.hide = t; })]));
   const rest = y => ({ height:(x, z) => Math.max(height(x, z), solid.top(x, z, y)), push:(p, r) => solid.push(p, r) }), group = new THREE.Group(); scene.add(group);
   const t1 = V(), t2 = V(), t3 = V(), eye = V(), look = V(), q1 = new THREE.Quaternion(), m1 = new THREE.Matrix4(), one = V(1, 1, 1);
 
@@ -59,11 +63,25 @@ export async function createStory({ stage, audio, motion, play, onEvent, report 
   const cut = (t, a, b) => { const p = t.g.position, sn = Math.sin(t.yaw), cs = Math.cos(t.yaw), ax = a.x - p.x, az = a.z - p.z, dx = b.x - a.x, dz = b.z - a.z; let lo = 0, hi = 1; for (const [o, d, h] of [[ax * sn + az * cs, dx * sn + dz * cs, t.hl], [ax * cs - az * sn, dx * cs - dz * sn, t.hw]]) { if (Math.abs(d) < 1e-6) { if (Math.abs(o) > h) return false; continue; } const u = (-h - o) / d, v = (h - o) / d; lo = Math.max(lo, Math.min(u, v)); hi = Math.min(hi, Math.max(u, v)); } return lo < hi; };
   const sight = (a, b) => land.sight(a, b) && !traffic.some(t => t.h > 2 && t.g.visible && cut(t, a, b));
   /** Pushes a round body out of a vehicle. */
-  const bumpCar = (t, p, r0) => { const x = p.x - t.g.position.x, z = p.z - t.g.position.z; if (x * x + z * z > (t.hl + 2) ** 2) return false; const sn = Math.sin(t.yaw), cs = Math.cos(t.yaw), f = x * sn + z * cs, r = x * cs - z * sn, a = t.hl + r0 - Math.abs(f), b = t.hw + r0 - Math.abs(r); if (a <= 0 || b <= 0) return false; if (a < b) { p.x += sn * a * Math.sign(f); p.z += cs * a * Math.sign(f); } else { p.x += cs * b * Math.sign(r); p.z -= sn * b * Math.sign(r); } return true; };
+  const bumpCar = (t, p, r0) => { const x = p.x - t.g.position.x, z = p.z - t.g.position.z; if (!t.g.visible && !t.way || Math.abs(p.y - t.g.position.y) > t.h) return false; if (x * x + z * z > (t.hl + 2) ** 2) return false; const sn = Math.sin(t.yaw), cs = Math.cos(t.yaw), f = x * sn + z * cs, r = x * cs - z * sn, a = t.hl + r0 - Math.abs(f), b = t.hw + r0 - Math.abs(r); if (a <= 0 || b <= 0) return false; if (a < b) { p.x += sn * a * Math.sign(f); p.z += cs * a * Math.sign(f); } else { p.x += cs * b * Math.sign(r); p.z -= sn * b * Math.sign(r); } return true; };
   const loops = [loop(-52, 52, -2.5, 50.2, false), loop(-48, 48, 2.5, 45.8, true)];
   const traffic = [0xd23b2f, 0x2f9e58, 0x2c6fc4].map((hex, i) => { const t = tukAt(0, 0, 0, hex); t.way = loops[i % 2]; t.s = [10, 90, 170][i]; t.pace = rnd(6.4, 7.6); t.driver = person(['man3', 'uncle', 'man'][i], null, .97); return t; });
   for (const [k, s, pace] of [['bus', 40, 7.2], ['lorry', 130, 6.6]]) { const g = new THREE.Group(), v = land.car(k); g.add(v.mesh); group.add(g); traffic.push({ g, b:v.mesh, yaw:0, v:0, roll:0, steer:0, driver:null, honk:0, way:loops[1], s, pace, hl:v.hl, hw:v.hw, h:v.h }); }
-  const mine = tukAt(-14, -4.3, PI / 2, 0xe0a91c); mine.driver = person('man', null, .97);
+  const me = person('man', null, .97), mine = tukAt(-14, -4.3, PI / 2, 0xe0a91c);
+  /** What you can drive. pts: [along, side] spots that touch walls, r: how wide each is, seat: forward, up, side. */
+  const SPEC = {
+    tuk:{ top:12.5, acc:.75, turn:1.5, pts:[[.85, 0], [-.75, 0]], r:.68, seat:[.1, .24, 0], eye:1.5, arm:5.3, label:'Drive', base:2 },
+    jeep:{ top:21, acc:.62, turn:1.35, pts:[[1, 0], [-1, 0]], r:.86, seat:[-.12, .62, -.34], eye:1.7, arm:6.2, label:'Drive', base:2.8 },
+    scooter:{ top:17, acc:.95, turn:2, pts:[[.6, 0], [-.5, 0]], r:.36, seat:[-.22, .3, 0], eye:1.6, arm:4.3, label:'Ride', base:1.4 },
+    bus:{ top:14, acc:.34, turn:.85, pts:[[3, 0], [0, 0], [-3, 0]], r:1.2, seat:null, eye:3, arm:10.5, label:'Drive', base:6 },
+  };
+  const ride = (kind, o, home) => { const t = Object.assign(o, { kind, spec:SPEC[kind], seat:SPEC[kind].seat, driver:me, home, pitch:0, lean:0 }); if (home) rides.push(t); return t; }, rides = [];
+  const shell = (mesh, o) => { const g = new THREE.Group(); g.add(land.lit(mesh)); group.add(g); return { g, b:mesh, yaw:0, v:0, roll:0, steer:0, ...o }; };
+  ride('tuk', mine, null); rides.push(mine);
+  for (const [hex, home] of [[0x5c6b3c, [2.3, 63, 0]], [0xa8895a, [31, 158, PI / 2]], [0x7a3326, [308.4, 124, 0]], [0x2f6f8a, [-315.6, 128, 0]]]) { const j = makeJeep(hex); ride('jeep', shell(j.mesh, { wheels:j.wheels, wr:j.r, hl:j.hl, hw:j.hw, h:j.h }), home); }
+  { const m = M.scooter.clone(true); m.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; }); ride('scooter', shell(m, { hl:.95, hw:.34, h:1.15 }), [25, -5.55, PI / 2]); const v = land.car('bus'); ride('bus', shell(v.mesh, { hl:v.hl, hw:v.hw, h:v.h }), [50, 160.5, -PI / 2]); }
+  const park = (t, x, z, a) => { t.yaw = a; t.v = t.steer = t.roll = t.pitch = 0; t.g.position.set(x, Math.max(height(x, z), onPave(x, z) ? .12 : -9), z); t.g.rotation.set(0, a, 0); t.g.visible = true; };
+  let cars = [...traffic, ...rides];                             // the plane joins below
 
   /* ---------- animals ---------- */
   let street = null;
@@ -85,7 +103,7 @@ export async function createStory({ stage, audio, motion, play, onEvent, report 
   function stack() { phys.clear(); for (const o of things) { const h = o.d.half; o.hp = 40; o.fuse = 0; o.body = phys.add(o.k, o.k === 'drum' ? 'can' : 'box', o.k === 'drum' ? [h[0], h[1] * 2] : h, o.d.mass, o.x, h[1] + .13 + o.up * h[1] * 2.05, o.z, { sleep:!o.up, angular:.3 }); phys.turn(o.body, o.k === 'drum' ? 0 : (o.x * 7.3) % 3); o.body.onThud = (b, v) => sound('crate', b.position, Math.min(.7, v * .08), o.k === 'carton' ? 1.5 : 1); } }
 
   /* ---------- the player ---------- */
-  const P = V(), S = { hp:100, vy:0, ground:true, duck:false, eye:1.62, bob:0, speed:0, vx:0, vz:0, mx:0, my:0, sprint:false, hurtAt:-9, dead:0, drive:null, foot:0, jumpT:0, trig:0 }; let T = 0, yaw = 0, score = 0, kills = 0, streak = 0, streakAt = -9, bombs = 3, noise = -99, calm = true, tokens = 0, wayX = 1e9, wayZ = 0, running = false, shame = 0, chapter = 0, stepI = 0, step = null, steps = [], ended = false, goal = null, slowT = 0;
+  const P = V(), S = { hp:100, up:false, dn:false, air:null, rush:0, wade:0, arm:0, lookAt:-9, vy:0, ground:true, duck:false, eye:1.62, bob:0, speed:0, vx:0, vz:0, mx:0, my:0, sprint:false, hurtAt:-9, dead:0, drive:null, foot:0, jumpT:0, trig:0 }; let T = 0, yaw = 0, score = 0, kills = 0, streak = 0, streakAt = -9, bombs = 3, noise = -99, calm = true, tokens = 0, wayX = 1e9, wayZ = 0, running = false, shame = 0, chapter = 0, stepI = 0, step = null, steps = [], ended = false, goal = null, slowT = 0;
   const gone = [], fly = [];                                   // timed jobs, thrown bombs
   const later = (s, f) => gone.push([T + s, f]);
   function sound(name, p, volume = 1, rate = 1) { t1.subVectors(p, P); const d = Math.hypot(t1.x, t1.z); if (d > 70) return; audio.play(name, { volume:volume / (1 + d * .13), rate, pan:clamp((t1.x * Math.cos(yaw) - t1.z * Math.sin(yaw)) * -1 / Math.max(3, d), -.8, .8) }); }
@@ -97,16 +115,23 @@ export async function createStory({ stage, audio, motion, play, onEvent, report 
 
   const hud = createStoryHud(play, {
     move(x, y, run) { S.mx = x; S.my = y; S.sprint = !!run; }, look(x, y) { const k = 2.1 / Math.max(innerWidth, innerHeight) * motion.sensitivity; motion.nudge(-x * k, -y * k); S.lookAt = T; },
-    jump() { if (S.drive || S.dead) return; if (S.duck) { duck(false); return; } if (S.ground) { S.vy = 4.7; S.ground = false; } }, duck() { if (!S.drive && !S.dead) duck(!S.duck); },
+    hold(k, on) { S[k] = on && S.drive?.kind === 'plane'; },
+    jump() { if (S.drive || S.air || S.dead) return; if (S.duck) { duck(false); return; } if (S.ground) { S.vy = 4.7; S.ground = false; } }, duck() { if (!S.drive && !S.air && !S.dead) duck(!S.duck); },
     use() { if (!S.dead) useNow?.(); },
+    skip() { train.skip(); },
   }); hud.map(solid.b); let useNow = null;
   function duck(on) { S.duck = on; hud.duck(on); }
+  const air = createAir({ P, S, land, camera, motion, audio, hud, fx, sound, hurt:n => hurt(n), explode:(p, n) => explode(p, n), group, onEvent, me, look, stage, duck, later, lose:t => lose(t), leave:() => leaveRide(), get T() { return T; }, get yaw() { return yaw; },
+    landed() { near2(false); const d = Math.hypot(P.x - MARK[0], P.z - MARK[1]); if (d < 7) { const n = Math.round(300 - d * 30); score += n; onEvent({ type:'note', text:`On the mark!  +${n}` }); } } }), plane = air.plane;
+  cars = [...cars, plane]; rides.push(plane);
+  /** Far away things need a near plane that is not too near, or they flicker. */
+  function near2(on) { camera.near = on ? .35 : .05; camera.updateProjectionMatrix(); }
 
   /* ---------- gangs ---------- */
   /** Brings one in. o: { alert, patrol:[[x,z]..], yaw } */
   function spawn(type, x, z, o = {}) {
-    const f = foes.find(f => !f.on && !f.dead && f.type === type) || foes.filter(f => !f.on && f.type === type).sort((a, b) => a.t - b.t)[0] || foes.filter(f => !f.on && f.type !== 'boss').sort((a, b) => a.t - b.t)[0]; if (!f) return null; [x, z] = free(x, z);
-    f.h.reset(); const y = land.ground(x, z, .4); f.h.place(x, y, z, o.yaw ?? Math.atan2(P.x - x, P.z - z)); Object.assign(f, { on:true, dead:false, hp:f.kind.hp, alert:!!o.alert, sees:false, seeAt:rnd(0, .2), seen:0, lost:o.alert ? 3 : 0, mode:'hold', tx:x, tz:z, modeT:rnd(.2, .8), cover:null, aimAt:0, left:0, next:0, missed:false, patrol:o.patrol || null, leg:0, yaw:f.h.root.rotation.y, speed:0, stuck:0, boss:type === 'boss', fresh:true, turnTo:null }); f.h.want.low = 1; return f;
+    const f = foes.find(f => !f.on && !f.dead && f.type === type) || foes.filter(f => !f.on && f.type === type).sort((a, b) => a.t - b.t)[0] || foes.filter(f => !f.on && f.type !== 'boss').sort((a, b) => a.t - b.t)[0]; if (!f) return null; if (o.y == null) [x, z] = free(x, z);
+    f.h.reset(); const y = land.ground(x, z, (o.y || 0) + .4); f.h.place(x, y, z, o.yaw ?? Math.atan2(P.x - x, P.z - z)); Object.assign(f, { on:true, dead:false, hp:f.kind.hp, alert:!!o.alert, sees:false, seeAt:rnd(0, .2), seen:0, lost:o.alert ? 3 : 0, mode:'hold', tx:x, tz:z, modeT:rnd(.2, .8), cover:null, aimAt:0, left:0, next:0, missed:false, patrol:o.patrol || null, leg:0, yaw:f.h.root.rotation.y, speed:0, stuck:0, boss:type === 'boss', post:o.y != null, fresh:true, turnTo:null }); f.h.want.low = 1; return f;
   }
   function wake(p, r) { for (const f of foes) if (f.on && !f.alert && f.p.distanceTo(p) < r) { f.alert = true; f.modeT = rnd(.1, .6); f.lost = 0; f.seen = 1; } }
   const alive = () => foes.reduce((n, f) => n + (f.on ? 1 : 0), 0);
@@ -120,7 +145,7 @@ export async function createStory({ stage, audio, motion, play, onEvent, report 
     } return best;
   }
   function decide(f, d) {
-    f.aimAt = 0; f.left = 0; f.cover = null; const k = f.kind;
+    f.aimAt = 0; f.left = 0; f.cover = null; const k = f.kind; if (f.post) { f.mode = f.sees && Math.random() < .35 ? 'hide' : 'hold'; f.modeT = f.mode === 'hide' ? rnd(.6, 1.3) : rnd(1.6, 3.2); return; }
     if (f.lost > 2.5 || d > k.far) { f.mode = 'advance'; f.modeT = rnd(1.2, 2.6); return; }
     if (d < k.near * .6 && Math.random() < .6) { f.mode = 'back'; f.modeT = rnd(.8, 1.4); return; }
     const c = !f.boss && Math.random() < .72 && findCover(f); if (c) { f.mode = 'go'; f.tx = c.x; f.tz = c.z; f.cover = c; f.modeT = 5; return; }
@@ -129,7 +154,7 @@ export async function createStory({ stage, audio, motion, play, onEvent, report 
   }
   function foeShot(f, d) {
     const h = f.h; h.fire(); h.muzzle(t1); fx.bang(t1, f.gun === 'shot' ? 1.5 : 1); audio.gun(GUNS[f.gun], .62 / (1 + d * .055), false, panOf(f.p)); f.left--; f.next = T + GUN[f.gun][3] / 1000;
-    const k = f.kind, move = S.drive ? 2.4 : clamp(S.speed / 4, 0, 1.5), odds = k.hit * .72 * hard * clamp(13 / d, .3, 1.25) * (1 - .42 * Math.min(1, move)) * (S.duck ? .7 : 1) * (S.drive ? .55 : 1); chest(); t2.copy(eye);
+    const k = f.kind, move = S.drive || S.air ? 2.4 : clamp(S.speed / 4, 0, 1.5), odds = k.hit * .72 * hard * clamp(13 / d, .3, 1.25) * (1 - .42 * Math.min(1, move)) * (S.duck ? .7 : 1) * (S.drive || S.air ? .55 : 1); chest(); t2.copy(eye);
     const hit = f.missed && Math.random() < odds && sight(t1, eye); f.missed = true;                                   // the first bullet always goes past you
     if (!hit) { t2.x += rnd(-1, 1) * (1 + d * .04); t2.y += rnd(-.5, .9); t2.z += rnd(-1, 1) * (1 + d * .04); t3.subVectors(t2, t1).normalize(); const r = solid.ray(t1, t3, 60); t2.copy(t1).addScaledVector(t3, r); if (r < 58) fx.impact(t2, 'dust'); }
     fx.tracer(t1, t2); if (hit) hurt(Math.round(k.dmg * (.7 + hard * .2) * (f.gun === 'shot' ? clamp(9 / d, .35, 1.2) : 1) * rnd(.85, 1.15)), f.p);
@@ -153,7 +178,7 @@ export async function createStory({ stage, audio, motion, play, onEvent, report 
       else if (f.mode === 'peek' && f.cover && !f.sees && f.modeT < 1.6) decide(f, d);
       const canShoot = f.sees && !S.dead && d < k.far * 1.35 && f.mode !== 'hide' && (speed === 0 || f.boss || d < 12);
       if (canShoot) { aim = 1; if (!f.aimAt) f.aimAt = T + rnd(.45, .85) * (f.fresh ? 1.5 : 1); if (T > f.aimAt && !f.left && T > f.next) { if (tokens < (hard < 1 ? 2 : 3)) { f.left = Math.round(rnd(...k.burst)); f.fresh = false; } else f.next = T + .3; } if (f.left > 0) { tokens++; if (T > f.next && Math.abs(wrap(to - f.yaw)) < .35) { foeShot(f, d); if (!f.left) f.next = T + rnd(.7, 1.5) * (f.gun === 'shot' ? 1.3 : 1); } } } else { f.left = 0; if (!f.sees) f.aimAt = 0; }
-      if (speed && !aim) face = Math.atan2(f.mvx, f.mvz);
+      if (f.post) speed = 0; if (speed && !aim) face = Math.atan2(f.mvx, f.mvz);
       if (speed) {                                                   // keep apart, slide round corners
         for (const g of foes) if (g !== f && g.on) { const x = p.x - g.p.x, z = p.z - g.p.z, l = x * x + z * z; if (l < 1.2 && l > 1e-4) { const q = .5 / Math.sqrt(l); f.mvx += x * q; f.mvz += z * q; } }
         const l = Math.hypot(f.mvx, f.mvz) || 1; f.mvx /= l; f.mvz /= l; if (aim) speed = Math.min(speed, 2.6);
@@ -168,9 +193,9 @@ export async function createStory({ stage, audio, motion, play, onEvent, report 
   }
   const inView = (p, r) => { const x = p.x - camera.position.x, z = p.z - camera.position.z; return x * x + z * z < 40 || x * look.x + z * look.z > -r; };
   function killFoe(f, dir, head, how) {
-    f.on = false; f.dead = true; f.t = T; const push = t2.copy(dir).multiplyScalar(how === 'boom' ? 6.5 : how === 'tuk' ? 7 : head ? 2.4 : 3.1).setY(how ? 3.4 : .7); f.h.root.visible = true; f.h.die(push.clone(), head, rest(f.p.y)); kills++;
+    f.on = false; f.dead = true; f.t = T; const push = t2.copy(dir).multiplyScalar(how === 'boom' ? 6.5 : how === 'tuk' || how === 'car' ? 7 : head ? 2.4 : 3.1).setY(how ? 3.4 : .7); f.h.root.visible = true; f.h.die(push.clone(), head, rest(f.p.y)); kills++;
     streak = T - streakAt < 4.5 ? streak + 1 : 1; streakAt = T; const pts = (f.boss ? 1000 : 100) + (head ? 50 : 0) + (streak > 1 ? 25 * streak : 0); score += pts; if (kills % 4 === 0 && bombs < 3) { bombs++; onEvent({ type:'bombs', n:bombs }); }
-    onEvent({ type:'kill', kills, score, points:pts, head, streak, text:f.boss ? 'Red Sarong is down' : head ? 'Headshot' : how === 'boom' ? 'Blown up' : how === 'tuk' ? 'Hit by a three-wheeler' : 'Gang man down' });
+    onEvent({ type:'kill', kills, score, points:pts, head, streak, text:f.boss ? 'Red Sarong is down' : head ? 'Headshot' : how === 'boom' ? 'Blown up' : how === 'tuk' ? 'Hit by a three-wheeler' : how === 'car' ? 'Run over' : 'Gang man down' });
     sound('kill', f.p, .4); wake(f.p, 13);
   }
   function hitFoe(f, dmg, dir, part, how) { if (!f.on) return false; f.hp -= dmg; f.h.hit(); if (!f.alert) { f.alert = true; decide(f, 10); } wake(f.p, 18); f.fresh = false; if (f.boss) step?.boss?.(f); if (f.hp > 0) return false; killFoe(f, dir, part === 'head', how); return true; }
@@ -180,7 +205,7 @@ export async function createStory({ stage, audio, motion, play, onEvent, report 
   function hurt(n, from) {
     if (S.dead || ended) return; S.hp = Math.max(0, S.hp - n); S.hurtAt = T; onEvent({ type:'hurt', hp:S.hp }); if (from) hud.hurtFrom(wrap(yaw - Math.atan2(from.x - P.x, from.z - P.z))); if (S.hp <= 0) lose('They got you. Have some tea and try again.');
   }
-  function lose(text) { if (S.dead || ended) return; S.dead = .001; leaveTuk(); hud.use(''); hud.hush(); S.mx = S.my = 0; onEvent({ type:'dead', text }); later(3.4, () => { restart(); onEvent({ type:'back', hp:100 }); }); }
+  function lose(text) { if (S.dead || ended) return; S.dead = .001; leaveRide(); if (S.air) { air.drop(); hud.drive(false); } S.up = S.dn = false; near2(false); hud.use(''); hud.hush(); S.mx = S.my = 0; onEvent({ type:'dead', text }); later(3.4, () => { restart(); onEvent({ type:'back', hp:100 }); }); }
 
   /* ---------- explosions ---------- */
   function explode(p, r = 6, by) {
@@ -199,33 +224,57 @@ export async function createStory({ stage, audio, motion, play, onEvent, report 
     for (const k in folk) if (folk[k].on) { const t = folk[k].h.ray(o, d); if (t >= 0 && t < best) { best = t; what = 'friend'; who = folk[k]; part = 'prop'; } }
     for (const b of beasts) if (!b.fall && b.root.visible) { const t = b.ray(o, d); if (t >= 0 && t < best) { best = t; what = 'beast'; who = b; part = 'prop'; } }
     for (const x of things) if (x.body) { const h = x.d.half, t = rayBody(o, d, x.body, h[0], h[1], h[2]); if (t >= 0 && t < best) { best = t; what = 'thing'; who = x; part = 'prop'; } }
-    for (const t0 of [...traffic, mine]) { if (S.drive === t0) continue; const p = t0.g.position; tmp.position.x = p.x; tmp.position.y = t0.h / 2; tmp.position.z = p.z; tmp.quaternion.setFromAxisAngle(yAxis, t0.yaw); const t = rayBody(o, d, tmp, t0.hw, t0.h / 2 - .05, t0.hl); if (t >= 0 && t < best) { best = t; what = 'tuk'; who = t0; part = 'prop'; } }
+    for (const t0 of cars) { if (S.drive === t0 || !t0.g.visible) continue; const p = t0.g.position; tmp.position.x = p.x; tmp.position.y = p.y + t0.h / 2; tmp.position.z = p.z; tmp.quaternion.setFromAxisAngle(yAxis, t0.yaw); const t = rayBody(o, d, tmp, t0.hw, t0.h / 2 - .05, t0.hl); if (t >= 0 && t < best) { best = t; what = 'tuk'; who = t0; part = 'prop'; } }
     return { t:best, what, who, part };
   }
   const tmp = phys.add('tmp', 'box', [.1, .1, .1], 1, 0, -50, 0), yAxis = tmp.position.clone(); yAxis.set(0, 1, 0); phys.remove(tmp);
   const GUNS = Object.fromEntries(Object.entries(GUN).map(([k, g]) => [k, resolveGun(g[2])]));
 
+  /* ---------- the train and the other cities ---------- */
+  const train = createRide({ group, land, camera, hud, audio, P, S, me, extras:crowd.map(c => c.h), stage, onEvent, time:() => T, arrive(c) { const x = c.x - 1, z = c.z + c.side * 3.4; P.set(x, .95, z); P.y = land.ground(x, z, 1.4); S.wade = 0; S.ground = true; S.speed = 0; near2(false); motion.face((c.side > 0 ? 0 : PI) - PI); for (const w of crowd) w.city = 0; hud.ribbon('Welcome to', c.name); onEvent({ type:'city', id:c.id }); } });
+  function tickets() { hud.pick('Where to?', CITIES.filter(c => c !== train.at).map(c => [c.name, c.line, () => { near2(true); train.go(c); }])); }
+  /** People in the street of another city walk up and down it. */
+  function cityStep(c, i, dt, C) {
+    const h = c.h, p = h.root.position, a = C.z + 23, b = C.z + 92; if (c.city !== C.id) { c.city = C.id; h.reset(); c.dead = c.fear = c.stop = 0; c.dir = i % 2 ? 1 : -1; h.place(C.x + (i % 4 < 2 ? 5.6 : -5.6) + rnd(-.5, .5), .12, lerp(a, b, (i + .5) / crowd.length), 0); c.yaw = c.dir > 0 ? 0 : PI; c.lane = p.x; }
+    const d = Math.hypot(p.x - P.x, p.z - P.z); if (c.dead) { h.update(dt, 0, { skip:!inView(p, 2) || d > 80 }); if (T - c.dead > 14 && !inView(p, 2)) c.city = 0; return; }
+    let speed = c.pace; if (T - noise < .3 && d < 45) c.fear = Math.max(c.fear, rnd(5, 9)); if (c.fear > 0) { c.fear -= dt; speed = d < 13 ? 0 : 4.3; } else if (c.stop > 0) { c.stop -= dt; speed = 0; } else if (Math.random() < dt * .04) c.stop = rnd(2, 6);
+    const scared = c.fear > 0 && !speed; h.want.duck = h.want.cover = scared ? 1 : 0; h.want.talk = c.stop > 0 && d < 12 ? .6 : 0; c.speed += (speed - c.speed) * ease(5, dt); const face = c.stop > 0 && d < 6 ? Math.atan2(P.x - p.x, P.z - p.z) : c.dir > 0 ? 0 : PI; c.yaw += clamp(wrap(face - c.yaw), -dt * 4, dt * 4); p.z += c.dir * c.speed * dt; p.x += (c.lane - p.x) * dt * .7; solid.push(p, .3, p.y, .52); if (p.z > b || p.z < a) { c.dir *= -1; p.z = clamp(p.z, a, b); }
+    p.y += (land.ground(p.x, p.z, p.y) - p.y) * ease(10, dt); h.root.rotation.y = c.yaw; h.update(dt, c.speed, { far:d > 14, skip:!inView(p, 1.5) || d > 85 });
+  }
+
   /* ---------- driving ---------- */
-  function enterTuk(t) { S.drive = t; duck(false); motion.face(t.yaw - PI, -.24); S.lookAt = -9; S.arm = 0; hud.drive(true); stage.gun.show(false); onEvent({ type:'drive', on:true }); audio.play('rack', { volume:.4 }); }
-  function leaveTuk() { if (!S.drive) return; const t = S.drive; S.drive = null; t.driver.root.visible = false; hud.drive(false); audio.engine(null); t.v = 0; if (!S.dead) stage.gun.show(true); onEvent({ type:'drive', on:false }); const s = Math.sin(t.yaw + PI / 2), c = Math.cos(t.yaw + PI / 2); P.set(t.g.position.x + s * 1.35, 0, t.g.position.z + c * 1.35); solid.push(P, .35, 0); P.y = land.ground(P.x, P.z, .5); S.vy = 0; }
+  function enterRide(t) { if (S.drive || S.air || S.dead) return; S.drive = t; S.up = S.dn = false; duck(false); motion.face(t.yaw - PI, -.24); S.lookAt = -9; S.arm = 0; near2(true); hud.drive(true); hud.fly(t.kind === 'plane'); stage.gun.show(false); me.reset(); onEvent({ type:'drive', on:true }); audio.play('rack', { volume:.4 }); if (t.kind === 'plane') onEvent({ type:'note', text:'Hold the up arrow to speed up' }); }
+  function leaveRide() {
+    const t = S.drive; if (!t) return; S.drive = null; S.up = S.dn = false; me.root.visible = false; hud.drive(false); hud.fly(false); near2(false); audio.engine(null); if (!S.dead) stage.gun.show(true); onEvent({ type:'drive', on:false }); const s = Math.sin(t.yaw + PI / 2), c = Math.cos(t.yaw + PI / 2), p = t.g.position, k = t.hw + .75;
+    if (t.fly) { t.lost = true; P.copy(p); return; } if (t.kind !== 'plane') t.v = 0; P.set(p.x + s * k, p.y, p.z + c * k); solid.push(P, .35, P.y, .5); P.y = land.ground(P.x, P.z, P.y + .1); S.vx = S.vz = S.vy = 0; S.ground = true;
+  }
+  /** Out of the door, high up. */
+  function jumpOut() { const t = S.drive, s = Math.sin(t.yaw), c = Math.cos(t.yaw), v = t.v; leaveRide(); near2(true); P.x += c * 1.6; P.z -= s * 1.6; P.y -= .6; air.fall(s * v * .6, c * v * .6, Math.min(0, t.vy)); onEvent({ type:'jump' }); }
+  /** The button in the middle, when the mission does not need it. */
+  function offer() {
+    if (S.ride || hud.picking) return null; if (!S.drive && !S.air && train.near()) return calm ? ['Take the train', tickets] : null; const t = S.drive; if (S.air) return S.air.mode === 'fall' ? ['Open parachute', air.pull] : null;
+    if (t) return t.fly ? P.y - Math.max(height(P.x, P.z), 0) > 28 ? ['Jump out', jumpOut] : null : Math.abs(t.v) < 1.8 ? ['Get out', leaveRide] : null;
+    let b = null, d = 1.7; for (const r of rides) if (r.g.visible && Math.abs(r.g.position.y - P.y) < 1.6 && !r.fly) { const l = beside(r, P.x, P.z); if (l < d) { d = l; b = r; } } return b ? [b.spec?.label || b.label, () => enterRide(b)] : null;
+  }
   function driveStep(t, dt) {
-    const gas = S.my, top = 12.5; t.v += (gas > .05 ? (top * gas - t.v) * (t.v < top * gas ? .75 : .5) : gas < -.05 ? (t.v > .4 ? -9 : (-3.4 + -t.v) * 1.4) : -t.v * .55) * dt; t.steer += (S.mx - t.steer) * ease(7, dt); const s = Math.abs(t.v), turn = -t.steer * lerp(1.5, .62, s / top) * clamp(s / 2.6, 0, 1) * Math.sign(t.v || 1) * dt; t.yaw += turn; motion.nudge(turn, 0);
-    const p = t.g.position, fx0 = Math.sin(t.yaw), fz = Math.cos(t.yaw); p.x += fx0 * t.v * dt; p.z += fz * t.v * dt; let bump = 0;
-    for (const k of [.85, -.75]) { t1.set(p.x + fx0 * k, 0, p.z + fz * k); const x = t1.x, z = t1.z; if (solid.push(t1, .68, .1) || onWater(t1)) { p.x += t1.x - x; p.z += t1.z - z; bump = Math.max(bump, Math.hypot(t1.x - x, t1.z - z)); } }
-    for (const o of traffic) { t1.set(p.x, 0, p.z); if (bumpCar(o, t1, .75)) { bump = Math.max(bump, Math.hypot(t1.x - p.x, t1.z - p.z)); p.x = t1.x; p.z = t1.z; o.v *= .3; } }
-    if (bump > .001) { const into = Math.min(1, bump / Math.max(.01, s * dt)); if (s > 4 && into > .35) { sound('crash', p, clamp(s / 9, .3, 1)); fx.shake(.5); hurt(Math.round(s > 9 ? 9 : 0)); } t.v *= 1 - into * .8; }
-    p.y += (Math.max(height(p.x, p.z), curb(p.x, p.z)) - p.y) * ease(9, dt); t.roll += (t.steer * s * .011 - t.roll) * ease(5, dt); t.g.rotation.set(Math.sin(T * 23) * .0025 * s * .4 - (gas * .02) * clamp(1 - s / 9, 0, 1), t.yaw, t.roll, 'YXZ'); audio.engine(clamp(s / top, 0, 1) * .85 + Math.abs(gas) * .15);
-    if (s > 3 && Math.random() < s * dt * 1.6) fx.dust(p.x - fx0 * 1.2, p.y, p.z - fz * 1.2, 1.5, p.z < -50 ? 0xa8764c : 0xa39a8c, p.z < -50 ? .3 : .12);
-    for (const f of foes) if (f.on && s > 4.2 && Math.hypot(f.p.x - p.x - fx0 * .6, f.p.z - p.z - fz * .6) < 1.25) { hitFoe(f, 999, t3.set(fx0, 0, fz).clone(), 'body', 'tuk'); sound('crash', p, .5); t.v *= .8; }
-    for (const o of things) if (o.body) { const x = o.body.position.x - p.x, z = o.body.position.z - p.z; if (x * x + z * z < 2 && o.body.position.y < 1.2) { const l = Math.hypot(x, z) || 1; phys.kick(o.body, x / l * (1 + s * .5), .6 + s * .12, z / l * (1 + s * .5), 2); t.v *= 1 - o.d.mass * .004; } }
-    P.set(p.x, p.y, p.z); S.speed = s; sit(t.driver, t, dt, 3, true);
+    const K = t.spec, gas = S.my, top = K.top; t.v += (gas > .05 ? (top * gas - t.v) * (t.v < top * gas ? K.acc : .5) : gas < -.05 ? (t.v > .4 ? -9 : (-3.4 + -t.v) * 1.4) : -t.v * .55) * dt; t.steer += (S.mx - t.steer) * ease(7, dt); const s = Math.abs(t.v), turn = -t.steer * lerp(K.turn, K.turn * .4, s / top) * clamp(s / 2.6, 0, 1) * Math.sign(t.v || 1) * dt; t.yaw += turn; motion.nudge(turn, 0);
+    const p = t.g.position, sn = Math.sin(t.yaw), cs = Math.cos(t.yaw), ox = p.x, oz = p.z; p.x += sn * t.v * dt; p.z += cs * t.v * dt; let bump = 0;
+    for (const [k] of K.pts) { t1.set(p.x + sn * k, p.y, p.z + cs * k); const x = t1.x, z = t1.z; let hit = solid.push(t1, K.r, p.y, .16) || p.y < 1 && onWater(t1); for (const o of cars) if (o !== t && bumpCar(o, t1, K.r)) { hit = true; if (o.way) o.v *= .3; } if (hit) { p.x += t1.x - x; p.z += t1.z - z; bump = Math.max(bump, Math.hypot(t1.x - x, t1.z - z)); } }
+    { const x = p.x + sn * Math.sign(t.v) * t.hl, z = p.z + cs * Math.sign(t.v) * t.hl, w = water(x, z), dep = w - height(x, z); if (w > p.y - .2 && dep > .5 || Math.hypot(p.x, p.z - 60) > END - 10) { p.x = ox - (p.x - ox); p.z = oz - (p.z - oz); t.v *= -.25; if (s > 3) sound('splash', p, .8); } else if (dep > .05 && s > 1.5 && Math.random() < dt * 9) { air.ring(x, z, 1.5); if (Math.random() < .3) sound('splash', p, .25, 1.4); } }
+    if (bump > .001) { const into = Math.min(1, bump / Math.max(.01, s * dt)); if (s > 4 && into > .35) { sound('crash', p, clamp(s / 9, .3, 1)); fx.shake(.5); hurt(Math.round(s > 9 ? s : 0)); } t.v *= 1 - into * .8; }
+    const g0 = curb(p.x + sn * K.base / 2, p.z + cs * K.base / 2, p.y), g1 = curb(p.x - sn * K.base / 2, p.z - cs * K.base / 2, p.y), lean = clamp(Math.atan2(g1 - g0, K.base), -.4, .4); p.y += (Math.max((g0 + g1) / 2, curb(p.x, p.z, p.y)) - p.y) * ease(12, dt); t.pitch += (lean - t.pitch) * ease(9, dt); t.roll += (t.steer * s * (t.kind === 'scooter' ? .03 : .011) - t.roll) * ease(5, dt);
+    t.g.rotation.set(t.pitch + Math.sin(T * 23) * .001 * s - gas * .02 * clamp(1 - s / 9, 0, 1), t.yaw, t.roll, 'YXZ'); audio.engine(clamp(s / top, 0, 1) * .85 + Math.abs(gas) * .15, t.kind); if (t.wheels) for (const w of t.wheels) { w.w.rotation.x += t.v / t.wr * dt; if (w.front) w.o.rotation.y = -t.steer * .5; }
+    const soft = p.z < -50 || Math.abs(p.x) > 184 && !cityAt(p.x, p.z) || (p.z > 76 && Math.abs(p.x) > 5 && (p.z < 166 || p.z > 186)); if (s > 3 && Math.random() < s * dt * 1.6) fx.dust(p.x - sn * t.hl, p.y, p.z - cs * t.hl, 1.5, soft ? 0xa8845c : 0xa39a8c, soft ? .3 : .12);
+    for (const f of foes) if (f.on && s > 4.2 && Math.abs(f.p.y - p.y) < 1.5 && beside(t, f.p.x, f.p.z) < .4) { hitFoe(f, 999, t3.set(sn, 0, cs).clone(), 'body', t.kind === 'tuk' ? 'tuk' : 'car'); sound('crash', p, .5); t.v *= .8; }
+    for (const o of things) if (o.body) { const x = o.body.position.x - p.x, z = o.body.position.z - p.z; if (x * x + z * z < 30 && beside(t, o.body.position.x, o.body.position.z) < .5 && o.body.position.y < p.y + 1.2) { const l = Math.hypot(x, z) || 1; phys.kick(o.body, x / l * (1 + s * .5), .6 + s * .12, z / l * (1 + s * .5), 2); t.v *= 1 - o.d.mass * .004; } }
+    P.copy(p); S.speed = s; if (t.seat) air.pose(t, dt); else me.root.visible = false; hud.gauge(s * 3.6, null, null);
     // the camera hangs behind on an arm; the arm gets shorter at a wall
     if (T - S.lookAt > 1.6 && s > 3) motion.nudge(wrap(t.yaw - yaw) * ease(2.2, dt), (-.24 - Math.asin(look.y)) * ease(2, dt));
-    eye.set(p.x, p.y + 1.5, p.z); t2.copy(look).multiplyScalar(-1); const far = 5.3 + s * .1, wall = Math.max(1.2, Math.min(far, solid.ray(eye, t2, far + .3) - .3)); S.arm = (S.arm || far) + (wall - (S.arm || far)) * (wall < S.arm ? 1 : ease(4, dt)); camera.position.copy(eye).addScaledVector(t2, S.arm); camera.position.y = Math.max(camera.position.y, p.y + .5) + Math.sin(T * 21) * .006 * Math.min(1, s / 5);
+    eye.set(p.x, p.y + K.eye, p.z); t2.copy(look).multiplyScalar(-1); const far = K.arm + s * .1, wall = Math.max(1.2, Math.min(far, solid.ray(eye, t2, far + .3) - .3)); S.arm = (S.arm || far) + (wall - (S.arm || far)) * (wall < S.arm ? 1 : ease(4, dt)); camera.position.copy(eye).addScaledVector(t2, S.arm); camera.position.y = Math.max(camera.position.y, Math.max(height(camera.position.x, camera.position.z), p.y - 1) + .5) + Math.sin(T * 21) * .006 * Math.min(1, s / 5);
   }
-  const curb = (x, z) => { const g = solid.top(x, z, .3); return Math.max(onPave(x, z) ? .12 : 0, g); }, onPave = (x, z) => z > -26 && z < 74 && ((z < -5) || (z > 5 && z < 43.5) || z > 52.5) && Math.abs(Math.abs(x) - 50) > 4 && Math.abs(x) > 4 && Math.abs(x) < 96;
+  const curb = (x, z, y = 0) => Math.max(height(x, z), onPave(x, z) ? .12 : -9, solid.top(x, z, y - .2)), onPave = (x, z) => z > -26 && z < 74 && ((z < -5) || (z > 5 && z < 43.5) || z > 52.5) && Math.abs(Math.abs(x) - 50) > 4 && Math.abs(x) > 4 && Math.abs(x) < 96 && !(x > 88 && x < 94.4 && z > 16.8 && z < 33.2);
   /** Stops at the edge of the canal. */
-  const onWater = p => { if (p.z > -35.4 || p.z < -48.6 || Math.abs(p.x) < 3) return false; if (Math.abs(p.x) < 3.6) { p.x = Math.sign(p.x) * 2.95; return true; } p.z = p.z > -42 ? -35.4 : -48.6; return true; };
+  const onWater = p => { if (p.x < SEA || p.z > -35.4 || p.z < -48.6 || Math.abs(p.x) < 3) return false; if (Math.abs(p.x) < 3.6) { p.x = Math.sign(p.x) * 2.95; return true; } p.z = p.z > -42 ? -35.4 : -48.6; return true; };
 
   /* ---------- people without guns ---------- */
   function crowdStep(c, dt) {
@@ -239,7 +288,7 @@ export async function createStory({ stage, audio, motion, play, onEvent, report 
   function folkStep(n, dt) {
     if (!n.on) return; const h = n.h, p = h.root.position, d = Math.hypot(p.x - P.x, p.z - P.z), w = h.want, speaking = hud.speaker === { uncle:'Uncle', aunty:'Aunty', kasun:'Kasun' }[n.key]; let speed = 0, face = d < 9 ? Math.atan2(P.x - p.x, P.z - p.z) : n.yaw; w.talk = speaking ? 1 : 0;
     if (n.key === 'kasun') {                                       // your friend walks with you and shoots back
-      if (S.drive) { h.root.visible = false; h.update(dt, 0, { skip:true }); p.set(P.x - Math.sin(S.drive.yaw) * 2.6, P.y, P.z - Math.cos(S.drive.yaw) * 2.6); return; }
+      if (S.drive || S.air) { const a = (S.drive || S.air).yaw; h.root.visible = false; h.update(dt, 0, { skip:true }); p.set(P.x - Math.sin(a) * 2.6, 0, P.z - Math.cos(a) * 2.6); p.y = Math.max(height(p.x, p.z), 0); return; }
       let foe = null, fd = 26; for (const f of foes) if (f.on && f.alert) { const l = f.p.distanceTo(p); if (l < fd) { fd = l; foe = f; } } if (n.foeT === undefined || (n.foeT -= dt) < 0) { n.foeT = .35; n.can = false; if (foe) { eyes(h, t1); eyes(foe.h, t2); n.can = sight(t1, t2); } }
       if (d > (foe ? 9 : 4.2)) { if (way.step(p.x, p.z, t1)) { n.mx = t1.x; n.mz = t1.z; speed = d > 9 ? 5.2 : 2.6; } if (d > 55) { const [x, z] = free(P.x - Math.sin(yaw) * 5, P.z - Math.cos(yaw) * 5); p.set(x, land.ground(x, z, .5), z); } }
       const aim = foe && n.can && !speed; if (speed) face = Math.atan2(n.mx, n.mz); if (aim) { face = Math.atan2(foe.p.x - p.x, foe.p.z - p.z); if (T > n.next) { if (n.burst <= 0) n.burst = 3; n.burst--; n.next = T + (n.burst ? .1 : rnd(1, 1.9)); h.fire(); h.muzzle(t1); fx.bang(t1); eyes(foe.h, t2); t2.y -= .3; audio.gun(GUNS.klb, .5 / (1 + d * .06), false, panOf(p)); t2.x += rnd(-.5, .5); t2.z += rnd(-.5, .5); fx.tracer(t1, t2); if (Math.random() < .2) hitFoe(foe, 16, t3.set(Math.sin(face), 0, Math.cos(face)).clone(), 'body'); } }
@@ -251,7 +300,7 @@ export async function createStory({ stage, audio, motion, play, onEvent, report 
   function put(key, x, z, a) { const n = folk[key]; n.on = true; n.h.reset(); [n.x, n.z] = [x, z]; n.yaw = a; n.h.place(x, Math.max(land.ground(x, z, .3), onPave(x, z) ? .12 : 0), z, a); if (key === 'kasun') n.h.want.low = 1; return n; }
 
   function trafficStep(t, dt) {
-    const w = t.way, n = w.length; let want = t.pace; const i = Math.floor(t.s) % n, p = t.g.position, rx = -Math.cos(t.yaw) * (t.side || 0), rz = Math.sin(t.yaw) * (t.side || 0); for (let k = Math.ceil(t.hl + 1.6); k < t.hl + 7.5; k += 2) { const q = w[(i + k) % n], x = q[0] + rx, z = q[1] + rz; if (Math.hypot(x - P.x, z - P.z) < (S.drive ? t.hw + 1.8 : t.hw + 1)) want = 0; for (const o of traffic) if (o !== t && beside(o, x, z) < t.hw + .35) want = 0; if (S.drive !== mine && beside(mine, x, z) < t.hw + .3) want = 0; for (const f of foes) if (f.on && Math.hypot(x - f.p.x, z - f.p.z) < t.hw + 1.1) want = 0; }
+    const w = t.way, n = w.length; let want = t.pace; const i = Math.floor(t.s) % n, p = t.g.position, rx = -Math.cos(t.yaw) * (t.side || 0), rz = Math.sin(t.yaw) * (t.side || 0); for (let k = Math.ceil(t.hl + 1.6); k < t.hl + 7.5; k += 2) { const q = w[(i + k) % n], x = q[0] + rx, z = q[1] + rz; if (Math.hypot(x - P.x, z - P.z) < (S.drive ? t.hw + 1.8 : t.hw + 1)) want = 0; for (const o of traffic) if (o !== t && beside(o, x, z) < t.hw + .35) want = 0; for (const o of rides) if (S.drive !== o && !o.fly && beside(o, x, z) < t.hw + .3) want = 0; for (const f of foes) if (f.on && Math.hypot(x - f.p.x, z - f.p.z) < t.hw + 1.1) want = 0; }
     if (alive() && !calm && Math.hypot(w[(i + 14) % n][0] - fightX, w[(i + 14) % n][1] - fightZ) < 24) want = 0;                                // nobody drives into a gunfight
     if (want === 0 && Math.hypot(p.x - P.x, p.z - P.z) < 8 + t.hl && !alive() && T > t.honk) { t.honk = T + rnd(2.5, 5); sound('horn', p, 1, t.driver ? rnd(.94, 1.06) : .62); }
     t.held = want ? 0 : (t.held || 0) + dt; if (t.held > 4 && calm) { t.held = 0; t.pass = T + 5; } const over = T < (t.pass || 0) ? 2.3 : 0; t.side = (t.side || 0) + clamp(over - (t.side || 0), -1.6 * dt, 1.6 * dt); if (over && t.side < 1.9 && !want) want = .5;   // round whatever stands in the way
@@ -277,13 +326,13 @@ export async function createStory({ stage, audio, motion, play, onEvent, report 
 
   /* ---------- walking ---------- */
   function walk(dt) {
-    const ads = stage.gun.adsAmount, ml = Math.min(1, Math.hypot(S.mx, S.my)), fwd = S.my > .75 && ml > .9, run = !S.duck && ads < .3 && T - (S.shotAt || -9) > .35 && (S.sprint || fwd), top = S.duck ? 1.75 : ads > .3 ? 2.3 : run ? 5.9 : 3.5; S.running = run && ml > .5;
-    const s = Math.sin(yaw), c = Math.cos(yaw), wx = (s * S.my - c * S.mx) * top, wz = (c * S.my + s * S.mx) * top, k = ease(S.ground ? 11 : 2.2, dt); S.vx += (wx - S.vx) * k; S.vz += (wz - S.vz) * k; const ox = P.x, oz = P.z; P.x += S.vx * dt; P.z += S.vz * dt; solid.push(P, .34, P.y, .52); onWater(P);
+    const ads = stage.gun.adsAmount, ml = Math.min(1, Math.hypot(S.mx, S.my)), fwd = S.my > .75 && ml > .9, run = !S.duck && ads < .3 && T - (S.shotAt || -9) > .35 && (S.sprint || fwd), top = (S.duck ? 1.75 : ads > .3 ? 2.3 : run ? 5.9 : 3.5) * (1 - .55 * Math.min(1, S.wade / 1.1)); S.running = run && ml > .5;
+    const s = Math.sin(yaw), c = Math.cos(yaw), wx = (s * S.my - c * S.mx) * top, wz = (c * S.my + s * S.mx) * top, k = ease(S.ground ? 11 : 2.2, dt); S.vx += (wx - S.vx) * k; S.vz += (wz - S.vz) * k; const ox = P.x, oz = P.z; P.x += S.vx * dt; P.z += S.vz * dt; solid.push(P, .34, P.y, .52); if (P.y < 1) onWater(P); { const d = Math.hypot(P.x, P.z - 60); if (d > END - 4) { P.x = ox; P.z = oz; } }
     for (const f of foes) if (f.on) { const x = P.x - f.p.x, z = P.z - f.p.z, l = x * x + z * z; if (l < .4 && l > 1e-5) { const q = (.632 - Math.sqrt(l)) / Math.sqrt(l); P.x += x * q; P.z += z * q; } }
-    for (const t of [...traffic, mine]) if (bumpCar(t, P, .33)) { if (t.v > 4) { hurt(Math.round(t.v), t.g.position); t.v = 0; } }
+    for (const t of cars) if (!t.fly && bumpCar(t, P, .33)) { if (t.v > 4) { hurt(Math.round(t.v), t.g.position); t.v = 0; } }
     for (const o of things) if (o.body) { const b = o.body.position, x = b.x - P.x, z = b.z - P.z, l = Math.hypot(x, z), r = .3 + Math.max(o.d.half[0], o.d.half[2]) * .9; if (l < r && b.y - o.d.half[1] < P.y + 1 && b.y + o.d.half[1] > P.y + .3) { const q = (r - l) / (l || 1), m = clamp(o.d.mass / 40, .1, .95); P.x -= x * q * m; P.z -= z * q * m; if (S.speed > .5) phys.kick(o.body, x / l * dt * 60 / o.d.mass * 6, 0, z / l * dt * 60 / o.d.mass * 6, .1); } }
-    S.speed = Math.hypot(P.x - ox, P.z - oz) / dt; const g = Math.max(land.ground(P.x, P.z, P.y), onPave(P.x, P.z) ? .12 : -9); S.vy -= 13 * dt; P.y += S.vy * dt; if (P.y <= g) { if (!S.ground && S.vy < -3) { audio.play('land'); S.dip = Math.min(.12, -S.vy * .02); } P.y = S.ground ? P.y + (g - P.y) * ease(16, dt) : g; if (Math.abs(P.y - g) < .01) P.y = g; S.vy = 0; S.ground = true; } else if (P.y - g > .3) S.ground = false; else if (S.ground) { P.y += (g - P.y) * ease(16, dt); S.vy = 0; }
-    const go = clamp(S.speed / 5.9, 0, 1) * (S.ground ? 1 : 0); S.bob += dt * (go > .02 ? 1.15 + go * 1.5 : 0) * .72; S.amp = (S.amp || 0) + (go - (S.amp || 0)) * ease(8, dt); const steps2 = Math.floor(S.bob * 2 + .5); if (steps2 !== S.foot) { S.foot = steps2; if (go > .12) { audio.step(P.z < -49 || (P.z < -26 && Math.abs(P.x) > 6), (.2 + go * .32) * (S.duck ? .45 : 1)); if (go > .7 && P.z < -36) fx.dust(P.x, P.y, P.z, .7, 0xa8764c, .16); } }
+    S.speed = Math.hypot(P.x - ox, P.z - oz) / dt; const lake = water(P.x, P.z), bed = Math.max(land.ground(P.x, P.z, P.y), onPave(P.x, P.z) ? .12 : -9), g = Math.max(bed, lake - 1.18); S.wade = P.y < lake ? Math.min(1.3, lake - Math.max(bed, lake - 1.3)) : 0; S.vy -= 13 * dt; P.y += S.vy * dt; if (P.y <= g) { if (!S.ground && S.vy < -3) { if (S.wade > .3) { sound('splash', P, 1); air.ring(P.x, P.z, 2.4); } else { audio.play('land'); if (S.vy < -10.5) hurt(Math.round((-S.vy - 10) * 10)); } S.dip = Math.min(.12, -S.vy * .02); } P.y = S.ground ? P.y + (g - P.y) * ease(16, dt) : g; if (Math.abs(P.y - g) < .01) P.y = g; S.vy = 0; S.ground = true; } else if (P.y - g > .3) { S.ground = false; if (P.y - g > 9 && S.vy < -1.5) { near2(true); air.fall(S.vx * 1.2, S.vz * 1.2, S.vy); return; } } else if (S.ground) { P.y += (g - P.y) * ease(16, dt); S.vy = 0; }
+    const go = clamp(S.speed / 5.9, 0, 1) * (S.ground ? 1 : 0); S.bob += dt * (go > .02 ? 1.15 + go * 1.5 : 0) * .72; S.amp = (S.amp || 0) + (go - (S.amp || 0)) * ease(8, dt); if (S.wade > 1.1 && T > (S.swimAt || 0)) { S.swimAt = T + 1.4; air.ring(P.x, P.z, 1.6); } const steps2 = Math.floor(S.bob * 2 + .5); if (steps2 !== S.foot) { S.foot = steps2; if (S.wade > .12) { if (go > .08) { sound('splash', P, .16 + .2 * Math.min(1, S.wade), 1.5 + Math.random() * .3); air.ring(P.x + S.vx * .1, P.z + S.vz * .1, 1 + S.wade); } } else if (go > .12) { audio.step(P.z > 76 && Math.abs(P.x) > 5 && P.z < 330 && !(P.z > 150 && P.z < 186) || P.z < -49 || (P.z < -26 && Math.abs(P.x) > 6), (.2 + go * .32) * (S.duck ? .45 : 1)); if (go > .7 && P.z < -36) fx.dust(P.x, P.y, P.z, .7, 0xa8764c, .16); } }
     S.dip = (S.dip || 0) * Math.exp(-dt * 9); S.eye += ((S.duck ? 1.02 : 1.62) - S.eye) * ease(12, dt); const a = S.amp * (1 - ads * .8); camera.position.set(P.x + Math.cos(yaw) * Math.sin(S.bob * 2 * PI) * .022 * a, P.y + S.eye - S.dip + Math.cos(S.bob * 4 * PI) * .03 * a, P.z - Math.sin(yaw) * Math.sin(S.bob * 2 * PI) * .022 * a); stage.gun.walk(S.bob % 1, S.amp * 1.5, S.running ? 1 : 0);
     phys.you.position.set(P.x, P.y + 1.5, P.z); phys.you.aabbNeedsUpdate = true;
   }
@@ -294,13 +343,13 @@ export async function createStory({ stage, audio, motion, play, onEvent, report 
   }
 
   /* ---------- missions ---------- */
-  let fightX = 0, fightZ = 0, checkpoint = 0;
-  const game = { V, P, S, land, group, M, foes, folk, traffic, mine, mother, calf, beasts, hud, onEvent, audio, fx, spawn, wake, alive, put, explode, later, free, enterTuk, leaveTuk, lose, place:(x, z, a) => { leaveTuk(); P.set(x, height(x, z), z); P.y = Math.max(land.ground(x, z, .5), onPave(x, z) ? .12 : 0); motion.face(a - PI); S.vx = S.vz = S.vy = 0; }, parkTuk(x, z, a) { leaveTuk(); mine.yaw = a; mine.v = 0; mine.g.position.set(x, height(x, z), z); mine.g.rotation.set(0, a, 0); }, heal() { S.hp = 100; onEvent({ type:'heal', hp:100 }); }, setUse(label, f) { useNow = label ? f : null; hud.use(label); }, get t() { return T; }, get score() { return score; }, set score(v) { score = v; }, get kills() { return kills; }, set hard(v) { hard = v; }, sight, dist:(x, z) => Math.hypot(P.x - x, P.z - z) };
-  function clearAll() { for (const f of foes) { f.on = f.dead = false; f.h.root.visible = false; } for (const k in folk) { folk[k].on = false; folk[k].h.root.visible = false; } gone.length = 0; for (const b of fly) group.remove(b.m); fly.length = 0; for (const b of beasts) { b.wild = false; b.walkTo = null; b.fall = 0; b.root.rotation.z = 0; b.health = b.full; } hud.hush(); stack(); goal = null; useNow = null; hud.use(''); noise = -99; shame = 0; steps.forEach(s => s.tidy?.()); }
+  let fightX = 0, fightZ = 0, checkpoint = 0, pend = null;
+  const game = { V, P, S, land, group, M, foes, folk, traffic, mine, mother, calf, beasts, hud, onEvent, audio, fx, spawn, wake, alive, put, explode, later, free, enterRide, leaveRide, plane, rides, air, lose, train, city:() => cityAt(P.x, P.z)?.id, place:(x, z, a, y = 0) => { leaveRide(); P.set(x, height(x, z), z); P.y = Math.max(land.ground(x, z, y + .5), onPave(x, z) ? .12 : -9); S.wade = 0; S.ground = true; motion.face(a - PI); S.vx = S.vz = S.vy = 0; }, parkTuk(x, z, a) { leaveRide(); park(mine, x, z, a); }, heal() { S.hp = 100; onEvent({ type:'heal', hp:100 }); }, setUse(label, f) { pend = label ? [label, f] : null; }, get t() { return T; }, get score() { return score; }, set score(v) { score = v; }, get kills() { return kills; }, set hard(v) { hard = v; }, sight, dist:(x, z) => Math.hypot(P.x - x, P.z - z) };
+  function clearAll() { train.clear(); hud.pick(null); leaveRide(); if (S.air) { hud.drive(false); onEvent({ type:'drive', on:false }); } air.clear(); near2(false); S.up = S.dn = false; S.wade = 0; me.root.visible = false; for (const t of rides) if (t.home) park(t, ...t.home); for (const f of foes) { f.on = f.dead = false; f.h.root.visible = false; } for (const k in folk) { folk[k].on = false; folk[k].h.root.visible = false; } gone.length = 0; for (const b of fly) group.remove(b.m); fly.length = 0; for (const b of beasts) { b.wild = false; b.walkTo = null; b.fall = 0; b.root.rotation.z = 0; b.health = b.full; } hud.hush(); stack(); goal = null; useNow = null; hud.use(''); noise = -99; shame = 0; steps.forEach(s => s.tidy?.()); }
   function begin(c, from = 0) {
-    clearAll(); chapter = c; ended = false; const C = CHAPTERS[c]; steps = C.steps(game); hard = C.hard; S.dead = 0; duck(false); bombs = 3; onEvent({ type:'bombs', n:3 }); game.heal(); checkpoint = from; C.scene?.(game, from); enter(from); if (!from) hud.ribbon(`Mission ${c + 1}`, C.name); for (const x of crowd) placeWalker(x); if (stepI === from && !from) onEvent({ type:'begin', chapter:c });
+    clearAll(); chapter = c; ended = false; const C = CHAPTERS[c]; steps = C.steps(game); hard = C.hard; S.dead = 0; duck(false); bombs = 3; onEvent({ type:'bombs', n:3 }); game.heal(); checkpoint = from; C.scene?.(game, from); enter(from); if (!from) hud.ribbon(C.free ? 'The whole map' : `Mission ${c + 1}`, C.name); for (const x of crowd) placeWalker(x); if (stepI === from && !from) onEvent({ type:'begin', chapter:c });
   }
-  function enter(i) { stepI = i; step = steps[i]; if (!step) return finish(); if (step.cp && i !== checkpoint) checkpoint = i; if (step.cp && (i === checkpoint) && fresh) { const [x, z, a] = step.cp; game.place(x, z, a); } fresh = false; useNow = null; hud.use(''); step.init?.(); }
+  function enter(i) { stepI = i; step = steps[i]; if (!step) return finish(); if (step.cp && i !== checkpoint) checkpoint = i; if (step.cp && (i === checkpoint) && fresh) { game.place(...step.cp); } fresh = false; useNow = null; hud.use(''); step.init?.(); }
   let fresh = true;
   function restart() { fresh = true; S.dead = 0; stage.gun.show(true); begin(chapter, checkpoint); }
   function finish() { if (ended) return; ended = true; step = null; goal = null; hud.task(''); onEvent({ type:'win', chapter, score, kills, text:CHAPTERS[chapter].end }); }
@@ -308,17 +357,18 @@ export async function createStory({ stage, audio, motion, play, onEvent, report 
   /* ---------- the frame ---------- */
   function update(dt) {
     if (!running) return; T += dt; blow(dt); camera.getWorldDirection(look); yaw = Math.atan2(look.x, look.z); for (let i = gone.length; i--;) if (T >= gone[i]?.[0]) { const [, f] = gone.splice(i, 1)[0]; f(); }
-    if (S.dead) { S.dead += dt; const k = Math.min(1, S.dead * 1.8); camera.position.set(P.x, P.y + lerp(S.eye, .28, k * k), P.z); q1.setFromAxisAngle(t1.set(0, 0, 1), k * k * 1.1); camera.quaternion.multiply(q1); } else if (S.drive) driveStep(S.drive, dt); else { walk(dt); assist(dt); } S.trig -= dt;
+    if (S.dead) { S.dead += dt; const k = Math.min(1, S.dead * 1.8); camera.position.set(P.x, P.y + lerp(S.eye, .28, k * k), P.z); q1.setFromAxisAngle(t1.set(0, 0, 1), k * k * 1.1); camera.quaternion.multiply(q1); } else if (S.ride) train.step(dt); else if (S.air) air.drift(dt); else if (S.drive === plane) air.fly(plane, dt, true); else if (S.drive) driveStep(S.drive, dt); else { walk(dt); assist(dt); } S.trig -= dt; air.update(dt);
     if (Math.abs(P.x - wayX) + Math.abs(P.z - wayZ) > 1.6 && (alive() || folk.kasun.on)) { wayX = P.x; wayZ = P.z; const [x, z] = free(P.x, P.z); way.from(x, z, 80); }
     if (!S.dead && S.hp < 100 && T - S.hurtAt > 4.5) { const h = Math.floor(S.hp); S.hp = Math.min(100, S.hp + dt * 22); if (Math.floor(S.hp) !== h) onEvent({ type:'heal', hp:S.hp }); }
     tokens = 0; calm = true; let n = 0, sx = 0, sz = 0; for (const f of foes) { if (f.on) { foeStep(f, dt); if (f.alert) { calm = false; sx += f.p.x; sz += f.p.z; n++; } } else if (f.dead) { const d = f.p.distanceTo(P); f.h.update(dt, 0, { skip:d > 70 || !inView(f.p, 2) }); if (T - f.t > 26 && !inView(f.p, 1)) { f.dead = false; f.h.root.visible = false; } } } if (n) { fightX = sx / n; fightZ = sz / n; }
-    const forest = P.z < -62; for (const c of crowd) if (!forest) crowdStep(c, dt); else c.h.root.visible = false; for (const k in folk) folkStep(folk[k], dt); for (const t of traffic) if (!forest) trafficStep(t, dt); else { t.g.visible = false; if (t.driver) t.driver.root.visible = false; } for (const b of beasts) beastStep(b, dt); for (const f of birds) { const d = f.home.distanceTo(P); f.group.visible = d < 90; if (d < 90) { f.update(dt); if (d < 5 && S.speed > 2) f.scare(P); } }
+    const forest = (P.z < -62 || P.z > 130 || Math.abs(P.x) > 150) && P.y < 12; const city = P.x > 184 || P.x < -184 ? cityAt(P.x, P.z) : null; if (hud.picking && !train.near()) hud.pick(null); if (!S.ride) for (const [i, c] of crowd.entries()) if (city) cityStep(c, i, dt, city); else if (!forest) { if (c.city != null) { c.city = null; placeWalker(c); } crowdStep(c, dt); } else c.h.root.visible = false; for (const k in folk) folkStep(folk[k], dt); for (const t of traffic) if (!forest) trafficStep(t, dt); else { t.g.visible = false; if (t.driver) t.driver.root.visible = false; } for (const b of beasts) beastStep(b, dt); for (const f of birds) { const d = f.home.distanceTo(P); f.group.visible = d < 90; if (d < 90) { f.update(dt); if (d < 5 && S.speed > 2) f.scare(P); } }
     for (const o of things) if (o.fuse && o.body && (o.fuse -= dt) <= .001) burst(o); else if (o.fuse && Math.random() < .5) fx.dust(o.body.position.x, o.body.position.y + .4, o.body.position.z, .8, 0x333333, .5);
     phys.step(dt); for (const o of things) { if (o.body) { phys.pose(o.body, t1, q1); m1.compose(t1, q1, one).multiply(o.d.fix); } else m1.makeScale(0, 0, 0); o.d.im.setMatrixAt(o.i, m1); } for (const k in kinds) kinds[k].im.instanceMatrix.needsUpdate = true;
     for (let i = fly.length; i--;) { const b = fly[i]; b.t -= dt; b.v.y -= 11 * dt; const l = b.v.length() * dt; if (l > .001) { t1.copy(b.v).normalize(); const r = solid.ray(b.m.position, t1, l + .1); if (r < l + .08) { const p = b.m.position, g = land.ground(p.x, p.z, p.y + .1); if (p.y - g < .35 && b.v.y < 0) { b.v.y *= -.36; b.v.x *= .62; b.v.z *= .62; p.y = g + .1; } else { b.v.x *= -.4; b.v.z *= -.4; } if (l / dt > 1.5) sound('bounce', p, .6); } else b.m.position.addScaledVector(b.v, dt); } const g = land.ground(b.m.position.x, b.m.position.z, b.m.position.y + .2) + .09; if (b.m.position.y < g) { b.m.position.y = g; b.v.y = Math.abs(b.v.y) * .3; b.v.x *= .9; b.v.z *= .9; } b.m.rotation.x += b.v.length() * dt * 3; if (b.t < 0) { group.remove(b.m); fly.splice(i, 1); explode(b.m.position, 6.2); } }
-    if (step && !S.dead && !ended) { goal = step.at?.() || null; hud.task(step.text, step.count?.() || '', step.kind || ''); if (step.tick?.(dt)) { step.done?.(); score += step.pay || 0; enter(stepI + 1); } }
-    dots.length = 0; for (const f of foes) if (f.on && (f.alert || f.p.distanceTo(P) < 24)) dots.push([f.p.x, f.p.z, 'foe']); for (const k in folk) if (folk[k].on && !(k === 'kasun' && S.drive)) dots.push([folk[k].h.root.position.x, folk[k].h.root.position.z, 'friend']);
-    ST.x = P.x; ST.z = P.z; ST.yaw = yaw; ST.goal = goal; ST.place = P.z < -146 ? 'The Ruins' : Math.hypot(P.x - CAMP[0], P.z - CAMP[1]) < 19 ? 'Hidden Camp' : P.z < -49 ? 'Elephant Forest' : P.z < -33 ? 'Canal Bridge' : P.x < -54 && P.z > 5 && P.z < 44 ? 'Old Market' : P.x > 54 && P.z < 44 ? 'Temple Road' : P.z > 38 ? 'Station Road' : Math.abs(P.x) < 16 && P.z < 14 ? 'Machan Junction' : 'Main Street'; camera.updateMatrixWorld(); hud.tick(dt, ST); land.update(camera.position, dt); audio.air(clamp((-40 - P.z) / 20, 0, 1), wind.uWind.value.z);
+    pend = null; if (step && !S.dead && !ended) { goal = step.at?.() || null; hud.task(step.text, step.count?.() || '', step.kind || ''); if (!S.ride && step.tick?.(dt)) { step.done?.(); score += step.pay || 0; enter(stepI + 1); } }
+    { const u = S.dead || ended ? null : pend || offer(); useNow = u && u[1]; hud.use(u ? u[0] : ''); }
+    dots.length = 0; for (const f of foes) if (f.on && (f.alert || f.p.distanceTo(P) < 24)) dots.push([f.p.x, f.p.z, 'foe']); for (const k in folk) if (folk[k].on && !(k === 'kasun' && (S.drive || S.air))) dots.push([folk[k].h.root.position.x, folk[k].h.root.position.z, 'friend']);
+    ST.x = P.x; ST.z = P.z; ST.yaw = yaw; ST.goal = goal; ST.fly = !!S.air || S.drive === plane && plane.fly; ST.place = cityAt(P.x, P.z)?.name || (Math.abs(P.x - 226) < 30 && Math.abs(P.z - 116) < 50 ? 'Stone Bridge' : null) || (P.z > 76 || Math.abs(P.x) > 98 || P.z < -203 ? Math.abs(P.x - ROCK[0]) < 24 && Math.abs(P.z - ROCK[1]) < 24 ? 'The Rock' : Math.abs(P.x - LAKE[0]) < 68 && Math.abs(P.z - LAKE[1]) < 40 ? 'Lotus Lake' : P.z > 128 && P.z < 192 && Math.abs(P.x) < 158 ? 'Airstrip' : P.z > 76 && P.z < 128 && Math.abs(P.x) < 100 ? 'South Road' : P.x < -384 ? 'The Beach' : 'Countryside' : P.z < -146 ? 'The Ruins' : Math.hypot(P.x - CAMP[0], P.z - CAMP[1]) < 19 ? 'Hidden Camp' : P.z < -49 ? 'Elephant Forest' : P.z < -33 ? 'Canal Bridge' : P.x < -54 && P.z > 5 && P.z < 44 ? 'Old Market' : P.x > 54 && P.z < 44 ? 'Temple Road' : P.z > 38 ? 'Station Road' : Math.abs(P.x) < 16 && P.z < 14 ? 'Machan Junction' : 'Main Street'); camera.updateMatrixWorld(); hud.tick(dt, ST); land.update(camera.position, dt, P.y); audio.air(clamp((-40 - P.z) / 20, P.z > 76 ? .6 : 0, 1) * (P.y > 45 ? .2 : 1), wind.uWind.value.z + (S.rush || 0) * 2.2);
     slowT = stage.fps < 34 && stage.quality < .62 ? slowT + dt : 0; if (slowT > 5 && land.sun.castShadow) land.sun.castShadow = false;                 // a weak phone keeps its speed and loses the shadows
   }
   const dots = [], ST = { x:0, z:0, yaw:0, camera, goal:null, dots, place:'' };
@@ -326,7 +376,7 @@ export async function createStory({ stage, audio, motion, play, onEvent, report 
   const api = {
     world:true, night:false, game, hud, get score() { return score; }, get P() { return P; }, get S() { return S; }, get step() { return step; }, get stepI() { return stepI; }, get foes() { return foes; },
     /** Gets the pictures and shaders onto the graphics chip, so the first look round does not stutter. */
-    async warm() { stage.setWorld(land); for (const h of [...foes, ...Object.values(folk), ...crowd]) h.h.root.visible = true; camera.position.set(-42, 1.6, -6.3); land.update(camera.position, .016); try { await stage.renderer.compileAsync(scene, camera); street ||= streetPhoto(stage.renderer, scene, V(-14, 1.3, -.5), [group, camera]); for (const t of [mine, ...traffic]) if (t.driver) t.g.traverse(o => { if (o.material?.customProgramCacheKey?.() === 'tuk') o.material.envMap = street.texture; }); } catch (e) { console.warn('street photo', e); } for (const h of [...foes, ...Object.values(folk), ...crowd]) h.h.root.visible = false; },
+    async warm() { stage.setWorld(land); for (const h of [...foes, ...Object.values(folk), ...crowd]) h.h.root.visible = true; camera.position.set(-42, 1.6, -6.3); land.update(camera.position, .016); try { await stage.renderer.compileAsync(scene, camera); street ||= streetPhoto(stage.renderer, scene, V(-14, 1.3, -.5), [group, camera]); for (const t of [mine, ...traffic]) if (t.b && (t === mine || t.driver)) t.g.traverse(o => { if (o.material?.customProgramCacheKey?.() === 'tuk') o.material.envMap = street.texture; }); } catch (e) { console.warn('street photo', e); } for (const h of [...foes, ...Object.values(folk), ...crowd]) h.h.root.visible = false; },
     start(c) { stage.setWorld(land); scene.add(group, land.group); running = true; score = kills = 0; fresh = true; begin(c, 0); },
     stop() { running = false; hud.hush(); audio.engine(null); audio.air(null); S.mx = S.my = 0; }, pause(on) { if (on) { audio.engine(null); audio.air(null); S.mx = S.my = 0; } },
     update, use() { useNow?.(); }, shoot({ origin, dir, gun }) {
@@ -338,9 +388,9 @@ export async function createStory({ stage, audio, motion, play, onEvent, report 
     },
     /** The view climbs a little with every shot. */
     kick(g) { const k = S.duck ? .7 : 1; motion.nudge((Math.random() - .5) * .006 * g.recoil * k, .0062 * g.recoil * k * (1 - stage.gun.adsAmount * .35)); },
-    throwBomb() { if (!bombs || S.dead || S.drive) return false; bombs--; onEvent({ type:'bombs', n:bombs }); const m = M.bomb.clone(true); m.position.copy(camera.position).addScaledVector(look, .5); m.scale.setScalar(.8); const v = look.clone().multiplyScalar(13); v.y += 3.6; v.x += S.vx * .5; v.z += S.vz * .5; group.add(m); fly.push({ m, v, t:2.1 }); return true; },
-    aim() { if (S.dead || S.drive) return null; camera.getWorldDirection(t2); const o = camera.position; let best = 60, part = null; for (const f of foes) if (f.on) { t1.subVectors(f.p, o); if (t1.x * t2.x + t1.z * t2.z < 0) continue; const t = f.h.ray(o, t2.clone(), .02); if (t >= 0 && t < best) { best = t; part = f.h.part; } } if (!part) return null; return solid.ray(o, t2, best) < best - .1 ? null : part === 'head' ? 'head' : 'body'; },
-    dispose() { street?.dispose(); api.stop(); hud.dispose(); stage.setWorld(null); stage.gun.walk(0, 0, 0); land.dispose(); scene.remove(group); group.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.isSkinnedMesh) { o.skeleton.dispose(); o.material.dispose(); } }); for (const k in M) if (M[k].isTexture) M[k].dispose(); else M[k].traverse(o => { if (o.isMesh && k !== 'tuk') { o.geometry.dispose(); for (const m of [].concat(o.material)) { m.map?.dispose(); m.normalMap?.dispose(); m.roughnessMap?.dispose(); m.dispose(); } } }); phys.dispose(); camera.near = .05; },
+    throwBomb() { if (!bombs || S.ride || S.dead || S.drive || S.air) return false; bombs--; onEvent({ type:'bombs', n:bombs }); const m = M.bomb.clone(true); m.position.copy(camera.position).addScaledVector(look, .5); m.scale.setScalar(.8); const v = look.clone().multiplyScalar(13); v.y += 3.6; v.x += S.vx * .5; v.z += S.vz * .5; group.add(m); fly.push({ m, v, t:2.1 }); return true; },
+    aim() { if (S.dead || S.ride || S.drive || S.air) return null; camera.getWorldDirection(t2); const o = camera.position; let best = 60, part = null; for (const f of foes) if (f.on) { t1.subVectors(f.p, o); if (t1.x * t2.x + t1.z * t2.z < 0) continue; const t = f.h.ray(o, t2.clone(), .02); if (t >= 0 && t < best) { best = t; part = f.h.part; } } if (!part) return null; return solid.ray(o, t2, best) < best - .1 ? null : part === 'head' ? 'head' : 'body'; },
+    dispose() { street?.dispose(); api.stop(); hud.dispose(); stage.setWorld(null); stage.gun.walk(0, 0, 0); land.dispose(); scene.remove(group); group.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.isSkinnedMesh) { o.skeleton.dispose(); o.material.dispose(); } }); for (const k in M) if (M[k].isTexture) M[k].dispose(); else M[k].traverse(o => { if (o.isMesh && k !== 'tuk') { o.geometry.dispose(); for (const m of [].concat(o.material)) { m.map?.dispose(); m.normalMap?.dispose(); m.roughnessMap?.dispose(); m.dispose(); } } }); phys.dispose(); near2(false); },
   };
   report(1); return api;
 }

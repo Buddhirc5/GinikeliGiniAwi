@@ -1,5 +1,10 @@
-// The story: six chapters. Each is a list of small steps; a step is over when tick() returns true.
+// The story: nine chapters, the last one is free roam. Each is a list of small steps; a step is over when tick() returns true.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CAMP, RUINS } from './land.js';
+import { ROCK, TOWER, MARK } from './south.js';
+import { CITIES } from './rail.js';
+const [, TOWN, HILLS] = CITIES;
 const PI = Math.PI, N = PI, SO = 0, EA = PI / 2, WE = -PI / 2;          // which way somebody faces
 
 /** Building blocks shared by all chapters. */
@@ -20,15 +25,17 @@ function parts(g) {
     },
     /** Boxes you must reach and handle: carry away, or put a bomb on. */
     boxes(text, label, list, { boom = false, model = 'crate', every } = {}) {
-      let all = [], left = 0; const m = V(); return { text, count:() => `${list.length - left}/${list.length}`, init() { this.tidy(); left = list.length; all = list.map(([x, z, a = 0]) => { const o = g.M[model].clone(true); o.position.set(x, g.land.ground(x, z, .3), z); o.rotation.y = a; o.traverse(q => { if (q.isMesh) { q.castShadow = true; q.receiveShadow = true; } }); g.group.add(o); return { o, x, z, on:true }; }); },
-        near() { let b = null, d = 1e9; for (const q of all) if (q.on) { const l = dist(q.x, q.z); if (l < d) { d = l; b = q; } } this.d = d; return b; }, at() { const b = this.near(); return b ? m.set(b.x, b.o.position.y + 1.1, b.z) : null; },
+      let all = [], left = 0; const m = V(); return { text, count:() => `${list.length - left}/${list.length}`, init() { this.tidy(); left = list.length; all = list.map(([x, z, a = 0, y = 0]) => { const o = g.M[model].clone(true); o.position.set(x, g.land.ground(x, z, y + .3), z); o.rotation.y = a; o.traverse(q => { if (q.isMesh) { q.castShadow = true; q.receiveShadow = true; } }); g.group.add(o); return { o, x, z, on:true }; }); },
+        near() { let b = null, d = 1e9; for (const q of all) if (q.on) { const l = dist(q.x, q.z) + Math.max(0, Math.abs(g.P.y - q.o.position.y) - 2); if (l < d) { d = l; b = q; } } this.d = d; return b; }, at() { const b = this.near(); return b ? m.set(b.x, b.o.position.y + 1.1, b.z) : null; },
         take(b) { if (!b.on) return; b.on = false; left--; g.setUse(null); if (boom) { g.audio.play('in'); g.onEvent({ type:'note', text:'Run! 3 seconds' }); g.later(3, () => { g.group.remove(b.o); g.explode(b.o.position.clone().setY(b.o.position.y + .4), 7); every?.(left); }); } else { g.group.remove(b.o); g.audio.play('in'); g.score += 50; every?.(left); } },
-        blast(p, r) { if (boom) for (const q of all) if (q.on && Math.hypot(q.x - p.x, q.z - p.z) < r * .7) { q.on = false; left--; g.later(.25, () => { g.group.remove(q.o); g.explode(q.o.position.clone().setY(.5), 7); every?.(left); }); } },
+        blast(p, r) { if (boom) for (const q of all) if (q.on && Math.hypot(q.x - p.x, q.z - p.z) < r * .7) { q.on = false; left--; g.later(.25, () => { g.group.remove(q.o); g.explode(q.o.position.clone().setY(q.o.position.y + .4), 7); every?.(left); }); } },
         tick() { const b = this.near(); if (b && this.d < 2 && !g.S.drive) g.setUse(label, () => this.take(b)); else g.setUse(null); return !left; }, tidy() { for (const q of all) g.group.remove(q.o); all = []; }, pay:300 };
     },
-    ride:(text = 'Get in the three-wheeler') => ({ text, at() { const p = g.mine.g.position; return V(p.x, p.y + 2, p.z); }, tick() { if (g.S.drive) return true; const p = g.mine.g.position; if (dist(p.x, p.z) < 2.6) g.setUse('Drive', () => g.enterTuk(g.mine)); else g.setUse(null); return false; }, done:() => g.setUse(null) }),
-    /** Drive somewhere and stop. Getting out is allowed at any time. */
-    drive(text, x, z, r = 6, o = {}) { const at = spot(x, z, 2); return { text, at:() => g.S.drive ? at() : V(g.mine.g.position.x, 2, g.mine.g.position.z), tick() { if (!g.S.drive) { const p = g.mine.g.position; if (dist(p.x, p.z) < 2.6) g.setUse('Drive', () => g.enterTuk(g.mine)); else g.setUse(null); return false; } if (g.S.speed < 1.5 && !o.stay) g.setUse('Get out', () => g.leaveTuk()); else g.setUse(null); return dist(x, z) < r && (o.fly || Math.abs(g.mine.v) < 3.5); }, ...o }; },
+    ride:(text = 'Get in the three-wheeler', which = () => g.mine) => ({ text, at() { const p = which().g.position; return V(p.x, p.y + 2, p.z); }, tick:() => !!g.S.drive }),
+    /** Drive somewhere and stop. Getting out is allowed at any time; any vehicle will do. */
+    drive(text, x, z, r = 6, o = {}) { const at = spot(x, z, 2), car = o.car || (() => g.mine); return { text, at:() => g.S.drive ? at() : V(car().g.position.x, 2, car().g.position.z), tick:() => !!g.S.drive && dist(x, z) < r && (o.fly || Math.abs(g.S.drive.v) < 3.5), ...o }; },
+    /** Climb somewhere. pts: [x, y, z] places to pass, in order; the last one ends the step. */
+    climb(text, pts, o = {}) { let i = 0; const m = V(); return { text, init() { i = 0; o.start?.(); }, at:() => m.set(pts[i][0], pts[i][1] + 1.4, pts[i][2]), tick() { const [x, y, z] = pts[i], ok = q => dist(q[0], q[2]) < .9 && Math.abs(g.P.y - q[1]) < .45; if (ok(pts[i])) i++; else for (let k = pts.length - 1; k > i; k--) if (ok(pts[k])) { i = k; break; } if (i >= pts.length) { i = pts.length - 1; return true; } void x; void y; void z; return false; }, ...o }; },
   };
 }
 const U = t => ['Uncle', t], A = t => ['Aunty', t], K = t => ['Kasun', t], Y = t => ['You', t], R = t => ['Red Sarong', t];
@@ -73,7 +80,7 @@ export const CHAPTERS = [
       { ...p.fight('Hold the camp', [[['thug1', cx + 26, cz + 6, { alert:true }], ['thug2', cx + 25, cz + 9, { alert:true }], ['thug2', cx + 13, cz - 14, { alert:true }]], [['thug3', cx + 13, cz - 14, { alert:true }], ['thug1', cx + 26, cz + 7, { alert:true }], ['thug2', cx + 14, cz - 13, { alert:true }]]], { rest:9, lines:[[K('The whole forest heard that! They are coming!')], null] }), cp:[cx + 4, cz + 4, EA] },
       { ...p.go('Leave the camp', -14, -120, 5, { init() { g.hud.say([K('He is at the old ruins. Come, we finish this.')]); } }) },
     ]; } },
-  { name:'Red Sarong', place:'The Ruins', hard:1.05, end:'Red Sarong is finished. The whole town drinks tea on Uncle. Free roam is open.',
+  { name:'Red Sarong', place:'The Ruins', hard:1.05, end:'Red Sarong is finished. The whole town drinks tea on Uncle. But who flew that plane?',
     scene(g) { g.put('kasun', -15.5, -118.5, SO); g.parkTuk(0, -44, N); },
     steps(g) { const p = parts(g), [x, z] = RUINS; let called = 0; return [
       { ...p.go('Go to the ruins', 14, -143, 6), cp:[-14, -120, EA] },
@@ -82,15 +89,60 @@ export const CHAPTERS = [
       { ...p.fight('Finish the last men', [[]], { rest:99 }), count:() => '' },
       p.say([K('It is over. It is really over!'), Y('Good. I am hungry.'), K('Kottu. Double cheese. You pay.')]),
     ]; } },
-  { name:'Free roam', place:'Town and forest', hard:1, free:true, end:'',
+  { name:'Wings', place:'Airstrip', hard:1, end:'You flew over the whole town and came down on your own feet. Uncle cries a little.',
+    scene(g, from) { g.put('uncle', from < 2 ? 5.9 : 9.4, from < 2 ? 66 : 154, from < 2 ? N : EA); g.parkTuk(-14, -4.3, EA); },
+    steps(g) { const p = parts(g), jeep = () => g.rides.find(t => t.kind === 'jeep'), pl = () => g.plane, m = g.V(), [tx, tz, , ty] = TOWER, seat = o => ({ at() { const q = pl(); if (g.S.drive === q) return o.at(); if (g.S.air || q.gone) return null; return m.set(q.g.position.x, q.g.position.y + 3.2, q.g.position.z); }, get text() { return g.S.drive === pl() ? o.text : g.S.air ? 'Land, then take the plane again' : pl().gone ? 'A new plane is coming' : 'Get back in the plane'; } });
+      const RING = [[118, 26, 176], [168, 44, 128], [128, 56, 62], [58, 52, 8], [-18, 48, -8], [-84, 46, 34], [-112, 42, 112]], fly = seat({ text:'Fly through the rings', at:() => m.set(...RING[ring.i]) }), ring = Object.defineProperties({ i:0, all:[], cp:null, init() { this.tidy(); this.i = 0; const geo = new THREE.TorusGeometry(9, .55, 10, 44); this.all = RING.map((q, i) => { const a = RING[i - 1] || [60, 10, 176], b = RING[i + 1] || [-60, 40, 160], o = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color:0xffb21e, transparent:true, opacity:.95, fog:false })); o.position.set(...q); o.lookAt(b[0] - a[0] + q[0], q[1] + (b[1] - a[1]) * .3, b[2] - a[2] + q[2]); g.group.add(o); return o; }); g.hud.say([U('Beautiful! Now follow the rings. Lean left and right to turn.')]); },
+        count() { return `${this.i}/${RING.length}`; }, tick(dt) { this.all.forEach((o, i) => { o.visible = i >= this.i && i < this.i + 3; o.material.opacity = i === this.i ? .95 : .3; }); const o = this.all[this.i]; if (g.S.drive === pl() && o && o.position.distanceTo(m.copy(g.P).setY(g.P.y + 1.4)) < 10) { this.i++; g.audio.play('in'); g.score += 100; g.onEvent({ type:'note', text:`Ring ${this.i}  +100` }); if (this.i === 4) g.hud.say([U('Look down, machan. That is my tea shop!')]); } return this.i >= RING.length; }, tidy() { for (const o of this.all) { g.group.remove(o); o.material.dispose(); } this.all[0]?.geometry.dispose(); this.all = []; }, done() { this.tidy(); }, pay:300 }, { text:{ get:() => fly.text }, at:{ value:() => fly.at() } });
+      const up = seat({ text:'', at:() => m.set(MARK[0], 74, MARK[1]) });
+      return [
+        { ...p.talk('Meet Uncle at the south gate', 'uncle', [U('Red Sarong had a brother. He keeps a plane at the old airstrip.'), U('He wants to throw bombs on our town. On my tea shop!'), Y('Then we take his plane.'), U('We? I flew planes, machan. Long ago. I will tell you what to do. Take the jeep.')]), cp:[-1.5, 57, SO] },
+        { ...p.drive('Drive the jeep to the airstrip', 2, 132, 9, { car:jeep, fly:true }), cp:[4.8, 62, WE] },
+        { ...p.fight('Clear the airstrip', [[['thug1', 24, 156, { patrol:[[24, 156], [10, 156]] }], ['thug2', 40, 146], ['thug1', 44, 158, { patrol:[[44, 158], [32, 164]] }], ['thug3', 36, 142], ['thug1', -14, 164, { patrol:[[-14, 164], [-30, 166]] }]], [['thug2', 58, 166, { alert:true }], ['thug1', 60, 156, { alert:true }], ['thug2', -30, 170, { alert:true }]]], { lines:[null, [U('More of them, by the plane!')]] }), cp:[4, 128, SO] },
+        { ...p.climb('Climb the control tower', [[tx - 2.7, 0, tz + 3.6], [tx - 2.7, 2.6, tz - 2.7], [tx + 2.7, 5, tz - 2.7], [tx + 2.7, 7.4, tz + 2.7], [tx - 2.7, ty, tz + 2.7], [tx - 1, ty, tz]]), cp:[7, 156, N] },
+        { text:'Switch on the radio', at:() => m.set(tx + .9, ty + 1.3, tz - 1.2), cp:[tx - 1, tz, EA, ty], init() { this.ok = false; }, tick() { if (!this.ok && g.dist(tx + .9, tz - .6) < 1.7 && g.P.y > ty - 1) g.setUse('Switch on', () => { this.ok = true; g.audio.play('in'); }); return this.ok; }, done() { g.hud.say([U('Hello, hello! I hear you. The plane is yours. Go down, slowly.')]); } },
+        { text:'Get in the plane', at:() => m.set(pl().g.position.x, 3.2, pl().g.position.z), cp:[4, 163, SO], tick:() => g.S.drive === pl(), done() { g.hud.say([U('Hold the up arrow. When she is fast, pull the stick up.')]); } },
+        Object.defineProperties({ tick:() => g.S.drive === pl() && pl().fly && g.P.y > 14, cp:[-26, 171.5, SO] }, (f => ({ text:{ get:() => f.text }, at:{ value:() => f.at() } }))(seat({ text:'Take off', at:() => m.set(118, 26, 176) }))),
+        ring,
+        Object.defineProperties({ cp:[-26, 171.5, SO], init() { g.hud.say([U('One more thing. She has no fuel for landing.'), Y('What?!'), U('Joking, joking. But the parachute is more fun. Go up!')]); }, tick:() => !!g.S.air && g.P.y > 30 }, { text:{ get:() => g.S.drive === pl() ? g.P.y < 62 ? 'Climb to 60 m' : 'Jump out over the white circle' : up.text }, at:{ value:() => up.at() }, count:{ value:() => g.S.drive === pl() && g.P.y < 62 ? `${Math.round(g.P.y)} m` : '' } }),
+        { text:'Land near the white circle', at:() => m.set(MARK[0], 1.2, MARK[1]), init() { g.hud.say([U('Now! Open it and steer with the stick. Pull back to come down soft.')]); }, tick:() => !g.S.air && !g.S.drive },
+        { ...p.go('Walk to the white circle', MARK[0], MARK[1], 6.5), cp:[-10, 150, WE] },
+      ]; } },
+  { name:'The Rock', place:'The Rock', hard:1.05, end:'The mast is gone and the gang cannot call anybody. The town is free. Now go and fly!',
+    scene(g) { g.put('kasun', 41, 121.5, EA); g.parkTuk(-14, -4.3, EA); },
+    steps(g) { const p = parts(g), [cx, cz, h, top] = ROCK, o = h + 1.2, Y1 = top / 4, m = g.V(), [L1, L2, L3, L4] = [[cx - o, Y1, cz - o], [cx + o, Y1 * 2, cz - o], [cx + o, Y1 * 3, cz + o], [cx - o, top, cz + o]], post = (t, [x, y, z], a) => g.spawn(t, x, z, { y, yaw:a }); let mast = null;
+      { const all = [], bar = (a, b, r) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b).sub(A), L = B.length(); all.push(new THREE.CylinderGeometry(r, r, L, 5).translate(0, L / 2, 0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.normalize())).translate(A.x, A.y, A.z)); }, H = 11, w = y => .75 * (1 - y / H) + .1, C = [[1, 1], [1, -1], [-1, -1], [-1, 1]];
+        C.forEach(([a, b], i) => { const [c, d] = C[(i + 1) % 4]; bar([a * w(0), 0, b * w(0)], [a * w(H), H, b * w(H)], .045); for (let k = 0; k < 7; k++) { const y = k * H / 7, z = y + H / 7; bar([a * w(y), y, b * w(y)], [c * w(z), z, d * w(z)], .022); } }); bar([0, H, 0], [0, H + 2.5, 0], .03); for (const y of [H - 2, H - .6]) bar([-1.1, y, 0], [1.1, y, 0], .03);
+        mast = new THREE.Mesh(mergeGeometries(all), new THREE.MeshLambertMaterial({ color:0x8d3a26 })); mast.castShadow = true; mast.position.set(cx - 5, top, cz + 5.5); g.group.add(mast); }
+      return [
+        { ...p.talk('Talk to Kasun', 'kasun', [K('See that rock? The last of them sit on top, with a radio mast.'), K('There are 188 steps. I counted. I am not going up.'), K('And take this parachute. The stairs are only for going up.')]), cp:[34, 120, EA], tidy() { g.group.remove(mast); mast.geometry.dispose(); mast.material.dispose(); } },
+        { ...p.fight('Clear the bottom of the rock', [[['thug1', 88, 122, { patrol:[[88, 122], [88, 108]] }], ['thug2', 93, 134], ['thug1', 84, 112], ['thug3', 92, 128, { yaw:WE }]], [['thug2', 90, 96, { alert:true }], ['thug1', 96, 142, { alert:true }], ['thug1', 80, 138, { alert:true }]]]), cp:[62, 120, EA] },
+        { ...p.climb('Climb The Rock', [[cx - o, 0, cz + o], L1, L2, L3, L4, [cx - 6, ROCK[3], cz + 6]], { start() { post('thug1', L1, SO); post('thug2', L2, WE); post('thug1', L3, N); } }), cp:[cx - 16, cz + 14, EA] },
+        { ...p.fight('Clear the top', [[['thug2', cx + 2, cz + 7, { y:top }], ['thug3', cx + 1, cz - 1, { y:top }], ['thug1', cx + 8, cz - 2, { y:top }], ['thug1', cx - 2, cz - 6, { y:top }]], [['thug2', cx + 7, cz - 8, { y:top, alert:true }], ['thug3', cx - 8, cz - 8.5, { y:top, alert:true }]]], { rest:1 }), cp:[cx - 9.5, cz + 9.4, N + .6, top] },
+        { ...p.boxes('Blow up the radio mast', 'Plant bomb', [[cx - 3.8, cz + 5, .4, top]], { boom:true, every() { const q = mast; let a = 0; const fall = () => { a += .03 + a * .09; q.rotation.set(0, 0, Math.min(a, 1.52)); if (a < 1.52) g.later(.016, fall); else g.explode(q.position.clone().add(m.set(-6, .5, 0)), 3); }; fall(); } }), cp:[cx, cz + 2, WE, top] },
+        { text:'Run to the wooden plank and jump!', at:() => m.set(cx - h - 2.8, top + 1.3, cz - 4), cp:[cx - 5, cz - 4, WE, top], init() { mast.rotation.z = 1.52; g.hud.say([K('That was loud! Now jump, machan. Jump!')]); }, tick:() => !!g.S.air },
+        { text:'Glide down to the road', at:() => m.set(58, 1.4, 121), tick:() => !g.S.air && g.S.ground && g.P.y < 5 },
+        p.go('Walk to the road', 58, 121, 9),
+      ]; } },
+  { name:'The Blue Train', place:'Tea Hills', hard:1.1, end:'The money box is home again. Uncle kept your tea hot.',
+    scene(g, from) { g.train.stand(from >= 2 ? HILLS : TOWN); g.put('kasun', 11.5, 79.6, WE); g.parkTuk(-2.2, 60, SO); },
+    steps(g) { const p = parts(g), { x, z } = HILLS, m = g.V(), cz = z + 104, top = 9.88, o = 2.85, plat = c => () => m.set(c.x, 3, c.z + c.side * 4); return [
+      { ...p.talk('Meet Kasun at the station', 'kasun', [K('Machan! The last men of Red Sarong took the money box.'), K('They ran to Tea Hills. The blue train goes there now. Get in!')]), cp:[-1.5, 66, SO] },
+      { text:'Take the train to Tea Hills', at:plat(TOWN), tick:() => g.city() === 'hills' },
+      { ...p.fight('Clear the main street', [[['thug1', x - 3, z + 38, { patrol:[[x - 3, z + 38], [x - 3, z + 56]] }], ['thug2', x + 5.5, z + 48], ['thug1', x + 2, z + 62], ['thug3', x - 5.5, z + 70]], [['thug2', x - 2, z + 90, { alert:true }], ['thug1', x + 4, z + 92, { alert:true }], ['thug1', x - 5, z + 88, { alert:true }], ['thug3', x + 1, z + 86, { alert:true }]]], { rest:1 }), cp:[x, z + 11, SO] },
+      { ...p.climb('Climb the clock tower', [[x - o, 0, cz + o], [x - o, 2.47, cz - o], [x + o, 4.94, cz - o], [x + o, 7.41, cz + o], [x - o, top, cz + o]], { start() { g.spawn('thug2', x + 2.8, cz - 2.8, { y:top, yaw:WE }); } }), cp:[x - 6, z + 92, SO] },
+      { ...p.boxes('Take the money box', 'Take', [[x + 2.7, cz - 1, .3, top]]), cp:[x - o, cz + 1.4, N, top] },
+      { text:'Take the train home', at:plat(HILLS), cp:[x, z + 92, N], tick:() => g.city() === 'town' },
+    ]; } },
+  { name:'Free roam', place:'The whole map', hard:1, free:true, end:'',
     scene(g) { g.put('uncle', -22, -6.9, SO); g.put('aunty', 21, 41.9, SO); g.put('kasun', -33, -5.8, EA); g.parkTuk(-27, -4.3, EA); },
     steps(g) {
-      const spots = [[7, 0], [-72, 26], [24, 46], [48, 30], [0, -30], [CAMP[0], CAMP[1]], [RUINS[0], RUINS[1] + 7], [-48, 22], [70, 0]], p = parts(g), m = g.V(); let k0 = 0, n = 0, cur = null, wait = 0, i = 0;
+      const spots = [[7, 0], [-72, 26], [24, 46], [48, 30], [0, -30], [CAMP[0], CAMP[1]], [RUINS[0], RUINS[1] + 7], [-48, 22], [70, 0], [2, 118], [34, 158], [86, 122], [-44, 112]], p = parts(g), m = g.V(); let k0 = 0, n = 0, cur = null, wait = 0, i = 0;
       const next = () => { const far = spots.filter(s => s !== cur && g.dist(s[0], s[1]) > 28).sort((a, b) => g.dist(...a) - g.dist(...b)); cur = far[Math.min(far.length - 1, Math.random() * 3 | 0)]; i++; const size = Math.min(9, 3 + i); for (let k = 0; k < size; k++) { const a = k / size * 6.283, r = 2 + Math.random() * 6; g.spawn(['thug1', 'thug2', 'thug1', 'thug3', 'thug2'][k % 5], cur[0] + Math.cos(a) * r, cur[1] + Math.sin(a) * r, { yaw:Math.random() * 6 }); } g.hard = Math.min(1.5, .85 + i * .06); };
       return [{ text:'Chase the gangs', kind:'red', cp:[-34, -3, EA], init() { k0 = g.kills; n = 0; i = 0; cur = null; wait = 3; g.hud.stars(0); }, count:() => String(n), at:() => cur && g.alive() ? m.set(cur[0], 2.2, cur[1]) : null,
         tick(dt) {
           if (!g.alive()) { if (cur && wait < 0) { n++; g.score += 250; g.onEvent({ type:'note', text:`Gang ${n} gone  +250` }); wait = 6; g.hud.stars(Math.min(5, Math.ceil(n / 2))); } if ((wait -= dt) < 0) { if (!cur || n >= i) next(); } }
-          const t = g.mine.g.position; if (g.S.drive) { if (g.S.speed < 1.5) g.setUse('Get out', () => g.leaveTuk()); else g.setUse(null); } else if (g.dist(t.x, t.z) < 2.6) g.setUse('Drive', () => g.enterTuk(g.mine)); else g.setUse(null); return false;
+          return false;
         } }];
     } },
 ];

@@ -55,7 +55,7 @@ const SPLATS = {
 };
 const SPLAT_OF = { kukula:'egg', ginikeli:'boom', mama12:'holes', peek:'crack', bambara:'sting' };
 const NAMES = ['Captain Roti', 'Mr Parippu', 'Isso Vade', 'Pol Sambol', 'Punchi Boss', 'Kos Ata', 'Kottu King', 'Loku Trouble'];
-const STORY = [['Tea first', 'Mission 1'], ['Save the kottu shop', 'Mission 2'], ['Three-wheeler rush', 'Mission 3'], ['Elephants cross first', 'Mission 4'], ['Red Sarong', 'Mission 5'], ['Free roam', 'The whole map']];
+const STORY = [['Tea first', 'Mission 1'], ['Save the kottu shop', 'Mission 2'], ['Three-wheeler rush', 'Mission 3'], ['Elephants cross first', 'Mission 4'], ['Red Sarong', 'Mission 5'], ['Wings', 'Mission 6'], ['The Rock', 'Mission 7'], ['The Blue Train', 'Mission 8'], ['Free roam', 'Drive, fly and jump']], PIC = [1, 2, 3, 4, 5, 7, 8, 10, 9];
 const TEAMS = ['Team Machan', 'Team Malli'];
 const RANKS = [[0, 'Tourist'], [300, 'Bus passenger'], [900, 'Kottu apprentice'], [2000, 'Junction boss'], [4000, 'Rooster\'s bad dream'], [8000, 'Legend of Pettah']];
 
@@ -88,7 +88,7 @@ export function createUI(handlers = {}) {
   <div class="me"><label class="plate"><input id="name" maxlength="14" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="Your name" aria-label="Your name">${ico('edit')}</label><button class="getbtn" data-act="getapp" aria-label="Get app">${ico('app')}Get app</button><button class="ib gear" data-act="settings" aria-label="Settings">${ico('gear')}</button></div>
   <nav class="menu">
     <button class="mode main" data-act="maps"><b>Solo</b><span>AR enemies in your room</span>${pic('enemy_rooster')}</button>
-    <button class="mode" data-act="story"><b>Story</b><span>A big town and a forest</span><img class="snap" src="/story/ch1.webp" alt="" draggable="false"></button>
+    <button class="mode" data-act="story"><b>Story</b><span>Walk, drive and fly</span><img class="snap" src="/story/ch1.webp" alt="" draggable="false"></button>
     <button class="mode" data-act="online"><b>With friends</b><span>Shoot real people</span>${pic('load_driver', 'face')}</button>
     <button class="mode small" data-act="practice"><b>Practice</b><span>90 seconds</span></button>
   </nav>
@@ -105,7 +105,7 @@ export function createUI(handlers = {}) {
 </section>
 
 <section class="scr maps chap" data-scr="story">${head('Story')}
-  <div class="list" role="group" aria-label="Missions">${STORY.map(([n, p], i) => `<button data-chap="${i}"><img src="/story/ch${i + 1}.webp" alt="" loading="lazy" draggable="false"><span><small>${p}</small><b>${n}</b></span></button>`).join('')}</div>
+  <div class="list" role="group" aria-label="Missions">${STORY.map(([n, p], i) => `<button data-chap="${i}"><img src="/story/ch${PIC[i]}.webp" alt="" loading="lazy" draggable="false"><span><small>${p}</small><b>${n}</b></span></button>`).join('')}</div>
 </section>
 
 <section class="scr online" data-scr="online">${scene('fireworks', 'driver')}${head('With friends', `<button class="chip how" data-act="how">${ico('wifi')}How to connect</button>`)}
@@ -261,7 +261,7 @@ export function createUI(handlers = {}) {
     for (const s of $$('[data-seg]')) for (const b of s.children) b.setAttribute('aria-pressed', b.dataset.v === pick[s.dataset.seg]);
   }
   /** Finished missions open the next one. */
-  function paintStory() { const n = mem.get('story') || 0; $$('[data-chap]').forEach((b, i) => { b.disabled = i > n; b.classList.toggle('now', i === n); $('small', b).textContent = i > n ? 'Finish the last mission first' : i < n && i < 5 ? 'Done. Play again' : STORY[i][1]; }); }
+  function paintStory() { const n = mem.get('story') || 0; $$('[data-chap]').forEach((b, i) => { const free = i === STORY.length - 1; b.disabled = i > n && !free; b.classList.toggle('now', i === n); $('small', b).textContent = i > n && !free ? 'Finish the last mission first' : i < n && !free ? 'Done. Play again' : STORY[i][1]; }); }
   function paintToggles() {
 const say = (act, t) => { for (const x of $$(`[data-act=${act}] span`)) x.textContent = t; };
     say('sound2', soundOn ? 'On' : 'Off'); say('lanka', lankaOn ? 'On' : 'Off'); say('lefty', P.classList.contains('lefty') ? 'Left hand' : 'Right hand');
@@ -426,7 +426,7 @@ const say = (act, t) => { for (const x of $$(`[data-act=${act}] span`)) x.textCo
     },
     hp(n) {
       n = Math.max(0, Math.min(100, Math.round(n))); if (!set('hp', n)) return;
-      E.hpn.textContent = n; E.hpu.style.transform = E.hps.style.transform = `scaleX(${n / 100})`; E.hp.setAttribute('aria-valuenow', n); E.hp.classList.toggle('mid', n > 30 && n <= 60); if (set('hplow', n <= 30)) { E.hp.classList.toggle('bad', c.hplow); } E.low.classList.toggle('on', c.hplow && n > 0);
+      E.hpn.textContent = n; E.hpu.style.transform = E.hps.style.transform = `scaleX(${n / 100})`; E.hp.setAttribute('aria-valuenow', n); E.hp.classList.toggle('full', n > 99); E.hp.classList.toggle('mid', n > 30 && n <= 60); if (set('hplow', n <= 30)) { E.hp.classList.toggle('bad', c.hplow); } E.low.classList.toggle('on', c.hplow && n > 0);
     },
     score(t) { t = String(t ?? ''); if (set('score', t)) E.score.textContent = t; },
     timer(s) {

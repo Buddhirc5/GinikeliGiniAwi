@@ -38,7 +38,7 @@ export class Human {
     this.ankle = Math.max(.05, this.ankle); this.rest = B.hips.position.clone();
     this.arms = {}; for (const w of SIDES) this.arms[w] = this.armSetup(w);
     this.gun = gun; if (gun) { B.handR.add(gun); this.fitGun(); }
-    this.phase = Math.random(); this.speed = 0; this.turn = 0; this.w = { aim:0, low:0, cover:0, duck:0, sit:0, wheel:0, talk:0 }; this.want = { ...this.w }; this.pitch = 0; this.kick = 0; this.flinch = 0; this.look = 0; this.lookNow = 0; this.t = Math.random() * 99; this.seed = Math.random() * 6.28;
+    this.phase = Math.random(); this.speed = 0; this.turn = 0; this.w = { aim:0, low:0, cover:0, duck:0, sit:0, wheel:0, talk:0, fall:0, hang:0 }; this.want = { ...this.w }; this.pitch = 0; this.kick = 0; this.flinch = 0; this.look = 0; this.lookNow = 0; this.t = Math.random() * 99; this.seed = Math.random() * 6.28;
     this.sway = this.meshes[0].material.userData.sway; this.meshes[1].material.userData.sway.value = this.sway.value; this.vel = V(); this.old = V(); this.lag = V(); this.dead = false; this.doll = null; this.on = true;
   }
   armSetup(w) {
@@ -51,6 +51,7 @@ export class Human {
     o.low = this.ik(o, w === 'R' ? V(-.17, -.12, .24 * k) : V(.14, .02, .33 * k), V(sx, -.7, -.5));
     o.cover = this.ik(o, V(sx * .1, .44, .1), V(sx * .8, .1, 1));
     o.wheel = this.ik(o, V(sx * .22, .02, .42 * k), V(sx, -1, -.2));
+    o.fall = this.ik(o, V(sx * .46 * k, .3, -.02), V(sx * .4, -.4, -1)); o.hang = this.ik(o, V(sx * .25, .5 * k, .14), V(sx, -.6, .2));
     return o;
   }
   /** Two-bone reach. Returns local turns for upper arm and forearm. */
@@ -84,26 +85,26 @@ export class Human {
       const S = SIDES[i], p = this.phase + i * .5; let hip = lerp(at(WALK.hip, p), at(RUN.hip, p), run) * amp, knee = lerp(at(WALK.knee, p), at(RUN.knee, p), run) * amp, foot = lerp(at(WALK.foot, p), at(RUN.foot, p), run) * amp;
       const st = (1 - go) * (1 - w.sit); knee += st * (.06 + w.aim * .3); hip += st * ((i ? -.1 : .14) * w.aim + .03 + w.aim * .12); foot += st * (.03 + w.aim * .16 * (i ? 1.6 : 1));
       hip = lerp(hip, i ? .5 : 1.45, w.duck); knee = lerp(knee, i ? 2.0 : 1.75, w.duck); foot = lerp(foot, i ? -.35 : .32, w.duck);
-      hip = lerp(hip, 1.5, w.sit); knee = lerp(knee, 1.45, w.sit); foot = lerp(foot, 0, w.sit);
-      const out = (i ? -1 : 1) * (.035 + .07 * (1 - go) * (1 + w.aim) + .1 * w.duck + .06 * w.sit);
+      hip = lerp(hip, 1.5, w.sit); knee = lerp(knee, 1.45, w.sit); foot = lerp(foot, 0, w.sit); const fly = Math.sin(this.t * (i ? 7.3 : 6.1)) * .05; hip = lerp(hip, -.12 + fly, w.fall); knee = lerp(knee, .95 + fly * 2, w.fall); foot = lerp(foot, -.7, w.fall); hip = lerp(hip, (i ? .3 : .5) + Math.sin(this.t * 1.3 + i * 2) * .08, w.hang); knee = lerp(knee, i ? .4 : .75, w.hang); foot = lerp(foot, -.45, w.hang);
+      const out = (i ? -1 : 1) * (.035 + .07 * (1 - go) * (1 + w.aim) + .1 * w.duck + .06 * w.sit + .3 * w.fall + .05 * w.hang);
       B['thigh' + S].quaternion.setFromEuler(e.set(-hip, (i ? -1 : 1) * .06, out)); B['shin' + S].quaternion.setFromAxisAngle(X, knee); B['foot' + S].quaternion.setFromEuler(e.set(-foot, 0, -out));
       const tip = -hip + knee - foot, low = Math.max(this.ankle * Math.cos(tip) + this.toe * Math.sin(tip), this.ankle * Math.cos(tip) - .05 * Math.sin(tip)); B['toe' + S].quaternion.setFromAxisAngle(X, -clamp(tip, 0, .9) * .8);
       top = Math.max(top, this.L1 * Math.cos(hip) + this.L2 * Math.cos(hip - knee) + low);
     }
     const p2 = this.phase * 6.2832, air = run * .035 * Math.max(0, -Math.cos(p2 * 2 + .6));
-    B.hips.position.set(this.rest.x + shift * .02 * (1 - go) + Math.sin(p2) * .018 * go, lerp(top + this.legY + air, .52, w.sit), this.rest.z);
+    B.hips.position.set(this.rest.x + shift * .02 * (1 - go) + Math.sin(p2) * .018 * go, lerp(lerp(top + this.legY + air, .52, w.sit), this.rest.y, Math.max(w.fall, w.hang)), this.rest.z);
     const lean = .04 * go + .2 * run * (1 - w.aim * .5) + .08 * w.aim, yaw = Math.sin(p2 + 1.2) * .1 * go;
     B.hips.quaternion.setFromEuler(e.set(lean * .35 + w.duck * .15, yaw, Math.cos(p2) * .035 * go + shift * .025 * (1 - go)));
     const hold = Math.max(w.aim, w.low), pitch = this.pitch * w.aim;
-    B.spine.quaternion.setFromEuler(e.set(lean * .4 + w.duck * .45 * (1 - w.aim) + pitch * .45 - this.flinch * .3 + w.wheel * .1, -yaw * .8 + this.turn * .5 * w.aim, 0));
+    B.spine.quaternion.setFromEuler(e.set(lean * .4 + w.duck * .45 * (1 - w.aim) + pitch * .45 - this.flinch * .3 + w.wheel * .1 - w.fall * .22, -yaw * .8 + this.turn * .5 * w.aim, 0));
     B.chest.quaternion.setFromEuler(e.set(lean * .3 + breath * .012 + w.duck * .4 * (1 - w.aim) + pitch * .55 - this.flinch * .35 - this.kick * .09, -yaw * (1.3 - hold * 1.1) + this.turn * .5 * w.aim + this.flinch * .25, 0));
     B.neck.quaternion.setFromEuler(e.set(-lean * .5 - pitch * .1, this.lookNow * .4, 0));
-    B.head.quaternion.setFromEuler(e.set(-lean * .4 + w.duck * .25 * (1 - w.aim) + w.aim * .1 + Math.sin(this.t * 2.6) * .05 * w.talk, this.lookNow * .6 + Math.sin(this.t * .37 + this.seed * 2) * .25 * (1 - go) * (1 - hold) * (1 - w.talk) * (1 - w.duck), w.aim * -.16));
+    B.head.quaternion.setFromEuler(e.set(-w.fall * .55 + w.hang * .12 - lean * .4 + w.duck * .25 * (1 - w.aim) + w.aim * .1 + Math.sin(this.t * 2.6) * .05 * w.talk, this.lookNow * .6 + Math.sin(this.t * .37 + this.seed * 2) * .25 * (1 - go) * (1 - hold) * (1 - w.talk) * (1 - w.duck), w.aim * -.16));
     for (let i = 0; i < 2; i++) {
       const S = SIDES[i], o = this.arms[S], A = B['arm' + S], F = B['fore' + S], H = B['hand' + S], ph = p2 + (i ? 0 : Math.PI), sw = Math.sin(ph + 1.35);
       const talk = w.talk * (.5 + .5 * Math.sin(this.t * (i ? 2.1 : 1.7) + this.seed * (i + 1))), swing = -(lerp(.36, .75, run) * sw - lerp(.06, .1, run)) * go - talk * .45, bend = -(lerp(.18 + .22 * (.5 + .5 * sw) * go, 1.5 + .25 * sw, run) + talk * 1.25);
       q.setFromEuler(e.set(swing, 0, o.sx * (.05 + .1 * run + breath * .01))); A.quaternion.copy(q).multiply(o.a0); F.quaternion.copy(o.a0i).multiply(r.setFromAxisAngle(X, bend)).multiply(o.f0); H.quaternion.identity(); B['fing' + S].quaternion.copy(o.loose);
-      for (const k of ['low', 'aim', 'cover', 'wheel']) { const u = w[k]; if (u < .004) continue; const z = o[k]; A.quaternion.slerp(z.a, u); F.quaternion.slerp(z.f, u); if (z.h) H.quaternion.slerp(z.h, u); else if (k === 'aim') H.quaternion.slerp(ONE, u); if (k !== 'cover') B['fing' + S].quaternion.slerp(o.curl, u); }
+      for (const k of ['low', 'aim', 'cover', 'wheel', 'fall', 'hang']) { const u = w[k]; if (u < .004) continue; const z = o[k]; A.quaternion.slerp(z.a, u); F.quaternion.slerp(z.f, u); if (z.h) H.quaternion.slerp(z.h, u); else if (k === 'aim') H.quaternion.slerp(ONE, u); if (k !== 'cover' && k !== 'fall') B['fing' + S].quaternion.slerp(o.curl, u); }
       if (this.kick > .01) A.quaternion.premultiply(r.setFromAxisAngle(X, -this.kick * .1));
     }
   }
