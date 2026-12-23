@@ -59,7 +59,7 @@ const SOUNDS = {
   splash: () => { const l = low(); return make(.8, t => l(rnd(), .1 + .3 * Math.exp(-t / .1)) * env(t, .01, .18) * 1.6); },
   beep: () => { const o = tone(880); return make(.14, t => o(t) * env(t, .003, .05)); },
 };
-const VOL = { hit:.4, head:.5, kill:.4, drone:.18, laser:.4, tap:.3, back:.3, beep:.35, shell:.12, empty:.6, out:.7, in:.75, rack:.75, cluck:.5, crow:.6, bounce:.5, throw:.5, step:.16, land:.35, horn:.22, crash:.5, splash:.5, wave:.85, respawn:.6, streak:.6, dead:.9, win:.95, lose:.95, go:.9, intro:.95, firework:.9 };
+const VOL = { hit:.4, head:.5, kill:.4, drone:.18, laser:.4, tap:.3, back:.3, beep:.35, shell:.12, empty:.6, out:.7, in:.75, rack:.75, cluck:.5, crow:.6, bounce:.5, throw:.5, step:.16, land:.35, horn:.22, crash:.5, splash:.5, wave:.85, respawn:.6, streak:.6, dead:.9, win:.95, lose:.95, go:.9, intro:.95, sting:.8, firework:.9 };
 const CUES = ['boom', 'firework', 'empty', 'wave', 'win', 'lose', 'dead', 'streak', 'respawn', 'go'];
 /** Hands: which magazine and bolt each kind of gun has, and how fast the recording runs. */
 const HANDS = { Pistol:['pistol', 'pistol', 1], SMG:['rifle', 'pistol', 1.12], Revolver:['pistol', 'pistol', .88], Assault:['rifle', 'rifle', 1], Burst:['rifle', 'rifle', 1.07], Shotgun:['heavy', 'pump', 1], Sniper:['heavy', 'heavy', 1], LMG:['heavy', 'rifle', .86], Fireworks:['tube', 'heavy', .92], Chicken:['tube', 'pump', 1.06] };
@@ -67,18 +67,23 @@ const HANDS = { Pistol:['pistol', 'pistol', 1], SMG:['rifle', 'pistol', 1.12], R
 const QUIET = { podi9:['light', 1], loku50:['rifle', .92], bambara:['light', 1.1], klb56:['rifle', 1], thunpara:['rifle', 1.09], mama12:['heavy', .96], peek:['heavy', 1.06], kadala:['rifle', .88], ginikeli:['heavy', .86], kukula:['heavy', .9] };
 /** Guns you work by hand after each shot: seconds until the pump or bolt. */
 const PUMP = { mama12:.36, peek:.62 };
-const LOOP = 39.4517;                                                       // seconds in the music loop, printed by scripts/make-sounds.py
+const LOOP = 17.98;                                                       // seconds in the music loop, set in scripts/make-theme.py
 const handFile = (g, what) => `${what}_${(HANDS[g.cls] || HANDS.Assault)[what === 'rack' ? 1 : 0]}`;
 const gunFile = g => g.quiet ? `q_${QUIET[g.id][0]}` : `g_${g.id}`;
 
 export function createAudio() {
   const AC = window.AudioContext || window.webkitAudioContext;
-  let ctx = null, master = null, sfx = null, on = true, music = null, want = 0, motor = null, air = null, lanka = false, clip = null, clipEnd = -99, held = null, side = 1;
+  let ctx = null, master = null, sfx = null, on = true, music = null, want = 0, motor = null, air = null, lanka = false, clip = null, clipEnd = -99, held = null, side = 1, waiting = false;
   const bufs = new Map(), last = new Map(), asked = new Map(), voices = [];
   const buffer = (key, fn) => {
     let b = bufs.get(key); if (b) return b;
     const d = fn(); b = ctx.createBuffer(1, d.length, R); b.copyToChannel(d, 0); bufs.set(key, b); return b;
   };
+  // The music is downloaded and unpacked before the first touch, so it starts with the touch and not seconds later.
+  const early = (async () => {
+    const O = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (!O) return;
+    try { const o = new O(2, 1, 44100); await Promise.all(['theme', 'sting'].map(async n => { const r = await fetch(`/snd/${n}.mp3`); if (!r.ok) return; const raw = await r.arrayBuffer(); bufs.set(`f:${n}`, await new Promise((ok, no) => o.decodeAudioData(raw, ok, no))); })); } catch {}
+  })();
   /** Downloads one recording once. b.lead is the silence mp3 puts in front, which we skip so shots are instant. */
   const load = (name, path = `/snd/${name}.mp3?v=2`, key = `f:${name}`) => {
     if (!ctx) return Promise.resolve(); if (asked.has(key)) return asked.get(key);
@@ -164,14 +169,17 @@ export function createAudio() {
       voices.push(v); if (voices.length > 7) { const o = voices.shift(), t = ctx.currentTime; try { o.g.gain.setTargetAtTime(0, t, .03); o.s.stop(t + .2); } catch {} }      // old echoes make room in full auto
       const pump = bufs.get(`f:${handFile(g, 'rack')}`); if (PUMP[g.id] && pump && !later) emit(pump, { volume:.5, wait:PUMP[g.id] });
     },
-    /** Orchestra loop for the menus and loading. level 0..1, or false to stop. It starts as soon as a tap allows sound. */
+    /** From the first note, for the trailer. */
+    theme() { if (music) { const m = music, t = ctx.currentTime; music = null; m.g.gain.setTargetAtTime(0, t, .02); m.s.stop(t + .2); } api.music(1); },
+    get early() { return early; },
+    /** Music loop for the menus and loading. level 0..1, or false to stop. It starts as soon as a tap allows sound. */
     music(level) {
       want = level || 0; if (!ctx) return; const t = ctx.currentTime;
       if (!want || !on) { if (music) { const m = music; music = null; m.g.gain.setTargetAtTime(0, t, .22); m.s.stop(t + 1.3); } return; }
       if (music) { music.g.gain.setTargetAtTime(want, t, .4); return; }
-      const b = bufs.get('f:music'); if (!b) { load('music').then(() => bufs.has('f:music') && want && !music && api.music(want)); return; }
-      const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.loop = true; s.loopStart = .15; s.loopEnd = .15 + LOOP; g.gain.value = 0; g.gain.setTargetAtTime(want, t, .5);
-      s.connect(g); g.connect(master); s.start(t, .25); music = { s, g };
+      const b = bufs.get('f:theme'); if (!b) { if (!waiting) { waiting = true; early.then(() => bufs.has('f:theme') || load('theme')).then(() => { waiting = false; if (bufs.has('f:theme') && want && !music) api.music(want); }); } return; }
+      const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.loop = true; s.loopStart = .15; s.loopEnd = .15 + LOOP; g.gain.value = 0; g.gain.setTargetAtTime(want, t, .03);
+      s.connect(g); g.connect(master); s.start(t, .15); music = { s, g };
     },
     /** The three-wheeler: a small one-cylinder engine. speed 0..1, or null to switch it off. */
     engine(speed) {

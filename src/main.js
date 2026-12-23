@@ -3,6 +3,7 @@ import './style.css';
 import './look.css';
 import * as THREE from 'three';
 import { lockSideways, sideways } from './sideways.js';
+import { createTrailer } from './trailer.js';
 import { runLoader } from './loader.js';
 import { createUI } from './ui.js';
 import { createAudio } from './audio.js';
@@ -138,7 +139,7 @@ const CAMERA_HELP = {
 };
 async function begin(asked) {
   const p = plan; let cam = null; const story = p.kind === 'story', useCam = !story && !(p.kind === 'solo' && p.world);
-  audio.play('intro'); audio.music(1); screen = 'loading'; ui.show('ready'); document.body.classList.add('loading');
+  audio.play('sting'); audio.music(1); screen = 'loading'; ui.show('ready'); document.body.classList.add('loading');
   await runLoader({ minMs:params.has('fast') ? 0 : 5200, slide:story ? 'chase' : '', tasks:[
     { label:story ? 'Making the tea' : 'Waking the camera', run:async r => { if (useCam) cam = await openCamera(); r(1); } },
     { label:'Cleaning the guns', run:async r => { fillSlots(); await stage.gun.preload(slots.map(s => s.id)); r(1); } },
@@ -367,12 +368,14 @@ async function boot() {
   mods = { camera:import('./camera.js'), net:import('./net.js'), marker:import('./marker.js') };
   const lazy = (k, f) => Object.defineProperty(mods, k, { configurable:true, get() { const p = f(); Object.defineProperty(mods, k, { value:p }); return p; } });
   lazy('vision', () => import('./vision.js')); lazy('solo', () => import('./solo.js')); lazy('story', () => import('./story/story.js'));
-  screen = 'loading';
+  screen = 'loading'; const invited = /^[A-Z]{4}$/i.test(params.get('room') || ''), opening = !invited && (!params.has('fast') || params.has('trailer')) ? createTrailer(audio) : null;
   await runLoader({ minMs:params.has('fast') ? 0 : 3800, tasks:[
     { label:'Waking the uncle', run:async r => { const { createStage } = await import('./stage.js'); stage = await createStage({ canvas }); r(1); } },
     { label:'Polishing two guns', run:async r => { while (!stage) await new Promise(s => setTimeout(s, 30)); await stage.gun.preload(slots.map(s => s.id)); r(1); } },
     { label:'Finding which way is up', run:async r => { const { createMotion } = await mods.camera; motion = createMotion(canvas); r(1); } },
+    { label:'Tuning the drums', run:async r => { await Promise.race([Promise.all([audio.early, opening?.ready]), new Promise(s => setTimeout(s, 4000))]); r(1); } },
   ] });
+  if (opening) { const close = await opening.run(); requestAnimationFrame(() => requestAnimationFrame(close)); }
   stage.gun.show(false); last = now(); requestAnimationFrame(frame); addEventListener('resize', () => stage.resize()); addEventListener('orientationchange', () => setTimeout(() => stage.resize(), 250));
   screen = 'home'; ui.show('home');
   const code = (params.get('room') || '').toUpperCase(); if (/^[A-Z]{4}$/.test(code)) { history.replaceState(null, '', location.pathname); if (profile.name) connect({ code }); else ui.invite?.(code); }

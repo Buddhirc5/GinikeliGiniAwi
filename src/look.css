@@ -230,3 +230,31 @@ header .how{margin-left:auto}
 
 .settings .credits{display:block;padding:12px;text-align:center;font-size:16px;color:#b9cfca}
 @media (orientation:portrait){.play[data-mode=online] .hp{width:122px}}
+
+/* ---------- start screen and trailer ---------- */
+#trailer{position:fixed;inset:0 0 auto;height:var(--vh,100%);z-index:45;overflow:hidden;background:#000;color:#fff3dc;transition:opacity .4s}
+#trailer[hidden]{display:none}#trailer.out{opacity:0;pointer-events:none}
+#trailer img,#trailer video{display:block}#trailer video{width:100%;height:100%;object-fit:cover}
+#trailer .tf,#trailer .ts{position:absolute;inset:0;overflow:hidden}#trailer .ts{visibility:hidden}#trailer .ts.on{visibility:visible}
+#trailer .tb{position:absolute;left:-4%;top:-4%;width:108%;height:108%;object-fit:cover;object-position:50% 45%}
+#trailer .bar{position:absolute;left:0;right:0;height:13%;background:#000;transition:transform .16s ease-out}#trailer .bar.a{top:0}#trailer .bar.b{bottom:0}
+#trailer.open .bar.a{transform:translateY(-55%)}#trailer.open .bar.b{transform:translateY(55%)}
+#trailer .q{background:linear-gradient(#b8502a,#ee9a45 46%,#a8431f)}#trailer .q .tb{mix-blend-mode:multiply;filter:grayscale(1) contrast(1.9) brightness(.86)}#trailer .q:nth-child(2) .tb{object-position:50% 66%}#trailer .q::after{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 50% 45%,transparent 30%,rgba(20,6,4,.78))}
+#trailer .q.on .tb{animation:tpush 2.4s linear both}@keyframes tpush{from{transform:scale(1)}to{transform:scale(1.09)}}
+#trailer .q p{position:absolute;z-index:1;left:8%;right:8%;top:50%;translate:0 -50%;margin:0;text-align:center;font:600 clamp(24px,5.2vmax,44px)/1.15 var(--txt);text-wrap:balance;text-shadow:0 2px 14px rgba(0,0,0,.7)}
+#trailer .q.on p{animation:tin .5s .12s ease-out both}@keyframes tin{from{opacity:0}to{opacity:1}}
+#trailer .l{background:var(--k)}#trailer .l .tb{mix-blend-mode:multiply;opacity:.75}#trailer .l.full .tb{mix-blend-mode:normal;opacity:1}
+#trailer .l.on .tb{animation:tpush 1.3s linear both}
+#trailer .tc2{position:absolute;top:4%;left:66%;height:165%;width:auto;max-width:none;translate:-50% 0}#trailer .odd .tc2{left:34%}
+#trailer .on .tc2{animation:tcin 1.3s cubic-bezier(.1,.9,.2,1) both}@keyframes tcin{from{transform:translateX(9%) scale(1.06)}30%{transform:none}to{transform:scale(1.03)}}
+#trailer .odd.on .tc2{animation-name:tcin2}@keyframes tcin2{from{transform:translateX(-9%) scale(1.06)}30%{transform:none}to{transform:scale(1.03)}}
+#trailer .l p{position:absolute;left:6%;bottom:15%;width:42%;margin:0;font:700 clamp(40px,8.6vmax,84px)/.95 var(--sign);color:#0a1418;text-wrap:balance}#trailer .odd p{left:auto;right:6%;text-align:right}#trailer .full p{left:6%;right:auto;text-align:left;color:#fff3dc;text-shadow:0 3px 18px rgba(0,0,0,.65)}
+#trailer .z{background:#061c1f}#trailer .z img{position:absolute;left:50%;top:50%;width:min(66vw,118vh,560px);height:auto;translate:-50% -50%}
+#trailer .z.on img{animation:thit 2.6s cubic-bezier(.05,.9,.2,1) both}@keyframes thit{from{transform:scale(1.5);opacity:0}8%{opacity:1}22%{transform:scale(1.02)}to{transform:scale(1)}}
+#trailer .go{position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;background:#000;color:inherit;transition:opacity .25s}#trailer .go.gone{opacity:0}
+#trailer .go::after{content:'';position:absolute;inset:0;background:linear-gradient(rgba(4,14,16,.15),rgba(4,14,16,.72))}
+#trailer .lg{position:absolute;z-index:1;left:50%;top:40%;width:min(58vw,96vh,460px);height:auto;translate:-50% -50%}
+#trailer .go b{position:absolute;z-index:1;left:0;right:0;bottom:calc(var(--sb) + 13%);font:700 26px/1 var(--txt);animation:tpulse 1.6s ease-in-out infinite}@keyframes tpulse{50%{opacity:.45}}
+#trailer .skip{position:absolute;right:calc(var(--sr) + 12px);top:calc(var(--st) + 10px);min-width:64px;height:44px;border:0;border-radius:4px;background:rgba(6,20,24,.6);color:#fff;font:600 17px/1 var(--txt)}#trailer .skip[hidden]{display:none}
+@media (orientation:portrait){#trailer .lg{width:78vw}#trailer .z img{width:84vw}#trailer .tc2,#trailer .odd .tc2{left:50%;top:9%;height:96%}#trailer .l p,#trailer .odd p{left:0;right:0;bottom:9%;width:auto;padding:14px 20px 16px;text-align:center;background:var(--k);font-size:clamp(40px,14vw,64px)}#trailer .full p{left:0;right:0;text-align:center;background:none}}
+@media (prefers-reduced-motion:reduce){#trailer *{animation:none!important}}
