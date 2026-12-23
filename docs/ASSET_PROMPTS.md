@@ -6,7 +6,7 @@ Send images back under the file name shown. Ask Gemini for the largest size it o
 
 Use this text, then add ONE character line at the end:
 
-> Original stylised video game loading screen illustration, bold clean ink outlines, flat cel-shaded colour blocks, strong warm sunset rim light, high contrast, confident funny attitude, slightly exaggerated proportions. One fictional adult character only, waist up, full head and both hands visible, centred, not cropped. Background is one flat solid pure green #00FF00 with no shadow or gradient. Vertical 9:16. No text, no logo, no watermark, no real person, no real brand. CHARACTER:
+> Original stylised video game loading screen illustration, realistic adult proportions, detailed digital painting with clean ink outlines and hard-edged cel shading, bright white rim light, rich saturated colours, serious face in a funny situation. One fictional adult character only, waist up, full head and both hands visible, centred, not cropped. Background is one flat solid pure green #00FF00 with no shadow or gradient. Vertical 9:16. No text, no logo, no watermark, no real person, no real brand. CHARACTER:
 
 - `load_uncle.png`: a Sri Lankan uncle with a big moustache, white banian and checked sarong, gold sunglasses, holding an oversized orange toy-like shotgun over his shoulder.
 - `load_aunty.png`: a fierce Sri Lankan aunty in a bright batik saree and hair bun, tactical vest over it, holding a rolling pin in one hand and a futuristic blaster in the other.
@@ -15,8 +15,8 @@ Use this text, then add ONE character line at the end:
 
 ## B. Loading-screen backgrounds (9:16)
 
-- `bg_colombo.png`: Original stylised video game loading screen background, flat cel-shaded colour blocks with clean ink outlines, tropical city street at sunset, three-wheelers, tangled power lines, palm trees, small shops with blank signs, deep teal shadows and hot orange sky. Empty centre for a character. Vertical 9:16. No people, no text, no logo.
-- `bg_fireworks.png`: Original stylised video game loading screen background, flat cel-shaded colour blocks with clean ink outlines, tropical seaside promenade at night, huge fireworks, food carts with glowing lamps, deep teal and turmeric yellow. Empty centre for a character. Vertical 9:16. No people, no text, no logo.
+- `bg_colombo.png`: Original stylised video game loading screen background, clean ink outlines, very pale washed-out look using only lavender, soft blue and white, bright overexposed light, tropical city street at midday, three-wheelers, tangled power lines, palm trees, small shops with blank signs. Empty centre for a character. Vertical 9:16. No people, no text, no logo.
+- `bg_fireworks.png`: Original stylised video game loading screen background, clean ink outlines, very pale washed-out look using only lavender, soft blue and white, bright overexposed light, tropical seaside promenade at night, huge fireworks, food carts with glowing lamps. Empty centre for a character. Vertical 9:16. No people, no text, no logo.
 
 ## C. Logo and icon
 
