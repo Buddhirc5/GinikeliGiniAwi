@@ -90,7 +90,7 @@ export function createUI(handlers = {}) {
 </section>
 
 <section class="scr home" data-scr="home">${scene('colombo', 'uncle')}
-  <div class="phone" aria-hidden="true"><div class="lens"><img class="bg" src="/art/bg_colombo.webp" alt=""><img class="who uncle" src="/art/load_uncle.webp" alt=""><img class="foe f1" src="/art/enemy_crow.webp" alt=""><img class="foe f2" src="/art/enemy_mosquito.webp" alt=""><span class="tag r g0">Real friend</span><span class="tag g1">AR crow</span><span class="tag g2">AR mosquito</span></div><svg class="cross" viewBox="-32 -32 64 64"><path d="M-28 0h16M12 0h16M0-28v16M0 12v16" stroke="#061c1f" stroke-width="8"/><path d="M-27 0h14M13 0h14M0-27v14M0 13v14" stroke="currentColor" stroke-width="5"/><circle r="3" fill="currentColor"/></svg><div class="bezel"></div></div>
+  <div class="phone" aria-hidden="true"><div class="lens"><img class="bg" src="/art/bg_colombo.webp" alt=""><img class="who uncle" src="/art/load_uncle.webp" alt=""><img class="foe f1" src="/art/enemy_crow.webp" alt=""><img class="foe f2" src="/art/enemy_mosquito.webp" alt=""><span class="tag r g0">Real friend</span><span class="tag g1">AR crow</span><span class="tag g2">Mosquito</span></div><svg class="cross" viewBox="-32 -32 64 64"><path d="M-28 0h16M12 0h16M0-28v16M0 12v16" stroke="#061c1f" stroke-width="8"/><path d="M-27 0h14M13 0h14M0-27v14M0 13v14" stroke="currentColor" stroke-width="5"/><circle r="3" fill="currentColor"/></svg><div class="bezel"></div></div>
   <img class="logo" src="/art/logo.webp" alt="Gini Awi and Gini Keli">
   <button class="ib snd" data-act="sound"></button>
   <div class="homebox">
@@ -416,7 +416,7 @@ export function createUI(handlers = {}) {
       const e = make('div', mine ? 'mine' : '', text); E.feed.prepend(e); while (E.feed.children.length > 3) E.feed.lastChild.remove(); setTimeout(() => e.remove(), 5200);
     },
     banner(title, sub = '') {
-      E.ban.firstChild.textContent = title; E.ban.lastChild.textContent = sub; banT?.cancel();
+      E.ban.firstChild.textContent = title; E.ban.lastChild.textContent = sub; E.ban.classList.toggle('long', title.length > 13); banT?.cancel();
       const still = calm(); banT = E.ban.animate([{ opacity:0, transform:still ? 'none' : 'translateX(-46%) skewX(-14deg)' }, { opacity:1, transform:'none', offset:.1 }, { opacity:1, transform:still ? 'none' : 'translateX(1.5%)', offset:.82 }, { opacity:0, transform:still ? 'none' : 'translateX(46%) skewX(-14deg)' }], { duration:/^\d$/.test(title) ? 950 : 2100, easing:'cubic-bezier(.2,.8,.3,1)' });
     },
     hurt(amount = 10, gun) {

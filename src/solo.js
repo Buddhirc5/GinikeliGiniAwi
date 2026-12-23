@@ -228,6 +228,7 @@ export async function createSolo({ stage, audio, map, world = false, onEvent = (
       if (e.type === 'gas' && Math.abs(u) < .26 + a && v > 1.86 && v < 2.55 + a) part = 'tank';
       else if (e.weak && u * u / ((.17 + a) ** 2) + (v - .95) ** 2 / ((.24 + a) ** 2) < 1) part = 'tank';
       else if (hd < hr * hr) part = 'head'; else if (segDist2(u, v, 0, .82, 0, 1.12) < (.4 + a) ** 2) part = 'body';
+      else if (e.type === 'gas') { if (segDist2(Math.abs(u), v, .36, 1.2, .5, 1.95) < (.13 + a) ** 2 || segDist2(Math.abs(u), v, .24, .08, .2, .5) < (.11 + a) ** 2) part = 'limb'; }
       else { const w = 1.22 - Math.sin(e.flap) * -.55, g = (.12 + a) ** 2; if (segDist2(u, v, -.36, 1.2, -.84, w - .55) < g || segDist2(u, v, .36, 1.2, .84, w - .55) < g || segDist2(u, v, -.24, .08, -.2, .5) < (.11 + a) ** 2 || segDist2(u, v, .24, .08, .2, .5) < (.11 + a) ** 2) part = 'limb'; }
     }
     if (!part) return false; H.t = t; H.part = part; H.e = e; H.what = 'foe'; return true;
@@ -485,8 +486,8 @@ export async function createSolo({ stage, audio, map, world = false, onEvent = (
     for (const s of shots) if (s.on) one(s.x, s.y, s.z, 1, .05, .05, 1.15);
     for (const s of eggsL) if (s.on) one(s.x, s.y, s.z, 1, .75, .1, .9);
     for (const e of foes) if (e.on && !e.gone) { if (e.type === 'mozzie' ? e.rad < 3.4 : e.F.fly ? e.charge > 0 : e.type === 'boss' || Math.hypot(e.x, e.z) < 7.5) one(e.x, e.F.fly ? e.y : e.y + e.s, e.z, 1, e.F.fly ? .12 : .42, .05, 1); }
-    // Nobody in sight at all: point at the nearest one, so nobody has to search the room.
-    if (!n) { let best = null, bd = 99; for (const e of foes) if (e.on && !e.gone) { if (seen(e.x, e.z, .3)) { best = null; break; } const d = Math.hypot(e.x, e.z); if (d < bd) { bd = d; best = e; } } if (best) one(best.x, best.F.fly ? best.y : best.y + best.s, best.z, 1, .85, .6, .8); }
+    // Nobody in sight at all: tell the HUD where the nearest one is, so nobody has to search the room.
+    if (!n) { let best = null, bd = 99; for (const e of foes) if (e.on && !e.gone) { if (seen(e.x, e.z, .3)) { best = null; break; } const d = Math.hypot(e.x, e.z); if (d < bd) { bd = d; best = e; } } if (best) danger = side3(best.x, best.z); }
     if (danger && T - threatAt >= 1) { threatAt = T; onEvent({ type:'threat', side:danger }); }
   }
   function update(dt) {

@@ -118,8 +118,9 @@ export function createFx({ scene, camera }) {
     muzzle(power = 1, hex = 0xffb060) { if (!camera) return; _v.set(.1, -.1, -1).applyQuaternion(camera.quaternion).add(camera.position); flash(_v, hex, 5 * power); trauma = Math.min(1, trauma + .05 * power); },
     tracer(from, to, hex = 0xffd890) {
       _v.copy(to).sub(from); const d = _v.length(); if (d < .4) return; const sp = Math.max(70, d / .16); _v.multiplyScalar(sp / d);
-      P.add(F.streak, ADD, from.x, from.y, from.z, _v.x, _v.y, _v.z, d / sp, .03, .034, hex, 1, 0, 0, .045);
-      P.add(F.glow, ADD, from.x, from.y, from.z, _v.x, _v.y, _v.z, d / sp, .07, .1, hex, .6);
+      P.add(F.streak, ADD, from.x, from.y, from.z, _v.x, _v.y, _v.z, d / sp, .06, .11, hex, 1, 0, 0, .06);
+      P.add(F.streak, ADD, from.x, from.y, from.z, _v.x, _v.y, _v.z, d / sp, .03, .05, 0xffffff, 1, 0, 0, .04);
+      P.add(F.glow, ADD, from.x, from.y, from.z, _v.x, _v.y, _v.z, d / sp, .14, .3, hex, .9);
     },
     impact(p, kind = 'dust') {
       const n = back(p), x = p.x, y = p.y, z = p.z, k = Math.min(2.2, .6 + p.distanceTo(camera.position) * .09);  // far hits stay readable

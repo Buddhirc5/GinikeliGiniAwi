@@ -225,7 +225,7 @@ async function street() {
     if (BOARD[c]) {
       const [a, b, d, e] = BOARD[c], X = v => (v - col * px) / px, Y = v => (v - row * px) / px, o = c === 0 || c === 5 ? .16 : .12; face(X(a), Y(b), X(d), Y(e), o, o, '#ffffff');
       const p = at((X(a) + X(d)) / 2, (Y(b) + Y(e)) / 2, o / 2 - .01), bw = (X(d) - X(a)) * w, bh = (Y(e) - Y(b)) * h; B.box(Math.abs(dx) * bw + Math.abs(nx) * o, bh, Math.abs(dz) * bw + Math.abs(nz) * o, '#6b6258', ...p);
-      const m = .03, uv = signUV(sign++ % 11); T.quad(at(X(a) + m, Y(e), o + .02), at(X(d) - m, Y(e), o + .02), at(X(d) - m, Y(b), o + .02), at(X(a) + m, Y(b), o + .02), '#ffffff', uv, [nx, 0, nz]);
+      const m = .03, uv = signUV(sign++ % 16); T.quad(at(X(a) + m, Y(e), o + .02), at(X(d) - m, Y(e), o + .02), at(X(d) - m, Y(b), o + .02), at(X(a) + m, Y(b), o + .02), '#ffffff', uv, [nx, 0, nz]);
     }
     const mx = ox - nx * deep / 2, mz = oz - nz * deep / 2; B.box(Math.abs(dx) * w * .995 + Math.abs(nx) * (deep - .06), H - .05, Math.abs(dz) * w * .995 + Math.abs(nz) * (deep - .06), ['#a89f8c', '#9aa39b', '#b7a48d', '#8f8d88'][Math.floor(r() * 4)], mx - nx * .02, FLOOR + H / 2 - .03, mz - nz * .02);
     B.box(Math.abs(dx) * w + Math.abs(nx) * .5, .32, Math.abs(dz) * w + Math.abs(nz) * .5, '#8d8579', ox + nx * .05, FLOOR + H + .1, oz + nz * .05);
@@ -333,7 +333,7 @@ async function promenade() {
   const uni = { uT:{ value:0 }, uFlash:{ value:new THREE.Vector4() } };
   const sky = new THREE.Mesh(new THREE.SphereGeometry(96, 24, 14), new THREE.ShaderMaterial({ side:THREE.BackSide, depthWrite:false, uniforms:uni, vertexShader:'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
     fragmentShader:`varying vec3 vP; uniform vec4 uFlash; void main(){ vec3 d = normalize(vP); float h = max(0., d.y); vec3 c = mix(vec3(.05,.04,.095), vec3(.006,.011,.035), smoothstep(0., .5, h)); float city = smoothstep(-.35, .9, d.x * .75 - d.z * .35);
-      c += vec3(.34,.13,.05) * city * exp(-h * 8.); c += vec3(.045,.028,.08) * exp(-h * 3.5); c += uFlash.rgb * uFlash.a * (.10 + .25 * exp(-h * 2.)) * smoothstep(-.2, 1., -d.z * .8 - d.x * .5); gl_FragColor = vec4(c, 1.);\n#include <colorspace_fragment>\n}` }));
+      c += vec3(.34,.13,.05) * city * exp(-h * 8.); c += vec3(.045,.028,.08) * exp(-h * 3.5); c += uFlash.rgb * uFlash.a * (.035 + .12 * exp(-h * 2.)) * smoothstep(-.2, 1., -d.z * .8 - d.x * .5); gl_FragColor = vec4(c, 1.);\n#include <colorspace_fragment>\n}` }));
   sky.renderOrder = -20; sky.frustumCulled = false;
   const seaGeo = new THREE.PlaneGeometry(96, 190, 1, 1); seaGeo.rotateX(-Math.PI / 2); seaGeo.translate(-48, 0, 0);
   const sea = new THREE.Mesh(seaGeo, new THREE.ShaderMaterial({ uniforms:uni, vertexShader:'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',

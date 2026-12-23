@@ -168,12 +168,13 @@ function play() {
   live = { started:now(), next:0, busyUntil:0, reloadEnd:0, steps:null, trigger:false, ads:false, bloom:0, burst:0, shots:0, hits:0, kills:0, heads:0, streak:0, score:0, dead:false, paused:false, friendHp:100, friendBack:0, endsAt:0, sec:-1 };
   screen = 'play'; ui.show('play'); ui.hud.mode(plan.kind); ui.hud.dead(null); ui.hud.hp(100); ui.hud.score('0'); ui.hud.status(null); ui.hud.timer(null); ui.hud.board(null); ui.hud.target(null);
   document.body.classList.toggle('no-cam', !camera?.ok || (plan.kind === 'solo' && !!solo?.world));
-  stage.setLight(.7, false); stage.resize(); stage.gun.show(true); motion.recenter(); hold(0, true); wake(true);
+  stage.setLight(.7, false); stage.resize(); stage.gun.inspect(false); stage.gun.show(true); motion.recenter(); hold(0, true); wake(true);
   if (vision) { VISION() ? vision.start() : vision.stop(); vision.setZoom(1); }
   if (plan.kind === 'solo') { stage.setLight(solo.night ? .45 : .75, !!solo.night); solo.start(); }
   else if (plan.kind === 'practice') { live.endsAt = now() + 90000; ui.hud.banner('PRACTICE', '90 seconds. Aim at a friend.'); audio.play('wave'); }
-  else { needIds(); if (pendingStart) countdown(); if (joined && joined.alive === false) live.dead = true; if (room) live.endsAt = now() + room.left; }
+  else { needIds(); if (pendingStart) countdown(); if (joined && joined.alive === false) lieDown(); else if (joined?.hp < 100) ui.hud.hp(live.hp = joined.hp); if (room) live.endsAt = now() + room.left; }
 }
+function lieDown() { live.dead = true; live.trigger = false; aim(false); stage.gun.show(false); ui.hud.hp(0); ui.hud.dead({ text:'You were still on the floor.', seconds:5 }); }
 function stopPlay() {
   live = null; vision?.stop(); stage?.gun.show(false); stage?.setZoom(1); ui.hud.scope(null); ui.hud.dead(null); wake(false); video.style.transform = '';
 }
@@ -221,7 +222,7 @@ function showLobby() { screen = 'lobby'; ui.show('lobby'); paintLobby(); }
 function paintLobby() { if (room && joined) ui.lobby(room, joined.id, joined.code, `${location.origin}${location.pathname}?room=${joined.code}`); }
 function onMessage(m) {
   const h = ui.hud;
-  if (m.type === 'joined') { const first = !joined; joined = m; if (first) { screen = 'ready'; ui.show('ready'); } else if (live) { live.dead = !m.alive; h.hp(m.hp); h.dead(null); } }
+  if (m.type === 'joined') { const first = !joined; joined = m; if (first) { screen = 'ready'; ui.show('ready'); } else if (live) { if (!m.alive) lieDown(); else { if (live.dead) { live.dead = false; stage.gun.show(true); } h.dead(null); h.hp(live.hp = m.hp); } } }
   else if (m.type === 'error') { if (m.gone) { net.leave(); if (plan?.kind === 'online') home(); } else if (!joined) { net.leave(); plan = null; } ui.error(m.text); }
   else if (m.type === 'state') {
     room = m; me = m.players.find(p => p.id === joined?.id); needIds();
@@ -307,7 +308,7 @@ function frame(t) {
   }
   if (live && !live.trigger && n < live.busyUntil) live.pulled = false;
   if (!live) return;
-  if (plan.kind === 'solo') solo.update(dt);
+  if (plan.kind === 'solo') { solo.update(dt); if (live && solo.score !== live.score) { live.score = solo.score; ui.hud.score(String(solo.score)); } }
   if (!live) return;
   if (live.endsAt) {
     const s = Math.max(0, Math.ceil((live.endsAt - n) / 1000)); if (s !== live.sec) { live.sec = s; ui.hud.timer(s); if (s <= 5 && s > 0) audio.play('beep'); if (s === 0 && plan.kind === 'practice' && !live.dead) finish({ title:'TIME UP', solo:{ score:live.score, kills:live.kills, text:live.kills ? `Your friend was sent to buy bread ${live.kills} times.` : 'Your friend is still alive. Embarrassing.' } }); }

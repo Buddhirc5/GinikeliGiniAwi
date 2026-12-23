@@ -68,7 +68,7 @@ export async function createStage({ canvas }) {
     update(dt) {
       dt = Math.min(dt, .1);
       const z = stage.zoom + (zoomTo - stage.zoom) * (1 - Math.exp(-dt * 13)), nz = Math.abs(z - zoomTo) < .002 ? zoomTo : z; if (nz !== stage.zoom) { stage.zoom = nz; lens(); }
-      bright += (brightTo - bright) * (1 - Math.exp(-dt * 3)); const k = night ? .35 + bright * .45 : .45 + bright * .8;
+      bright += (brightTo - bright) * (1 - Math.exp(-dt * 3)); const k = night ? .28 + bright * .5 : .45 + bright * .8;
       hemi.intensity = 1.1 * k; sun.intensity = (night ? .9 : 2.2) * k; sun.color.set(night ? 0xbcd0ff : 0xfff0d8); scene.environmentIntensity = .55 * k; stage.fx.setLight(Math.min(1, .35 + k * .6));
       stage.gun.light(k, night); stage.gun.update(dt); stage.fx.update(dt); adapt();
     },

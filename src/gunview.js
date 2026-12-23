@@ -182,7 +182,7 @@ const rsn = r => (r() - .5) * 1.1;
 const PATCH = {
   head:'uniform sampler2D uSkin; uniform float uMix,uGold,uRef,uSkinTo,uFold,uSoft; varying vec3 vGun,vNg; float gLum;\n',
   map:`#include <map_fragment>
-  float topf=uFold*(1.-smoothstep(.5,.85,abs(normalize(vNg).x))); if(topf*uSoft>0.) diffuseColor.rgb=mix(diffuseColor.rgb,texture2D(map,vMapUv,4.).rgb,topf*uSoft*.85);   // aiming: calm the folded picture right under the eye
+  float topf=uFold*(1.-smoothstep(.5,.85,abs(normalize(vNg).x))); if(topf*uSoft>0.) { float r=vGun.z/.0052, w=1.-smoothstep(.25,.6,fwidth(r)); diffuseColor.rgb=mix(diffuseColor.rgb,mix(texture2D(map,vMapUv,5.5).rgb,vec3(.09),.22)*(1.-.45*w*smoothstep(.55,.75,fract(r))*(1.-smoothstep(.0068,.0074,abs(vGun.x)))*smoothstep(.9,.98,normalize(vNg).y)),topf*uSoft); }   // aiming: calm the folded picture right under the eye
   gLum=dot(diffuseColor.rgb,vec3(.3,.55,.15));
   float sk=uMix*step(-uSkinTo,vGun.z);
   if(sk>0.){ vec3 pt=texture2D(uSkin,vec2(vGun.z+vGun.x*.35,vGun.y+abs(vGun.x)*.9)*5.2).rgb; float dt=clamp(pow(gLum/uRef,.75),.1,1.2); diffuseColor.rgb=mix(diffuseColor.rgb,pt*dt*.82,sk); }`,
@@ -192,7 +192,7 @@ function patch(mat, u) {
     Object.assign(s.uniforms, u);
     s.vertexShader = 'varying vec3 vGun,vNg;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvGun=position; vNg=normal;');
     s.fragmentShader = PATCH.head + s.fragmentShader.replace('#include <map_fragment>', PATCH.map)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(clamp(roughnessFactor-gLum*.35+topf*.24,.2,1.),.2+.25*(1.-clamp(gLum/uRef,0.,1.)),uGold*sk);')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(clamp(roughnessFactor-gLum*.35+topf*(.24+uSoft*.3),.2,1.),.2+.25*(1.-clamp(gLum/uRef,0.,1.)),uGold*sk);')
       .replace('#include <normal_fragment_maps>', 'vec3 n0=normal;\n#include <normal_fragment_maps>\nif(uFold>0.) normal=normalize(mix(n0,normal,smoothstep(.5,.85,abs(normalize(vNg).x))));')   // folded walls repeat the picture: no relief there
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor=mix(mix(metalnessFactor,.15,sk),1.,uGold*sk);');
   };
@@ -562,7 +562,7 @@ export function createGunView({ stage, load, env }) {
     inspectDrag(dx) { inspYaw += dx * .011; inspV = dx * .3; inspTouch = 1.2; },
     muzzleWorld(out) { if (!cur) return out.set(.15, -.15, -.6).applyQuaternion(stage.camera.quaternion).add(stage.camera.position); muzzleCam(v2); if (cur.scoped && a01 > .9) v2.set(0, -.03, -.6); return world(v2, out, -v2.z); },
     resize(w, h) { W = w; H = h; layout(); },
-    light(k, night) { bright = k; keyK = 2.3 * k; key.color.set(night ? 0xffd2a0 : 0xfff8f0); rimK = 2.7 * (.35 + k * .65); rim.color.set(night ? 0x86a8ff : 0xa9d2ff); envK = .25 + .75 * k; puff.mat.uniforms.uLight.value = Math.min(1, .3 + k * .65); },
+    light(k, night) { bright = k; keyK = 2.3 * k; key.color.set(night ? 0xffd2a0 : 0xfff8f0); rimK = 2.7 * (.35 + k * .65); rim.color.set(night ? 0x86a8ff : 0xa9d2ff); envK = Math.min(1.05, Math.max(.26, k * 1.25 - .28)); puff.mat.uniforms.uLight.value = Math.min(1, .3 + k * .65); },
     setEnv(t) { env = mats.env = t; scene.environment = t; mats.kit.envMap = t; if (cur) cur.group.traverse(o => { if (o.material?.envMap) o.material.envMap = t; }); },
     update(dt) {
       time += dt; puff.update(dt); blastK *= Math.exp(-dt * 28); blast.intensity = blastK; heat = Math.max(0, heat - dt * .16);
@@ -572,7 +572,7 @@ export function createGunView({ stage, load, env }) {
       const goal = ads && !rel && equipT > equipDur * .6 && !insp ? 1 : 0, wA = goal ? 17 : 14; for (let i = 0; i < n; i++) { adsV += (wA * wA * (goal - a01) - 2 * wA * adsV) * h; a01 += adsV * h; } a01 = clamp(a01, 0, 1); if (goal && a01 > .997) a01 = 1; if (!goal && a01 < .003) a01 = 0;
       if (cur) { cur.left.visible = cur.right.visible = inspK < .25; }
       if (!cur) { beam.visible = dot.visible = false; return; }
-      equipT += dt; shotT += dt; const c = cur.cfg, a = ss(0, 1, a01), sw = lerp(1, .12, a); cur.soft.value = a; rim.intensity = rimK * (1 - .8 * a); key.intensity = keyK * (1 + inspK * .9); scene.environmentIntensity = envK * (1 + inspK * .9);   // seen from behind the sights the rim light would glare
+      equipT += dt; shotT += dt; const c = cur.cfg, a = ss(0, 1, a01), sw = lerp(1, .12, a); cur.soft.value = c.tubes ? 0 : a; rim.intensity = rimK * (1 - .97 * a); key.intensity = keyK * (1 + inspK * .9); scene.environmentIntensity = envK * (1 + inspK * .9); if (!cur.envs) { const l = new Set(); cur.group.traverse(o => { if (o.material?.envMap) l.add(o.material); }); cur.envs = [...l]; for (const m of l) m.userData.env ??= m.envMapIntensity; } for (const m of cur.envs) m.envMapIntensity = m.userData.env * scene.environmentIntensity;   // seen from behind the sights the rim light would glare
 
       /* moving parts */
       let slide = 0;                                             // bolt or slide travel 0..1
