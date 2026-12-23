@@ -1,0 +1,37 @@
+{
+  "name": "gini-awi-gini-keli",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "test": "node --test test/rules.test.js",
+    "start": "node server/index.js",
+    "build": "vite build",
+    "dev": "vite"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Buddhirc5/GinikeliGiniAwi.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/Buddhirc5/GinikeliGiniAwi/issues"
+  },
+  "homepage": "https://github.com/Buddhirc5/GinikeliGiniAwi#readme",
+  "dependencies": {
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "@fontsource/stick-no-bills": "^5.3.1",
+    "@mediapipe/tasks-vision": "^1.5.0",
+    "cannon-es": "^0.20.0",
+    "js-aruco2": "^2.0.0",
+    "qrcode": "^1.5.4",
+    "three": "^0.188.0",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "vite": "^8.4.5"
+  },
+  "type": "module",
+  "private": true
+}
