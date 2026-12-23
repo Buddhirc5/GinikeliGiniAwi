@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { createLand, loadStory, height, CAMP, RUINS, YARD } from './land.js';
 import { Human } from './human.js';
-import { Beast, Flock } from './animals.js';
+import { Beast, Dog, Flock } from './animals.js';
 import { wind, blow } from './wind.js';
 import { createStoryHud } from './hud.js';
 import { CHAPTERS } from './missions.js';
@@ -35,7 +35,7 @@ function loop(x0, x1, z0, z1, back) {
 export async function createStory({ stage, audio, motion, play, onEvent, report = () => {} }) {
   const { scene, camera, fx } = stage, land = await createLand(stage, v => report(v * .55)), { solid, way } = land;
   let got = 0; const load = (n, base) => (base || loadStory)(n).then(g => { report(.55 + .3 * ++got / 38); return land.lit(g); }), M = {};
-  await Promise.all([...PEOPLE.flatMap(n => [n, n + '-far']), 'cow', 'dog', 'elephant', 'crow', 'bomb', 'drum', 'crate', 'carton', ...Object.values(GUN).map(g => g[0])].map(async n => { M[n] = await load(n.replace(/^(uncle|aunty|man2|boss)(?=-far|$)/, k => PORTRAIT[k])); }).concat([load('tuk', stage.loadModel).then(g => { M.tuk = g; }), new THREE.TextureLoader().loadAsync('/story/hide.webp').then(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; M.hide = t; })]));
+  await Promise.all([...PEOPLE.flatMap(n => [n, n + '-far']), 'cow', 'streetdog', 'elephant', 'crow', 'bomb', 'drum', 'crate', 'carton', ...Object.values(GUN).map(g => g[0])].map(async n => { M[n] = await load(n.replace(/^(uncle|aunty|man2|boss)(?=-far|$)/, k => PORTRAIT[k])); }).concat([load('tuk', stage.loadModel).then(g => { M.tuk = g; }), new THREE.TextureLoader().loadAsync('/story/hide.webp').then(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; M.hide = t; })]));
   const rest = y => ({ height:(x, z) => Math.max(height(x, z), solid.top(x, z, y)), push:(p, r) => solid.push(p, r) }), group = new THREE.Group(); scene.add(group);
   const t1 = V(), t2 = V(), t3 = V(), eye = V(), look = V(), q1 = new THREE.Quaternion(), m1 = new THREE.Matrix4(), one = V(1, 1, 1);
 
@@ -64,9 +64,10 @@ export async function createStory({ stage, audio, motion, play, onEvent, report 
   const mine = tukAt(-14, -4.3, PI / 2, 0xe0a91c); mine.driver = person('man', null, .97);
 
   /* ---------- animals ---------- */
-  const beast = (k, x, z, yaw, s = 1) => { const b = new Beast(M[k], k, M.hide); land.lit(b.root); b.root.scale.setScalar(s); b.root.position.set(x, height(x, z), z); b.root.rotation.y = yaw; b.home = [x, z]; b.tx = x; b.tz = z; b.wait = rnd(0, 5); b.v = 0; group.add(b.root); return b; };
-  const beasts = [beast('cow', -18, -31, 1.2), beast('cow', 27, -32, 4), beast('dog', -8, -6.2, 1), beast('dog', 12, 7, 2.4), beast('dog', -70, 26, .4), beast('elephant', -30, -74, PI / 2), beast('elephant', -35, -75.5, PI / 2, .52)];
-  const mother = beasts[5], calf = beasts[6];
+  let dogs = 0; const COAT = [0xffffff, 0x8a5a3c, 0xfff1dc, 0x4a3a32];
+  const beast = (k, x, z, yaw, s = 1) => { const b = k === 'dog' ? new Dog(M.streetdog, M.streetdog.clips, COAT[dogs++ % COAT.length], s) : new Beast(M[k], k, M.hide); land.lit(b.root); if (k !== 'dog') b.root.scale.setScalar(s); b.root.position.set(x, height(x, z), z); b.root.rotation.y = yaw; b.home = [x, z]; b.tx = x; b.tz = z; b.wait = rnd(0, 5); b.v = 0; group.add(b.root); return b; };
+  const beasts = [beast('cow', -18, -31, 1.2), beast('cow', 27, -32, 4), beast('dog', -8, -6.2, 1, .9), beast('dog', 12, 7, 2.4, .84), beast('dog', -70, 26, .4, .95), beast('dog', 24, 40.6, 2, .8), beast('elephant', -30, -74, PI / 2), beast('elephant', -35, -75.5, PI / 2, .52)];
+  const [mother, calf] = beasts.filter(b => b.kind === 'elephant');
   const birds = [new Flock(M.crow, V(8, .3, -6.2), 5, 5, .2), new Flock(M.crow, V(-30, .3, 30), 5, 7, .2), new Flock(M.crow, V(-22, .25, -88), 5, 8, .2)]; for (const f of birds) { group.add(f.group); for (const b of f.birds) { b.home.y = land.ground(b.home.x, b.home.z, .4) + .1; b.g.position.y = b.home.y; } }
 
   /* ---------- loose things with real weight ---------- */
@@ -267,6 +268,7 @@ export async function createStory({ stage, audio, motion, play, onEvent, report 
     b.graze += ((b.kind === 'cow' && v < .1 && Math.sin(T * .2 + b.seed) > -.3 ? 1 : 0) - b.graze) * ease(1.5, dt); if (b.kind === 'elephant' && !b.wild) b.trunk += ((Math.sin(T * .4 + b.seed) > .6 ? .7 : 0) - b.trunk) * ease(1.4, dt);
     b.v += (v - b.v) * ease(3, dt); if (b.v > .05 && !b.fall) { const a = Math.atan2(x, z); b.root.rotation.y += clamp(wrap(a - b.root.rotation.y), -dt * (dog ? 6 : 1.6), dt * (dog ? 6 : 1.6)); p.x += Math.sin(b.root.rotation.y) * b.v * dt; p.z += Math.cos(b.root.rotation.y) * b.v * dt; if (b.kind !== 'elephant' && (solid.push(p, dog ? .3 : .7, p.y) || onWater(p))) b.wait = 0, b.tx = p.x, b.tz = p.z; }
     p.y = Math.max(b.kind === 'elephant' ? height(p.x, p.z) - .07 : land.ground(p.x, p.z, p.y), onPave(p.x, p.z) ? .12 : -1); if (!S.drive && d < (dog ? .5 : b.kind === 'cow' ? 1.1 : 1.7 * b.root.scale.x)) { P.x += (P.x - p.x) * .12; P.z += (P.z - p.z) * .12; }
+    if (dog && d < 3.2 && d > 1 && b.v < .3 && !b.bark && !S.drive && Math.random() < dt * .25) b.bark = 2.5;
     if (b.root.visible) b.update(dt, b.v);
   }
 
@@ -291,7 +293,7 @@ export async function createStory({ stage, audio, motion, play, onEvent, report 
   /* ---------- missions ---------- */
   let fightX = 0, fightZ = 0, checkpoint = 0;
   const game = { V, P, S, land, group, M, foes, folk, traffic, mine, mother, calf, beasts, hud, onEvent, audio, fx, spawn, wake, alive, put, explode, later, free, enterTuk, leaveTuk, lose, place:(x, z, a) => { leaveTuk(); P.set(x, height(x, z), z); P.y = Math.max(land.ground(x, z, .5), onPave(x, z) ? .12 : 0); motion.face(a - PI); S.vx = S.vz = S.vy = 0; }, parkTuk(x, z, a) { leaveTuk(); mine.yaw = a; mine.v = 0; mine.g.position.set(x, height(x, z), z); mine.g.rotation.set(0, a, 0); }, heal() { S.hp = 100; onEvent({ type:'heal', hp:100 }); }, setUse(label, f) { useNow = label ? f : null; hud.use(label); }, get t() { return T; }, get score() { return score; }, set score(v) { score = v; }, get kills() { return kills; }, set hard(v) { hard = v; }, sight, dist:(x, z) => Math.hypot(P.x - x, P.z - z) };
-  function clearAll() { for (const f of foes) { f.on = f.dead = false; f.h.root.visible = false; } for (const k in folk) { folk[k].on = false; folk[k].h.root.visible = false; } gone.length = 0; for (const b of fly) group.remove(b.m); fly.length = 0; for (const b of beasts) { b.wild = false; b.walkTo = null; b.fall = 0; b.root.rotation.z = 0; b.health = b.k.health; } hud.hush(); stack(); goal = null; useNow = null; hud.use(''); noise = -99; shame = 0; steps.forEach(s => s.tidy?.()); }
+  function clearAll() { for (const f of foes) { f.on = f.dead = false; f.h.root.visible = false; } for (const k in folk) { folk[k].on = false; folk[k].h.root.visible = false; } gone.length = 0; for (const b of fly) group.remove(b.m); fly.length = 0; for (const b of beasts) { b.wild = false; b.walkTo = null; b.fall = 0; b.root.rotation.z = 0; b.health = b.full; } hud.hush(); stack(); goal = null; useNow = null; hud.use(''); noise = -99; shame = 0; steps.forEach(s => s.tidy?.()); }
   function begin(c, from = 0) {
     clearAll(); chapter = c; ended = false; const C = CHAPTERS[c]; steps = C.steps(game); hard = C.hard; S.dead = 0; duck(false); bombs = 3; onEvent({ type:'bombs', n:3 }); game.heal(); checkpoint = from; C.scene?.(game, from); enter(from); if (!from) hud.ribbon(`Mission ${c + 1}`, C.name); for (const x of crowd) placeWalker(x); if (stepI === from && !from) onEvent({ type:'begin', chapter:c });
   }
