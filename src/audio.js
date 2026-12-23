@@ -73,7 +73,7 @@ const gunFile = g => g.quiet ? `q_${QUIET[g.id][0]}` : `g_${g.id}`;
 
 export function createAudio() {
   const AC = window.AudioContext || window.webkitAudioContext;
-  let ctx = null, master = null, sfx = null, on = true, music = null, want = 0, motor = null, air = null, lanka = false, clip = null, clipEnd = -99, held = null;
+  let ctx = null, master = null, sfx = null, on = true, music = null, want = 0, motor = null, air = null, lanka = false, clip = null, clipEnd = -99, held = null, side = 1;
   const bufs = new Map(), last = new Map(), asked = new Map(), voices = [];
   const buffer = (key, fn) => {
     let b = bufs.get(key); if (b) return b;
@@ -128,6 +128,13 @@ export function createAudio() {
       if (!b && !SOUNDS[name]) { load(name); return; }
       const t = ctx.currentTime; if (t - (last.get(name) ?? -1) < .03) return; last.set(name, t);
       emit(b || buffer(name, SOUNDS[name]), { ...o, rate, volume:(o.volume ?? 1) * (VOL[name] ?? 1) });
+    },
+    /** One recorded footstep: six on the street, six in dry leaves (public/snd/steps.mp3, .4 s each). Never the same one twice in a row. */
+    step(leaves, volume = 1) {
+      if (!ready()) return; const b = bufs.get('f:steps'); if (!b) { load('steps'); if (volume) api.play('step', { volume }); return; } if (!volume) return;
+      const was = last.get('foot'); let i = Math.random() * 6 | 0; if (i === was) i = (i + 1 + (Math.random() * 5 | 0)) % 6; last.set('foot', i); side = -side;
+      const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.playbackRate.value = .95 + Math.random() * .1; g.gain.value = volume * (.88 + Math.random() * .2); s.connect(g); let end = g;
+      if (ctx.createStereoPanner) { end = ctx.createStereoPanner(); end.pan.value = side * .12; g.connect(end); } end.connect(sfx); s.start(ctx.currentTime, (b.lead || 0) + (i + (leaves ? 6 : 0)) * .4, .37);
     },
     /** The gun in the hands: reload sounds follow it. */
     hold(g) { held = g; },

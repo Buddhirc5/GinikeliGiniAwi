@@ -170,7 +170,7 @@ export function createUI(handlers = {}) {
     <div class="medal"><i class="fl"></i><svg viewBox="-50 -50 100 100"><defs><linearGradient id="mt" x1="0" y1="0" x2=".5" y2="1"><stop stop-color="#fff"/><stop offset=".5" stop-color="#d3d8d8"/><stop offset="1" stop-color="#7f898b"/></linearGradient></defs><g class="rg" fill="none" stroke="#ff3b30"><circle r="38" stroke-width="4.500" stroke-dasharray="41 18.7" stroke-dashoffset="-9.3"/><path d="M0-48v18M0 30v18M-48 0h18M30 0h18" stroke-width="5"/></g><g class="sk"><path fill="url(#mt)" stroke="#0a0e10" stroke-width="2" d="M0-25c-14 0-23 9-23 21 0 7 3 11 6.500 14 1.500 1.500 1.500 4 2 6 .4 1.700 1.500 2.500 3 2.500H-9V24c0 1.500 1 2.500 2.500 2.500h13C8 26.500 9 25.500 9 24v-5.500h2.500c1.500 0 2.600-.8 3-2.500.5-2 .5-4.500 2-6C20 7 23 3 23-4c0-12-9-21-23-21z"/><path fill="#0f1517" d="M-14.500-4c3-3 9-2.500 11 .5 1.500 3-.5 8-5 8.500-5 .5-9-5-6-9zM14.500-4c-3-3-9-2.500-11 .5-1.500 3 .5 8 5 8.500 5 .5 9-5 6-9zM0 6l3 7H-3z"/><path stroke="#0f1517" stroke-width="1.800" d="M-4.500 19v7M0 19v7M4.500 19v7"/><g class="hole"><path d="M5-15l-8-7M5-15l10-5M5-15l3 9M5-15l-11 3" stroke="#2a0a08" stroke-width="1.600" fill="none"/><circle cx="5" cy="-15" r="4" fill="#ff3b30" stroke="#2a0a08" stroke-width="1.600"/></g></g></svg><b></b></div>
     <div class="pts"></div><div class="tgt"></div><div class="hint">Reload</div>
   </div>
-  <div class="tl"><div class="hp" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="100"><b>100</b><i><s></s><u></u></i></div><div class="shield">${ico('shield')}<span></span></div></div>
+  <div class="tl"><div class="hp" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="100"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/></svg><i><s></s><u></u></i><b>100</b></div><div class="shield">${ico('shield')}<span></span></div></div>
   <button class="tc" data-hud="board" aria-label="Show the score board"><span class="t0"></span><span class="mid"><b class="time"></b><span class="score"></span></span><span class="t1"></span></button>
   <div class="left">${ico('skull')}<span></span></div>
   <div class="status" role="status"></div>
@@ -409,7 +409,7 @@ const say = (act, t) => { for (const x of $$(`[data-act=${act}] span`)) x.textCo
     },
     hp(n) {
       n = Math.max(0, Math.min(100, Math.round(n))); if (!set('hp', n)) return;
-      E.hpn.textContent = n; E.hpu.style.transform = E.hps.style.transform = `scaleX(${n / 100})`; E.hp.setAttribute('aria-valuenow', n); if (set('hplow', n <= 30)) { E.hp.classList.toggle('bad', c.hplow); } E.low.classList.toggle('on', c.hplow && n > 0);
+      E.hpn.textContent = n; E.hpu.style.transform = E.hps.style.transform = `scaleX(${n / 100})`; E.hp.setAttribute('aria-valuenow', n); E.hp.classList.toggle('mid', n > 30 && n <= 60); if (set('hplow', n <= 30)) { E.hp.classList.toggle('bad', c.hplow); } E.low.classList.toggle('on', c.hplow && n > 0);
     },
     score(t) { t = String(t ?? ''); if (set('score', t)) E.score.textContent = t; },
     timer(s) {

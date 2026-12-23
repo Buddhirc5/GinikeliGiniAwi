@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { createLand, loadStory, height, CAMP, RUINS, YARD } from './land.js';
 import { Human } from './human.js';
+import { tukPaint, streetPhoto } from './tuk.js';
 import { Beast, Dog, Flock } from './animals.js';
 import { wind, blow } from './wind.js';
 import { createStoryHud } from './hud.js';
@@ -50,7 +51,8 @@ export async function createStory({ stage, audio, motion, play, onEvent, report 
   for (const c of crowd) { c.lo = c.z === 6.4 || c.z === 6.6 || c.z > 40 && c.z < 50 ? -44 : -92; c.hi = c.lo === -44 ? 44 : 92; }
 
   /* ---------- three-wheelers ---------- */
-  const tukAt = (x, z, yaw, hex) => { const g = new THREE.Group(), b = M.tuk.clone(true); b.scale.setScalar(TUK); b.position.y = TUK_Y; b.rotation.y = -PI / 2; b.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.material = o.material.clone(); o.material.color.set(hex); } }); g.add(b); g.position.set(x, 0, z); g.rotation.y = yaw; group.add(g); return { g, b, yaw, v:0, roll:0, steer:0, driver:null, honk:0, hl:1.3, hw:.6, h:1.65 }; };
+  audio.step(false, 0);   // fetch the footsteps now
+  const tukAt = (x, z, yaw, hex) => { const g = new THREE.Group(), b = M.tuk.clone(true); b.scale.setScalar(TUK); b.position.y = TUK_Y; b.rotation.y = -PI / 2; b.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.material = tukPaint(o.material, hex); } }); g.add(b); g.position.set(x, 0, z); g.rotation.y = yaw; group.add(g); return { g, b, yaw, v:0, roll:0, steer:0, driver:null, honk:0, hl:1.3, hw:.6, h:1.65 }; };
   /** Gap between a spot and the side of a vehicle. */
   const beside = (o, x, z) => { const p = o.g.position, sn = Math.sin(o.yaw), cs = Math.cos(o.yaw), dx = x - p.x, dz = z - p.z, f = Math.max(0, Math.abs(dx * sn + dz * cs) - o.hl), r = Math.max(0, Math.abs(dx * cs - dz * sn) - o.hw); return Math.hypot(f, r); };
   /** A clear line between two spots: no wall, and no bus or lorry driving through. */
@@ -64,6 +66,7 @@ export async function createStory({ stage, audio, motion, play, onEvent, report 
   const mine = tukAt(-14, -4.3, PI / 2, 0xe0a91c); mine.driver = person('man', null, .97);
 
   /* ---------- animals ---------- */
+  let street = null;
   let dogs = 0; const COAT = [0xffffff, 0x8a5a3c, 0xfff1dc, 0x4a3a32];
   const beast = (k, x, z, yaw, s = 1) => { const b = k === 'dog' ? new Dog(M.streetdog, M.streetdog.clips, COAT[dogs++ % COAT.length], s) : new Beast(M[k], k, M.hide); land.lit(b.root); if (k !== 'dog') b.root.scale.setScalar(s); b.root.position.set(x, height(x, z), z); b.root.rotation.y = yaw; b.home = [x, z]; b.tx = x; b.tz = z; b.wait = rnd(0, 5); b.v = 0; group.add(b.root); return b; };
   const beasts = [beast('cow', -18, -31, 1.2), beast('cow', 27, -32, 4), beast('dog', -8, -6.2, 1, .9), beast('dog', 12, 7, 2.4, .84), beast('dog', -70, 26, .4, .95), beast('dog', 24, 40.6, 2, .8), beast('elephant', -30, -74, PI / 2), beast('elephant', -35, -75.5, PI / 2, .52)];
@@ -280,7 +283,7 @@ export async function createStory({ stage, audio, motion, play, onEvent, report 
     for (const t of [...traffic, mine]) if (bumpCar(t, P, .33)) { if (t.v > 4) { hurt(Math.round(t.v), t.g.position); t.v = 0; } }
     for (const o of things) if (o.body) { const b = o.body.position, x = b.x - P.x, z = b.z - P.z, l = Math.hypot(x, z), r = .3 + Math.max(o.d.half[0], o.d.half[2]) * .9; if (l < r && b.y - o.d.half[1] < P.y + 1 && b.y + o.d.half[1] > P.y + .3) { const q = (r - l) / (l || 1), m = clamp(o.d.mass / 40, .1, .95); P.x -= x * q * m; P.z -= z * q * m; if (S.speed > .5) phys.kick(o.body, x / l * dt * 60 / o.d.mass * 6, 0, z / l * dt * 60 / o.d.mass * 6, .1); } }
     S.speed = Math.hypot(P.x - ox, P.z - oz) / dt; const g = Math.max(land.ground(P.x, P.z, P.y), onPave(P.x, P.z) ? .12 : -9); S.vy -= 13 * dt; P.y += S.vy * dt; if (P.y <= g) { if (!S.ground && S.vy < -3) { audio.play('land'); S.dip = Math.min(.12, -S.vy * .02); } P.y = S.ground ? P.y + (g - P.y) * ease(16, dt) : g; if (Math.abs(P.y - g) < .01) P.y = g; S.vy = 0; S.ground = true; } else if (P.y - g > .3) S.ground = false; else if (S.ground) { P.y += (g - P.y) * ease(16, dt); S.vy = 0; }
-    const go = clamp(S.speed / 5.9, 0, 1) * (S.ground ? 1 : 0); S.bob += dt * (go > .02 ? 1.15 + go * 1.5 : 0) * .72; S.amp = (S.amp || 0) + (go - (S.amp || 0)) * ease(8, dt); const steps2 = Math.floor(S.bob * 2 + .25); if (steps2 !== S.foot) { S.foot = steps2; if (go > .12) { audio.play('step', { volume:.5 + go * .8, rate:(P.z < -49 ? .78 : 1.05) + Math.random() * .16 }); if (go > .7 && P.z < -36) fx.dust(P.x, P.y, P.z, .7, 0xa8764c, .16); } }
+    const go = clamp(S.speed / 5.9, 0, 1) * (S.ground ? 1 : 0); S.bob += dt * (go > .02 ? 1.15 + go * 1.5 : 0) * .72; S.amp = (S.amp || 0) + (go - (S.amp || 0)) * ease(8, dt); const steps2 = Math.floor(S.bob * 2 + .5); if (steps2 !== S.foot) { S.foot = steps2; if (go > .12) { audio.step(P.z < -49 || (P.z < -26 && Math.abs(P.x) > 6), (.2 + go * .32) * (S.duck ? .45 : 1)); if (go > .7 && P.z < -36) fx.dust(P.x, P.y, P.z, .7, 0xa8764c, .16); } }
     S.dip = (S.dip || 0) * Math.exp(-dt * 9); S.eye += ((S.duck ? 1.02 : 1.62) - S.eye) * ease(12, dt); const a = S.amp * (1 - ads * .8); camera.position.set(P.x + Math.cos(yaw) * Math.sin(S.bob * 2 * PI) * .022 * a, P.y + S.eye - S.dip + Math.cos(S.bob * 4 * PI) * .03 * a, P.z - Math.sin(yaw) * Math.sin(S.bob * 2 * PI) * .022 * a); stage.gun.walk(S.bob % 1, S.amp * 1.5, S.running ? 1 : 0);
     phys.you.position.set(P.x, P.y + 1.5, P.z); phys.you.aabbNeedsUpdate = true;
   }
@@ -323,7 +326,7 @@ export async function createStory({ stage, audio, motion, play, onEvent, report 
   const api = {
     world:true, night:false, game, hud, get score() { return score; }, get P() { return P; }, get S() { return S; }, get step() { return step; }, get stepI() { return stepI; }, get foes() { return foes; },
     /** Gets the pictures and shaders onto the graphics chip, so the first look round does not stutter. */
-    async warm() { stage.setWorld(land); for (const h of [...foes, ...Object.values(folk), ...crowd]) h.h.root.visible = true; camera.position.set(-42, 1.6, -6.3); land.update(camera.position, .016); try { await stage.renderer.compileAsync(scene, camera); } catch {} for (const h of [...foes, ...Object.values(folk), ...crowd]) h.h.root.visible = false; },
+    async warm() { stage.setWorld(land); for (const h of [...foes, ...Object.values(folk), ...crowd]) h.h.root.visible = true; camera.position.set(-42, 1.6, -6.3); land.update(camera.position, .016); try { await stage.renderer.compileAsync(scene, camera); street ||= streetPhoto(stage.renderer, scene, V(-14, 1.3, -.5), [group, camera]); for (const t of [mine, ...traffic]) if (t.driver) t.g.traverse(o => { if (o.material?.customProgramCacheKey?.() === 'tuk') o.material.envMap = street.texture; }); } catch (e) { console.warn('street photo', e); } for (const h of [...foes, ...Object.values(folk), ...crowd]) h.h.root.visible = false; },
     start(c) { stage.setWorld(land); scene.add(group, land.group); running = true; score = kills = 0; fresh = true; begin(c, 0); },
     stop() { running = false; hud.hush(); audio.engine(null); audio.air(null); S.mx = S.my = 0; }, pause(on) { if (on) { audio.engine(null); audio.air(null); S.mx = S.my = 0; } },
     update, use() { useNow?.(); }, shoot({ origin, dir, gun }) {
@@ -337,7 +340,7 @@ export async function createStory({ stage, audio, motion, play, onEvent, report 
     kick(g) { const k = S.duck ? .7 : 1; motion.nudge((Math.random() - .5) * .006 * g.recoil * k, .0062 * g.recoil * k * (1 - stage.gun.adsAmount * .35)); },
     throwBomb() { if (!bombs || S.dead || S.drive) return false; bombs--; onEvent({ type:'bombs', n:bombs }); const m = M.bomb.clone(true); m.position.copy(camera.position).addScaledVector(look, .5); m.scale.setScalar(.8); const v = look.clone().multiplyScalar(13); v.y += 3.6; v.x += S.vx * .5; v.z += S.vz * .5; group.add(m); fly.push({ m, v, t:2.1 }); return true; },
     aim() { if (S.dead || S.drive) return null; camera.getWorldDirection(t2); const o = camera.position; let best = 60, part = null; for (const f of foes) if (f.on) { t1.subVectors(f.p, o); if (t1.x * t2.x + t1.z * t2.z < 0) continue; const t = f.h.ray(o, t2.clone(), .02); if (t >= 0 && t < best) { best = t; part = f.h.part; } } if (!part) return null; return solid.ray(o, t2, best) < best - .1 ? null : part === 'head' ? 'head' : 'body'; },
-    dispose() { api.stop(); hud.dispose(); stage.setWorld(null); stage.gun.walk(0, 0, 0); land.dispose(); scene.remove(group); group.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.isSkinnedMesh) { o.skeleton.dispose(); o.material.dispose(); } }); for (const k in M) if (M[k].isTexture) M[k].dispose(); else M[k].traverse(o => { if (o.isMesh && k !== 'tuk') { o.geometry.dispose(); for (const m of [].concat(o.material)) { m.map?.dispose(); m.normalMap?.dispose(); m.roughnessMap?.dispose(); m.dispose(); } } }); phys.dispose(); camera.near = .05; },
+    dispose() { street?.dispose(); api.stop(); hud.dispose(); stage.setWorld(null); stage.gun.walk(0, 0, 0); land.dispose(); scene.remove(group); group.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.isSkinnedMesh) { o.skeleton.dispose(); o.material.dispose(); } }); for (const k in M) if (M[k].isTexture) M[k].dispose(); else M[k].traverse(o => { if (o.isMesh && k !== 'tuk') { o.geometry.dispose(); for (const m of [].concat(o.material)) { m.map?.dispose(); m.normalMap?.dispose(); m.roughnessMap?.dispose(); m.dispose(); } } }); phys.dispose(); camera.near = .05; },
   };
   report(1); return api;
 }
