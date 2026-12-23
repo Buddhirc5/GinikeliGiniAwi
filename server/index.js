@@ -13,7 +13,7 @@ const server = http.createServer((req, res) => {
   let file = normalize(join(ROOT, path)), st;
   if (file !== ROOT && !file.startsWith(ROOT + sep)) { res.writeHead(403).end(); return; }
   try { st = statSync(file); if (st.isDirectory()) { file = join(file, 'index.html'); st = statSync(file); } } catch { res.writeHead(404).end('Not found'); return; }
-  const cache = /^\/assets\//.test(path) ? 'public, max-age=31536000, immutable' : /^\/(mp|ai|models|art|tex)\//.test(path) ? 'public, max-age=86400' : 'no-cache';
+  const cache = /^\/assets\//.test(path) ? 'public, max-age=31536000, immutable' : /^\/(mp|ai|models|art|tex|lanka|snd)\//.test(path) ? 'public, max-age=86400' : 'no-cache';
   let enc = {};
   if (/\bgzip\b/.test(req.headers['accept-encoding'] || '')) try { const z = statSync(file + '.gz'); enc = { 'Content-Encoding':'gzip', Vary:'Accept-Encoding' }; st = z; } catch {}
   const tag = `W/"${st.size.toString(36)}-${Math.round(st.mtimeMs).toString(36)}"`, same = req.headers['if-none-match'] === tag;

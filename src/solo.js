@@ -136,7 +136,7 @@ export async function createSolo({ stage, audio, map, world = false, onEvent = (
     wave++; plan(wave); mode = 'fight'; nuts3 = 3; spawnAt = 1.5; giftAt = hp < 60 || wave % 2 === 0 || wave % 5 === 0 ? rnd(5, 9) : 1e9;
     if (Math.abs(wrap(lookYaw - front)) > .9) front = lookYaw;                // the player turned round: the front moves with them
     for (const p of things) if (!p.body) put(p, world ? 6 + Math.random() * 2 : .5);         // broken props come back from the sky
-    audio?.play?.('wave', { volume:.8 }); onEvent({ type:'wave', n:wave, title, bombs:3 }); tellLeft();
+    onEvent({ type:'wave', n:wave, title, bombs:3 }); tellLeft();
   }
   function put(p, up) {
     const d = p.d, y = FLOOR + d.half[1] + .004 + p.up + up; p.body = phys.add(p.type, d.shape[0], d.shape[1], d.mass, p.x, y, p.z, { sleep:!up, angular:p.type === 'tuk' ? .5 : .25 }); phys.turn(p.body, p.ry);
@@ -163,7 +163,7 @@ export async function createSolo({ stage, audio, map, world = false, onEvent = (
     if (mode !== 'fight') return; if (T - lastHurt < .5) n *= .5; lastHurt = T;
     hp = Math.max(0, Math.round(hp - n)); onEvent({ type:'hurt', hp, by:FOES[by]?.name || by, amount:n });
     if (hp > 0) return;
-    mode = 'over'; queue.length = 0; for (const s of shots) s.on = false; for (const s of eggsL) s.on = false; gift.on = false; for (const e of foes) e.charge = 0; audio?.play?.('crow', { volume:.9 });
+    mode = 'over'; queue.length = 0; for (const s of shots) s.on = false; for (const s of eggsL) s.on = false; gift.on = false; for (const e of foes) e.charge = 0; 
     onEvent({ type:'over', score, kills, wave, text:OVER[by] || OVER.rooster });
   }
   function hit(e, dmg, part, dx, dy, dz, why = 'gun') {

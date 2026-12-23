@@ -1,4 +1,5 @@
-// Every sound is made by code, so there is nothing to download and no licence to check.
+// Recorded guns, reloads, explosions and war cues live in public/snd (docs/SOUNDS.md). Small clicks are made by code,
+// and code also stands in for any recording that did not arrive.
 import { CLIPS, RULES } from './lanka.js';
 const R = 32000, TAU = Math.PI * 2;
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 1073741823.5 - 1;
@@ -15,8 +16,8 @@ const tone = f => { let p = 0; return (t, hz = f) => Math.sin(p += TAU * hz / R)
 const env = (t, a, d) => t < a ? t / a : Math.exp(-(t - a) / d);
 
 function gunSound(g) {
-  const { f, d, n, whistle, cluck } = g.snd, quiet = g.quiet, len = quiet ? d * 1.6 + .08 : d * 3 + .35;
-  const l1 = low(), l2 = low(), l3 = low(), thump = tone(f), mech = tone(2300), wh = tone(900), ck = tone(500);
+  const { f, d, n } = g.snd, quiet = g.quiet, len = quiet ? d * 1.6 + .08 : d * 3 + .35;
+  const l1 = low(), l2 = low(), l3 = low(), thump = tone(f), mech = tone(2300);
   return make(len, t => {
     const w = rnd();
     let s = l1(w, quiet ? .16 : .75 * Math.exp(-t / (d * .7)) + .06) * env(t, .0006, d * .5) * n * (quiet ? .8 : 2);
@@ -24,21 +25,20 @@ function gunSound(g) {
     s += l2(w, .07) * env(t, .012, d * 1.5) * (quiet ? .2 : 1.8);
     if (!quiet) s += l3(rnd(), .025) * env(t, .08, .22) * 1.5;                 // the street answering back
     if (t > .045) s += mech(t) * env(t - .045, .0005, .006) * .22;
-    if (whistle) s += wh(t, 700 + 1500 * t / len) * env(t, .05, .4) * .35;
-    if (cluck) s += ck(t, 420 + 500 * Math.sin(t * 40)) * env(t, .008, .07) * 1.2;
     return s;
   }, quiet ? .4 : .95);
 }
 const boom = (len, body, crack) => () => { const a = low(), b = low(), o = tone(60); return make(len, t => a(rnd(), .5 * Math.exp(-t / .12) + .02) * env(t, .002, .35) * crack + b(rnd(), .02) * env(t, .02, len * .35) * 5 * body + o(t, 30 + 90 * Math.exp(-t / .06)) * env(t, .002, .28) * 1.6); };
 const SOUNDS = {
   boom: boom(1.8, 1, 2.2),
-  firework: () => { const a = low(), o = tone(1); return make(1.9, t => t < .55 ? o(t, 600 + 2400 * t) * .35 * env(t, .03, .5) : a(rnd(), .55) * env(t - .55, .002, .16) * 2 + (Math.abs(rnd()) > .985 ? rnd() * 1.4 : 0) * env(t - .7, .1, .5)); },
-  cluck: () => { const o = tone(1), l = low(); return make(.34, t => { const u = t < .12 ? t : t - .13, e = u < 0 ? 0 : env(u, .008, t < .12 ? .03 : .07); const p = o(t, (t < .12 ? 520 : 760) + 240 * Math.sin(u * 30)); return l(Math.sign(p) * .4 + p, .5) * e; }); },
-  crow: () => { const o = tone(1), v = tone(27), l = low(); return make(1.6, t => { const f = t < .18 ? 520 : t < .34 ? 700 : t < .6 ? 620 : 930 - 420 * Math.max(0, t - 1); const gate = (t > .16 && t < .2) || (t > .33 && t < .38) || (t > .58 && t < .63) ? .1 : 1; const p = o(t, f * (1 + .02 * v(t))); return l((p > 0 ? 1 : -1) * .5 + p * .6 + rnd() * .1, .42) * gate * Math.min(1, t * 30) * (t > 1.2 ? (1.6 - t) / .4 : 1); }); },
+  firework:boom(1.6, .8, 2.4),
+  // Enemies growl and roar. Low, rough and short.
+  cluck: () => { const o = tone(1), r = tone(31), l = low(); return make(.38, t => { const p = o(t, 96 - 60 * t + 14 * r(t)); return l((p > 0 ? 1 : -1) * .7 + p * .5 + rnd() * .55, .2) * (.65 + .35 * r(t)) * env(t, .03, .11); }); },
+  crow: () => { const o = tone(1), p2 = tone(1), r = tone(24), l = low(); return make(1.5, t => { const f = 70 + 75 * Math.sin(Math.PI * Math.min(1, t / 1.1)) - 20 * t; const a = o(t, f), b = p2(t, f * 1.51); return l((a > 0 ? 1 : -1) * .6 + (b > 0 ? 1 : -1) * .35 + rnd() * .7, .26) * (.6 + .4 * r(t)) * Math.min(1, t * 9) * Math.min(1, (1.5 - t) * 2.2); }); },
   drone: () => { const a = tone(118), b = tone(121.5), c = tone(236); return make(.9, t => (Math.sign(a(t)) * .4 + Math.sign(b(t)) * .4 + c(t) * .4) * Math.sin(Math.PI * t / .9)); },
-  laser: () => { const o = tone(1); return make(.28, t => Math.sign(o(t, 260 + 1700 * Math.exp(-t / .06))) * env(t, .002, .08)); },
+  laser: () => { const o = tone(1), l = low(); return make(.36, t => (Math.sign(o(t, 90 + 760 * Math.exp(-t / .035))) * .6 + l(rnd(), .5 * Math.exp(-t / .05) + .05) * 1.6) * env(t, .001, .075)); },
   hurt: () => { const o = tone(1), l = low(); return make(.3, t => o(t, 55 + 130 * Math.exp(-t / .03)) * env(t, .002, .09) * 1.6 + l(rnd(), .2) * env(t, .001, .03) * 2); },
-  hit: () => { const o = tone(1900), l = low(); return make(.09, t => o(t) * env(t, .0005, .014) + l(rnd(), .6) * env(t, .0005, .006)); },
+  hit: () => { const o = tone(2450), l = low(); return make(.07, t => o(t) * env(t, .0004, .007) * .5 + l(rnd(), .7) * env(t, .0003, .006) * 1.3); },
   // Headshot: a hard metal "dink" on top of a short thump. Kill: one dry punch with a low ring.
   head: () => { const o = tone(3150), p = tone(4730), q = tone(7100), b = tone(1), l = low(); return make(.42, t => (o(t) * .8 + p(t) * .5 + q(t) * .3) * env(t, .0004, .06) + l(rnd(), .8) * env(t, .0003, .007) * 1.4 + b(t, 70 + 170 * Math.exp(-t / .018)) * env(t, .001, .055) * 1.1); },
   kill: () => { const o = tone(1), p = tone(620), l = low(); return make(.3, t => o(t, 62 + 150 * Math.exp(-t / .02)) * env(t, .001, .07) * 1.5 + l(rnd(), .35) * env(t, .0005, .018) * 1.3 + p(t) * env(t, .002, .05) * .35); },
@@ -50,28 +50,50 @@ const SOUNDS = {
   in: () => { const l = low(), o = tone(320); return make(.16, t => l(rnd(), .5) * env(t, .0005, .016) * 1.4 + o(t) * env(t, .0005, .03)); },
   rack: () => { const l = low(); return make(.3, t => l(rnd(), .5) * (env(t, .001, .02) + (t > .12 ? env(t - .12, .001, .028) * 1.3 : 0))); },
   empty: () => { const o = tone(2600); return make(.05, t => o(t) * env(t, .0004, .006)); },
-  tap: () => { const o = tone(1); return make(.07, t => o(t, 420 + 260 * Math.exp(-t / .008)) * env(t, .001, .016)); },
+  tap: () => { const o = tone(1750), l = low(); return make(.06, t => o(t) * env(t, .0004, .006) * .5 + l(rnd(), .45) * env(t, .0004, .009)); },
   back: () => { const o = tone(1); return make(.09, t => o(t, 300 + 120 * Math.exp(-t / .02)) * env(t, .001, .02)); },
-  respawn: () => { const o = tone(1); return make(.6, t => o(t, 330 * 2 ** (Math.floor(t / .1) * 4 / 12)) * env(t % .1, .004, .09) * (1 - t / .6)); },
   beep: () => { const o = tone(880); return make(.14, t => o(t) * env(t, .003, .05)); },
-  wave: () => { const l = low(), o = tone(1); let hit = [0, .16, .32, .4, .56]; return make(.95, t => { let s = 0; for (const h of hit) if (t >= h) s += env(t - h, .001, .05) * (o(t, 110 + 150 * Math.exp(-(t - h) / .02)) + l(rnd(), .4) * .6); return s; }); }, // a little rabana roll
 };
-const VOL = { hit:.45, head:.5, kill:.4, drone:.18, laser:.4, tap:.3, back:.3, beep:.35, shell:.12, empty:.4, out:.5, in:.6, rack:.6, cluck:.6, crow:.6, bounce:.5, throw:.5, wave:.8, respawn:.35 };
+const VOL = { hit:.4, head:.5, kill:.4, drone:.18, laser:.4, tap:.3, back:.3, beep:.35, shell:.12, empty:.6, out:.7, in:.75, rack:.75, cluck:.5, crow:.6, bounce:.5, throw:.5, wave:.85, respawn:.6, streak:.6, dead:.9, win:.95, lose:.95, go:.9, intro:.95, firework:.9 };
+const CUES = ['boom', 'firework', 'empty', 'wave', 'win', 'lose', 'dead', 'streak', 'respawn', 'go'];
+/** Hands: which magazine and bolt each kind of gun has, and how fast the recording runs. */
+const HANDS = { Pistol:['pistol', 'pistol', 1], SMG:['rifle', 'pistol', 1.12], Revolver:['pistol', 'pistol', .88], Assault:['rifle', 'rifle', 1], Burst:['rifle', 'rifle', 1.07], Shotgun:['heavy', 'pump', 1], Sniper:['heavy', 'heavy', 1], LMG:['heavy', 'rifle', .86], Fireworks:['heavy', 'pump', .86], Chicken:['heavy', 'pump', .94] };
+/** With a silencer: which recording, and its speed. */
+const QUIET = { podi9:['light', 1], loku50:['rifle', .92], bambara:['light', 1.1], klb56:['rifle', 1], thunpara:['rifle', 1.09], mama12:['heavy', .96], peek:['heavy', 1.06], kadala:['rifle', .88], ginikeli:['heavy', .86], kukula:['heavy', .9] };
+/** Guns you work by hand after each shot: seconds until the pump or bolt. */
+const PUMP = { mama12:.36, peek:.62 };
+const LOOP = 39.4517;                                                       // seconds in the music loop, printed by scripts/make-sounds.py
+const handFile = (g, what) => `${what}_${(HANDS[g.cls] || HANDS.Assault)[what === 'rack' ? 1 : 0]}`;
+const gunFile = g => g.quiet ? `q_${QUIET[g.id][0]}` : `g_${g.id}`;
 
 export function createAudio() {
   const AC = window.AudioContext || window.webkitAudioContext;
-  let ctx = null, master = null, on = true, music = null, lanka = false, clip = null, clipEnd = -99; const bufs = new Map(), last = new Map();
+  let ctx = null, master = null, sfx = null, on = true, music = null, want = 0, lanka = false, clip = null, clipEnd = -99, held = null;
+  const bufs = new Map(), last = new Map(), asked = new Map(), voices = [];
   const buffer = (key, fn) => {
     let b = bufs.get(key); if (b) return b;
     const d = fn(); b = ctx.createBuffer(1, d.length, R); b.copyToChannel(d, 0); bufs.set(key, b); return b;
   };
-  const emit = (b, { volume = 1, rate = 1, pan = 0 } = {}) => {
-    const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = volume;
+  /** Downloads one recording once. b.lead is the silence mp3 puts in front, which we skip so shots are instant. */
+  const load = (name, path = `/snd/${name}.mp3`, key = `f:${name}`) => {
+    if (!ctx) return Promise.resolve(); if (asked.has(key)) return asked.get(key);
+    const p = (async () => {
+      try {
+        const r = await fetch(path); if (!r.ok) throw 0; const raw = await r.arrayBuffer(), b = await new Promise((ok, no) => ctx.decodeAudioData(raw, ok, no));
+        const d = b.getChannelData(0); let i = 0; const top = Math.min(d.length, b.sampleRate * .12); while (i < top && Math.abs(d[i]) < .02) i++; b.lead = i < top ? Math.max(0, i / b.sampleRate - .001) : 0; bufs.set(key, b);
+      } catch { asked.delete(key); }                                        // a missing file: the sound made by code plays
+    })();
+    asked.set(key, p); return p;
+  };
+  const emit = (b, { volume = 1, rate = 1, pan = 0, wait = 0 } = {}) => {
+    const s = ctx.createBufferSource(), g = ctx.createGain(), at = ctx.currentTime + wait; s.buffer = b; s.playbackRate.value = rate; g.gain.value = volume;
     s.connect(g); let end = g;
     if (pan && ctx.createStereoPanner) { end = ctx.createStereoPanner(); end.pan.value = Math.max(-1, Math.min(1, pan)); g.connect(end); }
-    end.connect(master); s.start();
+    end.connect(sfx); s.start(at, b.lead || 0); return { s, g };
   };
   const ready = () => ctx && on && ctx.state === 'running';
+  /** Guns and blasts step back while a Lanka clip talks, then return. */
+  const duck = v => { sfx.gain.setTargetAtTime(v, ctx.currentTime, v < 1 ? .03 : .18); if (music) music.g.gain.setTargetAtTime(want * (v < 1 ? .35 : 1), ctx.currentTime, v < 1 ? .05 : .3); };
   const api = {
     /** Call inside a tap. iPhones stay silent until then. */
     unlock() {
@@ -80,70 +102,69 @@ export function createAudio() {
           if (!AC) return;
           if (navigator.audioSession) try { navigator.audioSession.type = 'playback'; } catch {}
           ctx = new AC({ latencyHint:'interactive' }); const c = ctx.createDynamicsCompressor();
-          c.threshold.value = -14; c.ratio.value = 6; c.attack.value = .002; c.release.value = .12;
-          master = ctx.createGain(); master.gain.value = .9; master.connect(c); c.connect(ctx.destination);
+          c.threshold.value = -12; c.ratio.value = 5; c.attack.value = .003; c.release.value = .14;
+          master = ctx.createGain(); master.gain.value = .95; master.connect(c); c.connect(ctx.destination); sfx = ctx.createGain(); sfx.connect(master);
         }
         if (ctx.state !== 'running') ctx.resume().catch(() => {});
       } catch {}
     },
-    /** Build the sounds ahead of time so the first shot does not stutter. */
+    /** Load the recordings and build the small sounds ahead of time, so the first shot does not stutter. */
     async warm(guns = [], report = () => {}) {
-      if (!ctx) return; const names = Object.keys(SOUNDS), all = names.length + guns.length; let i = 0;
+      if (!ctx) return; const files = new Set(CUES);
+      for (const g of guns) { files.add(gunFile(g)); for (const w of ['out', 'in', 'rack']) files.add(handFile(g, w)); }
+      const names = Object.keys(SOUNDS), all = names.length + files.size; let i = 0; const got = Promise.all([...files].map(f => load(f).then(() => report(++i / all))));
       for (const n of names) { buffer(n, SOUNDS[n]); report(++i / all); if (i % 4 === 0) await new Promise(r => setTimeout(r)); }
-      for (const g of guns) { buffer(`g:${g.id}:${g.quiet}`, () => gunSound(g)); report(++i / all); await new Promise(r => setTimeout(r)); }
+      await Promise.race([got, new Promise(r => setTimeout(r, 9000))]);     // slow internet must not stop the game
+      for (const g of guns) if (!bufs.has(`f:${gunFile(g)}`)) buffer(`g:${g.id}:${g.quiet}`, () => gunSound(g));
     },
     play(name, o = {}) {
-      if (!ready() || !SOUNDS[name]) return;
+      if (!ready()) return; let b = bufs.get(`f:${name}`), rate = o.rate ?? 1;
+      if (held && (name === 'out' || name === 'in' || name === 'rack')) { b = bufs.get(`f:${handFile(held, name)}`); rate *= (HANDS[held.cls] || HANDS.Assault)[2]; }
+      if (!b && !SOUNDS[name]) { load(name); return; }
       const t = ctx.currentTime; if (t - (last.get(name) ?? -1) < .03) return; last.set(name, t);
-      emit(buffer(name, SOUNDS[name]), { ...o, volume:(o.volume ?? 1) * (VOL[name] ?? 1) });
+      emit(b || buffer(name, SOUNDS[name]), { ...o, rate, volume:(o.volume ?? 1) * (VOL[name] ?? 1) });
     },
+    /** The gun in the hands: reload sounds follow it. */
+    hold(g) { held = g; },
+    /** In the armory: hear the gun you just picked. */
+    async try(g) { held = g; if (!ctx) return; await Promise.all([load(gunFile(g)), load(handFile(g, 'rack'))]); if (held !== g) return; api.play('rack', { volume:.8 }); if (bufs.has(`f:${gunFile(g)}`)) api.gun(g, .5, true); },
     /** Lanka mode on or off. The clips are only downloaded when it is on. */
     async lanka(v) {
       lanka = !!v; if (!lanka) { api.hush(); return; } if (!ctx) return;
       await Promise.all([...new Set(Object.values(CLIPS).flat())].map(async n => {
-        const key = `c:${n}`; if (bufs.has(key)) return;
-        try { const r = await fetch(`/lanka/${n}.mp3`); if (!r.ok) return; const raw = await r.arrayBuffer(); bufs.set(key, await new Promise((ok, no) => ctx.decodeAudioData(raw, ok, no))); } catch {}      // a missing clip: the normal sounds go on
+        await load(n, `/lanka/${n}.mp3`, `c:${n}`);
       }));
     },
-    hush() { if (clip) { try { clip.s.stop(); } catch {} clip = null; } },
+    hush() { if (clip) { const c = clip; clip = null; try { c.g.gain.setTargetAtTime(0, ctx.currentTime, .04); c.s.stop(ctx.currentTime + .2); } catch {} duck(1); } },
     /** Plays one clip for this moment. False when the mode is off or it is not the time for one. */
     meme(what) {
       if (!lanka || !ready()) return false; const [rank, quiet] = RULES[what], t = ctx.currentTime, all = CLIPS[what].filter(n => bufs.has(`c:${n}`));
       if (!all.length) return false; if (clip ? rank <= clip.rank : t - clipEnd < quiet) return false;
       const fresh = all.filter(n => n !== last.get('clip')), from = fresh.length ? fresh : all, n = from[Math.random() * from.length | 0]; last.set('clip', n); api.hush();
-      const s = ctx.createBufferSource(), g = ctx.createGain(), me = { s, rank }; s.buffer = bufs.get(`c:${n}`); g.gain.value = .9; s.connect(g); g.connect(master); clip = me;
-      s.onended = () => { if (clip === me) { clip = null; clipEnd = ctx.currentTime; } }; s.start(); return true;
+      const s = ctx.createBufferSource(), g = ctx.createGain(), me = { s, g, rank }; s.buffer = bufs.get(`c:${n}`); g.gain.value = .78; s.connect(g); g.connect(master); clip = me;
+      s.onended = () => { if (clip === me) { clip = null; clipEnd = ctx.currentTime; duck(1); } };
+      s.start(ctx.currentTime + (rank < 2 ? .14 : .05), s.buffer.lead || 0); duck(.42); return true;      // the shot lands first, then the clip answers
     },
-    gun(g) { if (ready()) emit(buffer(`g:${g.id}:${g.quiet}`, () => gunSound(g)), { volume:g.quiet ? .5 : .85, rate:.96 + Math.random() * .08 }); },
-    /** Phone voice as the announcer. */
-    say(text) {
-      if (!on || !window.speechSynthesis) return;
-      try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'en-GB'; u.rate = 1.12; u.pitch = .72; u.volume = .9; speechSynthesis.speak(u); } catch {}
+    gun(g, volume = 1, later = false) {
+      if (!ready()) return; const b = bufs.get(`f:${gunFile(g)}`), k = g.quiet && b ? QUIET[g.id][1] : 1;
+      if (!b) load(gunFile(g));
+      const v = emit(b || buffer(`g:${g.id}:${g.quiet}`, () => gunSound(g)), { volume:volume * (g.quiet ? .75 : .85) * (.92 + Math.random() * .08), rate:k * (.975 + Math.random() * .05), wait:later ? .45 : 0 });
+      voices.push(v); if (voices.length > 7) { const o = voices.shift(), t = ctx.currentTime; try { o.g.gain.setTargetAtTime(0, t, .03); o.s.stop(t + .2); } catch {} }      // old echoes make room in full auto
+      const pump = bufs.get(`f:${handFile(g, 'rack')}`); if (PUMP[g.id] && pump && !later) emit(pump, { volume:.5, wait:PUMP[g.id] });
     },
-    /** Papare-style drum loop for the loading screen. */
-    music(play) {
-      if (!ctx) return;
-      if (!play) { if (music) { const m = music; music = null; m.g.gain.setTargetAtTime(0, ctx.currentTime, .25); setTimeout(() => m.s.stop(), 1200); } return; }
-      if (music || !on) return;
-      const beat = 60 / 132, bars = 4, len = beat * 4 * bars;
-      const b = buffer('music', () => {
-        const kick = [0, .75, 1.5, 2, 2.75, 3.5], slap = [.5, 1, 1.25, 2.25, 2.5, 3, 3.25, 3.75], tune = [0, 0, 3, 5, 7, 5, 3, 0, 0, 0, 3, 5, 10, 7, 5, 3];
-        const k = tone(1), s = low(), h = tone(1), h2 = tone(1), sh = low();
-        return make(len, t => {
-          const bt = (t / beat) % 4, bar = Math.floor(t / beat / 4); let v = 0;
-          for (const x of kick) { const u = (bt - x) * beat; if (u >= 0 && u < .3) v += k(t, 58 + 140 * Math.exp(-u / .02)) * env(u, .002, .09) * 1.1; }
-          for (const x of slap) { const u = (bt - x) * beat; if (u >= 0 && u < .12) v += s(rnd(), .55) * env(u, .001, .022) * .9; }
-          const e = (bt * 4 % 1) / 4 * beat; v += sh(rnd(), .9) * env(e, .001, .012) * .16;
-          const i = Math.floor(bt * 2) + (bar % 2) * 8, nu = (bt * 2 % 1) / 2 * beat, f = 293.7 * 2 ** (tune[i] / 12);
-          if (bar > 0) v += (Math.sign(h(t, f)) + Math.sign(h2(t, f * 1.006))) * .13 * env(nu, .012, .16);
-          return v;
-        }, .7);
-      });
-      const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = b; src.loop = true; g.gain.value = 0; g.gain.setTargetAtTime(.38, ctx.currentTime, .3);
-      src.connect(g); g.connect(master); src.start(); music = { s:src, g };
+    /** Orchestra loop for the menus and loading. level 0..1, or false to stop. It starts as soon as a tap allows sound. */
+    music(level) {
+      want = level || 0; if (!ctx) return; const t = ctx.currentTime;
+      if (!want || !on) { if (music) { const m = music; music = null; m.g.gain.setTargetAtTime(0, t, .22); m.s.stop(t + 1.3); } return; }
+      if (music) { music.g.gain.setTargetAtTime(want, t, .4); return; }
+      const b = bufs.get('f:music'); if (!b) { load('music').then(() => bufs.has('f:music') && want && !music && api.music(want)); return; }
+      const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.loop = true; s.loopStart = .15; s.loopEnd = .15 + LOOP; g.gain.value = 0; g.gain.setTargetAtTime(want, t, .5);
+      s.connect(g); g.connect(master); s.start(t, .25); music = { s, g };
     },
     get on() { return on; },
-    set(v) { on = v; if (!v) { api.hush(); api.music(false); try { speechSynthesis.cancel(); } catch {} } },
+    set(v) { on = v; if (!v) { api.hush(); const w = want; api.music(false); want = w; } else if (want) api.music(want); },
+    /** For tests. */
+    get state() { return { files:[...bufs.keys()], music:!!music, want, ctx:ctx?.state, clip:!!clip }; },
   };
   document.addEventListener('visibilitychange', () => { if (!ctx) return; document.hidden ? ctx.suspend().catch(() => {}) : ctx.resume().catch(() => {}); });
   return api;
