@@ -1,4 +1,5 @@
 // Every sound is made by code, so there is nothing to download and no licence to check.
+import { CLIPS, RULES } from './lanka.js';
 const R = 32000, TAU = Math.PI * 2;
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 1073741823.5 - 1;
 /** Render seconds of mono sound. fn(t, i) -> sample. */
@@ -58,7 +59,7 @@ const VOL = { hit:.45, head:.5, kill:.4, drone:.18, laser:.4, tap:.3, back:.3, b
 
 export function createAudio() {
   const AC = window.AudioContext || window.webkitAudioContext;
-  let ctx = null, master = null, on = true, music = null; const bufs = new Map(), last = new Map();
+  let ctx = null, master = null, on = true, music = null, lanka = false, clip = null, clipEnd = -99; const bufs = new Map(), last = new Map();
   const buffer = (key, fn) => {
     let b = bufs.get(key); if (b) return b;
     const d = fn(); b = ctx.createBuffer(1, d.length, R); b.copyToChannel(d, 0); bufs.set(key, b); return b;
@@ -95,6 +96,23 @@ export function createAudio() {
       const t = ctx.currentTime; if (t - (last.get(name) ?? -1) < .03) return; last.set(name, t);
       emit(buffer(name, SOUNDS[name]), { ...o, volume:(o.volume ?? 1) * (VOL[name] ?? 1) });
     },
+    /** Lanka mode on or off. The clips are only downloaded when it is on. */
+    async lanka(v) {
+      lanka = !!v; if (!lanka) { api.hush(); return; } if (!ctx) return;
+      await Promise.all([...new Set(Object.values(CLIPS).flat())].map(async n => {
+        const key = `c:${n}`; if (bufs.has(key)) return;
+        try { const r = await fetch(`/lanka/${n}.mp3`); if (!r.ok) return; const raw = await r.arrayBuffer(); bufs.set(key, await new Promise((ok, no) => ctx.decodeAudioData(raw, ok, no))); } catch {}      // a missing clip: the normal sounds go on
+      }));
+    },
+    hush() { if (clip) { try { clip.s.stop(); } catch {} clip = null; } },
+    /** Plays one clip for this moment. False when the mode is off or it is not the time for one. */
+    meme(what) {
+      if (!lanka || !ready()) return false; const [rank, quiet] = RULES[what], t = ctx.currentTime, all = CLIPS[what].filter(n => bufs.has(`c:${n}`));
+      if (!all.length) return false; if (clip ? rank <= clip.rank : t - clipEnd < quiet) return false;
+      const fresh = all.filter(n => n !== last.get('clip')), from = fresh.length ? fresh : all, n = from[Math.random() * from.length | 0]; last.set('clip', n); api.hush();
+      const s = ctx.createBufferSource(), g = ctx.createGain(), me = { s, rank }; s.buffer = bufs.get(`c:${n}`); g.gain.value = .9; s.connect(g); g.connect(master); clip = me;
+      s.onended = () => { if (clip === me) { clip = null; clipEnd = ctx.currentTime; } }; s.start(); return true;
+    },
     gun(g) { if (ready()) emit(buffer(`g:${g.id}:${g.quiet}`, () => gunSound(g)), { volume:g.quiet ? .5 : .85, rate:.96 + Math.random() * .08 }); },
     /** Phone voice as the announcer. */
     say(text) {
@@ -124,7 +142,7 @@ export function createAudio() {
       src.connect(g); g.connect(master); src.start(); music = { s:src, g };
     },
     get on() { return on; },
-    set(v) { on = v; if (!v) { api.music(false); try { speechSynthesis.cancel(); } catch {} } },
+    set(v) { on = v; if (!v) { api.hush(); api.music(false); try { speechSynthesis.cancel(); } catch {} } },
   };
   document.addEventListener('visibilitychange', () => { if (!ctx) return; document.hidden ? ctx.suspend().catch(() => {}) : ctx.resume().catch(() => {}); });
   return api;

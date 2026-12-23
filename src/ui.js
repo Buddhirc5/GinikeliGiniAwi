@@ -5,6 +5,7 @@ import { MAPS } from './maps.js';
 /* ---------- small drawings ---------- */
 const I = {
   back:'<path d="M15.5 3 5.5 12l10 9 2.7-3-6.9-6 6.9-6z"/>',
+  gear:'<circle cx="12" cy="12" r="5.6" fill="none" stroke="currentColor" stroke-width="4"/><path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4M4.6 4.6l2.8 2.8M16.6 16.6l2.8 2.8M19.4 4.6l-2.8 2.8M7.4 16.6l-2.8 2.8" fill="none" stroke="currentColor" stroke-width="3.4"/>',
   sound:'<path d="M2 9v6h4l7 5V4L6 9z"/><path d="M16 8.5c1.6 2 1.6 5 0 7M18.7 5.5c3.4 3.6 3.4 9.4 0 13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
   mute:'<path d="M2 9v6h4l7 5V4L6 9z"/><path d="m16 9 6 6m0-6-6 6" stroke="currentColor" stroke-width="2.4"/>',
   fire:'<path d="M5 9c0-3 1-5.5 2.5-7C9 3.5 10 6 10 9v1H5zM5 12h5v9H5zM14 9c0-3 1-5.5 2.5-7C18 3.5 19 6 19 9v1h-5zM14 12h5v9h-5z"/>',
@@ -79,7 +80,7 @@ const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 export function createUI(handlers = {}) {
   const call = (name, ...a) => handlers[name]?.(...a), root = document.getElementById('ui'), html = document.documentElement;
   const mem = { get(k) { try { return JSON.parse(localStorage.getItem('gini.' + k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem('gini.' + k, JSON.stringify(v)); } catch {} } };
-  let screen = '', from = 'home', soundOn = mem.get('sound') !== false, invited = '', slot = 0, tab = 'gun', meId = null, tdm = false;
+  let screen = '', from = 'home', soundOn = mem.get('sound') !== false, lankaOn = mem.get('lanka') === true, invited = '', slot = 0, tab = 'gun', meId = null, tdm = false;
   let profile = { name:'', loadout:[{ id:'klb56' }, { id:'mama12' }] };
   const pick = { map:MAPS[0].id, mode:'ffa', limit:'10', minutes:'5' }, kits = {};
 
@@ -93,6 +94,7 @@ export function createUI(handlers = {}) {
   <div class="phone" aria-hidden="true"><div class="lens"><img class="bg" src="/art/bg_colombo.webp" alt=""><img class="who uncle" src="/art/load_uncle.webp" alt=""><img class="foe f1" src="/art/enemy_crow.webp" alt=""><img class="foe f2" src="/art/enemy_mosquito.webp" alt=""><span class="tag r g0">Real friend</span><span class="tag g1">AR crow</span><span class="tag g2">Mosquito</span></div><svg class="cross" viewBox="-32 -32 64 64"><path d="M-28 0h16M12 0h16M0-28v16M0 12v16" stroke="#061c1f" stroke-width="8"/><path d="M-27 0h14M13 0h14M0-27v14M0 13v14" stroke="currentColor" stroke-width="5"/><circle r="3" fill="currentColor"/></svg><div class="bezel"></div></div>
   <img class="logo" src="/art/logo.webp" alt="Gini Awi and Gini Keli">
   <button class="ib snd" data-act="sound"></button>
+  <button class="ib gear" data-act="settings" aria-label="Settings">${ico('gear')}</button>
   <div class="homebox">
     <p class="strip">${ico('camera')}<span>Point your phone at the real world and shoot</span></p>
     <label class="plate"><span class="wp">WP</span><input id="name" maxlength="14" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="Your name" aria-label="Your name"><span class="bolt"></span></label>
@@ -104,6 +106,7 @@ export function createUI(handlers = {}) {
     </nav>
     <div class="invite" hidden><button class="slab hot" data-act="accept"><b id="inv">Join room</b><span>Your friends are waiting with loaded guns</span></button><button class="txt" data-act="refuse">Not now</button></div>
   </div>
+  <div class="paused settings" hidden role="dialog" aria-label="Settings"><h2>Settings</h2><p>Lanka mode plays Sri Lankan meme sounds when you shoot, win or lose.</p><button class="slab" data-act="lanka"><b>Lanka mode</b><span></span></button><button class="slab" data-act="sound2"><b>Sound</b><span></span></button><button class="slab" data-act="lefty"><b>Fire button</b><span></span></button><button class="slab hot" data-act="closeset"><b>Done</b></button></div>
 </section>
 
 <section class="scr maps" data-scr="maps">${head('Pick a fight')}
@@ -180,7 +183,7 @@ export function createUI(handlers = {}) {
   <div class="placer" hidden><p><b>Point at your floor</b><span>Pick an empty spot for the crates and barrels.</span></p><button class="slab hot" data-act="place"><b>Put them here</b></button></div>
   <div class="big" hidden><div class="table"></div></div>
   <div class="dead" hidden><img class="who chicken" src="/art/load_chicken.webp" alt=""><div><h2>Aiyo.</h2><p></p><div class="cnt"><span>Back in</span><b>5</b></div></div></div>
-  <div class="paused" hidden role="dialog" aria-label="Paused"><h2>Tea break</h2><p></p><button class="slab hot" data-act="resume"><b>Keep shooting</b></button><button class="slab" data-act="recenter"><b>Center the view</b></button><button class="slab" data-act="lefty"><b>Fire button</b><span></span></button><button class="slab" data-act="sound2"><b>Sound</b><span></span></button><button class="slab quit" data-act="home"><b>Go home</b></button></div>
+  <div class="paused" hidden role="dialog" aria-label="Paused"><h2>Tea break</h2><p></p><button class="slab hot" data-act="resume"><b>Keep shooting</b></button><button class="slab" data-act="recenter"><b>Center the view</b></button><button class="slab" data-act="lefty"><b>Fire button</b><span></span></button><button class="slab" data-act="sound2"><b>Sound</b><span></span></button><button class="slab" data-act="lanka"><b>Lanka mode</b><span></span></button><button class="slab quit" data-act="home"><b>Go home</b></button></div>
 </section>
 
 <section class="scr results" data-scr="results">${scene('fireworks', 'chicken')}
@@ -203,7 +206,7 @@ export function createUI(handlers = {}) {
     if (screen === 'play') release();
     document.activeElement?.blur?.(); screen = name; html.dataset.screen = name; scr[name].hidden = false; top.className = name === 'play' ? 'inplay' : '';
     if (name === 'armory') paintArmory();
-    if (name === 'play') { $('.paused').hidden = true; $('.big').hidden = true; }
+    if (name === 'play') { $('.play .paused').hidden = true; $('.big').hidden = true; }
   }
   const go = { // what the buttons do
     back() { if (screen === 'armory') { call('armory', false); if (screen === 'armory') show(from); } else if (screen === 'lobby') { call('leave'); if (screen === 'lobby') show('home'); } else show('home'); },
@@ -215,6 +218,8 @@ export function createUI(handlers = {}) {
     start:() => call('start'), team:() => call('team'), marker:() => call('marker'), grant:() => call('grant'), again:() => call('again'), home:() => call('home'),
     recenter() { call('recenter'); pause(false); }, resume:() => pause(false), place:() => call('place'),
     sound() { soundOn = !soundOn; mem.set('sound', soundOn); call('sound', soundOn); paintToggles(); }, sound2:() => go.sound(),
+    settings() { $('.settings').hidden = false; }, closeset() { $('.settings').hidden = true; },
+    lanka() { lankaOn = !lankaOn; mem.set('lanka', lankaOn); call('lanka', lankaOn); paintToggles(); },
     lefty() { const on = !P.classList.contains('lefty'); P.classList.toggle('lefty', on); mem.set('lefty', on); paintToggles(); },
     accept() { const n = $('#name'); if (!n.value.trim()) { n.focus(); shake($('.plate')); toast('Write your name first'); return; } commitName(); const c = invited; invite(null); call('join', c); },
     refuse:() => invite(null),
@@ -240,7 +245,8 @@ export function createUI(handlers = {}) {
   }
   function paintToggles() {
     const b = $('.snd'); b.innerHTML = ico(soundOn ? 'sound' : 'mute'); b.setAttribute('aria-label', soundOn ? 'Sound is on' : 'Sound is off');
-    $('[data-act=sound2] span').textContent = soundOn ? 'On' : 'Off'; $('[data-act=lefty] span').textContent = P.classList.contains('lefty') ? 'Left hand' : 'Right hand';
+    const say = (act, t) => { for (const x of $$(`[data-act=${act}] span`)) x.textContent = t; };
+    say('sound2', soundOn ? 'On' : 'Off'); say('lanka', lankaOn ? 'On' : 'Off'); say('lefty', P.classList.contains('lefty') ? 'Left hand' : 'Right hand');
   }
   if (mem.get('lefty')) P.classList.add('lefty');
   paintPicks(); paintToggles();
@@ -358,9 +364,9 @@ export function createUI(handlers = {}) {
   const aimAgain = ms => setTimeout(() => { if ($('.ads').classList.contains('on') && $('.dead').hidden) call('ads', true); }, ms);   // the finger is still on ADS
   function dropAim() { if (latched) { latched = false; $('.ads').classList.remove('on'); } }
   function release() { for (const [b, h] of [...held]) { held.delete(b); b.classList.remove('dn'); if (b.dataset.hud === 'fire') call('fire', false); } if (latched || $('.ads').classList.contains('on')) { latched = false; adsOn(false); } }
-  function pause(on) { if (on) release(); $('.paused').hidden = !on; $('.paused p').textContent = hudMode === 'online' ? 'The others did not stop. Hurry.' : 'Everything is frozen. Even the chicken.'; call('pause', on); }
+  function pause(on) { if (on) release(); $('.play .paused').hidden = !on; $('.play .paused p').textContent = hudMode === 'online' ? 'The others did not stop. Hurry.' : 'Everything is frozen. Even the chicken.'; call('pause', on); }
   addEventListener('blur', () => screen === 'play' && release());
-  document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'play') { release(); if (hudMode !== 'online' && $('.paused').hidden && $('.dead').hidden) pause(true); } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'play') { release(); if (hudMode !== 'online' && $('.play .paused').hidden && $('.dead').hidden) pause(true); } });
 
   /* ---------- HUD output. Values are compared first, so calling these every frame costs nothing ---------- */
   const c = {}, set = (k, v) => c[k] !== v && (c[k] = v, true), q = s => $(s, P);

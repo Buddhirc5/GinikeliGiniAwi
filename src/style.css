@@ -446,3 +446,9 @@ header h1{display:grid;place-items:center;height:48px;margin-left:-6px;padding:2
 .placer .slab{pointer-events:auto;min-height:60px;padding:0 30px}
 .placing .hb:not(.pz),.placing .wpn,.placing .aimpt,.placing .left,.placing .threat,.placing .ban{visibility:hidden}
 @media (orientation:landscape){.placer{grid-template-columns:auto auto;justify-content:space-between;align-items:end;padding:0 calc(var(--sr) + 16px) 0 calc(var(--sl) + 16px)}.placer p{text-align:start;max-width:230px}}
+/* Settings on the home screen */
+.home .gear{position:absolute;z-index:3;right:calc(var(--sr) + 68px);top:calc(var(--st) + 14px)}
+@media (orientation:landscape){.home .strip{max-width:calc(100% - 124px);font-size:14px}}
+.settings{z-index:9}
+.settings[hidden]{display:none}
+@media (orientation:landscape){.home .gear{top:calc(var(--st) + 12px)}.homebox .plate{margin-right:120px;width:calc(100% - 120px)}}

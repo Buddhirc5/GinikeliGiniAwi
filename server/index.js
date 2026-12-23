@@ -6,7 +6,7 @@ import { pipeline } from 'node:stream';
 import { attach } from './rooms.js';
 
 const ROOT = resolve(process.env.DIST || join(import.meta.dirname, '../dist'));
-const MIME = { '.html':'text/html; charset=utf-8', '.js':'text/javascript', '.mjs':'text/javascript', '.css':'text/css', '.wasm':'application/wasm', '.webp':'image/webp', '.png':'image/png', '.svg':'image/svg+xml', '.json':'application/json', '.webmanifest':'application/manifest+json', '.woff2':'font/woff2' };
+const MIME = { '.mp3':'audio/mpeg', '.html':'text/html; charset=utf-8', '.js':'text/javascript', '.mjs':'text/javascript', '.css':'text/css', '.wasm':'application/wasm', '.webp':'image/webp', '.png':'image/png', '.svg':'image/svg+xml', '.json':'application/json', '.webmanifest':'application/manifest+json', '.woff2':'font/woff2' };
 const server = http.createServer((req, res) => {
   let path; try { path = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { res.writeHead(400).end(); return; }
   if (path === '/health') { res.end('ok'); return; }

@@ -7,7 +7,7 @@
   "functions": { "api/ws.js": { "maxDuration": 300 } },
   "rewrites": [{ "source": "/ws", "destination": "/api/ws" }],
   "headers": [
-    { "source": "/(mp|ai|models|art|tex)/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=86400, stale-while-revalidate=604800" }] },
+    { "source": "/(mp|ai|models|art|tex|lanka)/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=86400, stale-while-revalidate=604800" }] },
     { "source": "/(.*)", "headers": [{ "key": "X-Content-Type-Options", "value": "nosniff" }, { "key": "Permissions-Policy", "value": "camera=(self), gyroscope=(self), accelerometer=(self), screen-wake-lock=(self), fullscreen=(self)" }] }
   ]
 }

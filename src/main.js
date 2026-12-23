@@ -59,7 +59,7 @@ const toPx = deg => Math.tan(deg * Math.PI / 180) / Math.tan(stage.fovY / 2) * i
 
 function shot() {
   const w = cur(), g = w.gun, t = now();
-  if (w.ammo <= 0) { if (live.trigger && !live.clicked) { audio.play('empty'); live.clicked = true; } startReload(); return false; }
+  if (w.ammo <= 0) { if (live.trigger && !live.clicked) { audio.play('empty'); audio.meme('empty'); live.clicked = true; } startReload(); return false; }
   w.ammo--; ui.hud.ammo(w.ammo, g.mag); live.next = t + 60000 / g.rpm; live.shots++;
   stage.gun.fire(); audio.gun(g); if (navigator.vibrate) try { navigator.vibrate(g.recoil > 2 ? 40 : 12); } catch {}
   if (!g.chicken && g.cls !== 'Revolver') setTimeout(() => audio.play('shell', { pan:.4 }), 330);
@@ -111,6 +111,7 @@ function landed(g, h, dir) {
   }
   ui.hud.score(String(live.score));
 }
+const cheer = (head, run) => audio.meme(run ? 'streak' : head ? 'head' : 'kill');
 function mark(kind) { ui.hud.hitmarker(kind); audio.play(kind); if (kind === 'kill') audio.play('hit'); }
 function streak(name) { if (name) { ui.hud.banner(name, ''); audio.say(name.toLowerCase()); } }
 
@@ -138,7 +139,7 @@ async function begin(asked) {
     { label:'Cleaning the guns', run:async r => { fillSlots(); await stage.gun.preload(slots.map(s => s.id)); r(1); } },
     { label:'Teaching the phone what a head is', run:async r => { if (VISION()) await loadVision(r); r(1); } },
     { label:'Building the junction', run:async r => { if (p.kind === 'solo') await buildSolo(cam?.ok ? p.world : true); r(1); } },
-    { label:'Tuning the drums', run:async r => { await audio.warm(slots.map(s => s.gun), r); r(1); } },
+    { label:'Tuning the drums', run:async r => { await Promise.all([audio.warm(slots.map(s => s.gun), r), audio.lanka(store.get('lanka', false))]); r(1); } },
   ] });
   audio.music(false); document.body.classList.remove('loading');
   if (plan !== p) return;                                                   // left while loading
@@ -191,16 +192,16 @@ async function wake(on) { try { if (on) lock = await navigator.wakeLock?.request
 /* ---------- solo events ---------- */
 function onSolo(e) {
   if (!live) return; const h = ui.hud;
-  if (e.type === 'wave') { h.banner(`WAVE ${e.n}`, e.title); h.bombs(e.bombs); live.wave = e.n; audio.say(`Wave ${e.n}. ${e.title}`); }
+  if (e.type === 'wave') { h.banner(`WAVE ${e.n}`, e.title); h.bombs(e.bombs); live.wave = e.n; if (!audio.meme(e.n === 1 ? 'start' : 'wave')) audio.say(`Wave ${e.n}. ${e.title}`); }
   else if (e.type === 'kill') {
     live.kills = e.kills; live.score = e.score; h.score(String(e.score)); h.points(`+${e.points}${e.head ? ' HEADSHOT' : ''}`); if (e.head) live.heads++;
-    h.feed(e.text, true); streak(STREAK[e.streak]);
+    h.feed(e.text, true); streak(STREAK[e.streak]); cheer(e.head, STREAK[e.streak]);
   }
   else if (e.type === 'hurt') { h.hp(e.hp); h.hurt(Math.max(5, (live.hp ?? 100) - e.hp), null); live.hp = e.hp; stage.fx.shake(2.5); audio.play('hurt'); if (navigator.vibrate) try { navigator.vibrate(60); } catch {} }
   else if (e.type === 'heal') { h.hp(e.hp); live.hp = e.hp; }
   else if (e.type === 'left') h.left(e.n);
   else if (e.type === 'threat') h.threat?.(e.side);
-  else if (e.type === 'over') finish({ title:'GAME OVER', solo:{ score:e.score, kills:e.kills, wave:e.wave, text:e.text } });
+  else if (e.type === 'over') { audio.meme('dead'); finish({ title:'GAME OVER', solo:{ score:e.score, kills:e.kills, wave:e.wave, text:e.text } }); }
 }
 function finish(r) {
   const acc = live.shots ? Math.round(live.hits / live.shots * 100) : 0, run = live; live.trigger = false; run.dead = true; aim(false);
@@ -240,22 +241,22 @@ function onMessage(m) {
   else if (m.type === 'heal') { h.hp(m.hp); live.hp = m.hp; }
   else if (m.type === 'kill') {
     const mine = m.killer === joined.id; h.feed(m.text, mine);
-    if (mine) { mark('kill'); h.points(`+${m.head ? 150 : 100}${m.head ? ' HEADSHOT' : ''}`); live.kills++; if (m.head) live.heads++; streak(m.streak); }
-    if (m.victim === joined.id) { live.dead = true; live.trigger = false; aim(false); stage.gun.show(false); h.hp(0); h.dead({ text:m.text, seconds:m.respawn / 1000 }); audio.play('crow', { volume:.7 }); }
+    if (mine) { mark('kill'); h.points(`+${m.head ? 150 : 100}${m.head ? ' HEADSHOT' : ''}`); live.kills++; if (m.head) live.heads++; streak(m.streak); cheer(m.head, m.streak); }
+    if (m.victim === joined.id) { live.dead = true; live.trigger = false; aim(false); stage.gun.show(false); h.hp(0); h.dead({ text:m.text, seconds:m.respawn / 1000 }); if (!audio.meme('dead')) audio.play('crow', { volume:.7 }); }
   }
   else if (m.type === 'respawn') { live.dead = false; live.hp = 100; slots.forEach(s => s.ammo = s.gun.mag); h.dead(null); h.hp(100); h.shield(m.shield / 1000); stage.gun.show(true); hold(slot, true); audio.play('respawn'); }
   else if (m.type === 'noid') { if (now() > (live.noidAt || 0)) { live.noidAt = now() + 2500; ui.toast('Hit, but no number seen. Aim at their printed marker.'); } }
-  else if (m.type === 'friendly') { h.hitmarker('hit'); if (now() > (live.noidAt || 0)) { live.noidAt = now() + 2500; ui.toast(`${m.name} is on your team!`); } }
+  else if (m.type === 'friendly') { h.hitmarker('hit'); if (now() > (live.noidAt || 0)) { live.noidAt = now() + 2500; ui.toast(`${m.name} is on your team!`); audio.meme('friendly'); } }
   else if (m.type === 'shielded') { if (now() > (live.noidAt || 0)) { live.noidAt = now() + 1500; ui.toast(`${m.name} is still protected`); } }
   else if (m.type === 'over') {
     const top = m.board[0], won = room?.mode === 'tdm' ? teamWon(m.board) : top?.id === joined.id; if (won) { stage.fx.confetti(V.aim.set(0, 0, -4).applyQuaternion(stage.camera.quaternion)); }
-    audio.say(won ? 'Victory' : 'Defeat'); finish({ title:won ? 'VICTORY' : 'DEFEAT', board:m.board, me:joined.id, mode:room?.mode });
+    if (!audio.meme(won ? 'win' : 'lose')) audio.say(won ? 'Victory' : 'Defeat'); finish({ title:won ? 'VICTORY' : 'DEFEAT', board:m.board, me:joined.id, mode:room?.mode });
   }
 }
 function teamWon(board) { const s = [0, 0]; board.forEach(p => s[p.team] += p.kills); const t = board.find(p => p.id === joined.id)?.team ?? 0; return s[t] > s[1 - t]; }
 function countdown() {
   const run = live, until = pendingStart; pendingStart = 0; let shown = 9; live.busyUntil = until;
-  const step = () => { if (live !== run) return; const n = Math.ceil((until - now()) / 1000); if (n <= 0) { ui.hud.banner('GO!', 'Nobody is your friend now'); audio.play('wave'); return; } if (n < shown) { shown = n; ui.hud.banner(String(n), 'Spread out'); audio.play('beep'); } setTimeout(step, 100); };
+  const step = () => { if (live !== run) return; const n = Math.ceil((until - now()) / 1000); if (n <= 0) { ui.hud.banner('GO!', 'Nobody is your friend now'); audio.play('wave'); audio.meme('start'); return; } if (n < shown) { shown = n; ui.hud.banner(String(n), 'Spread out'); audio.play('beep'); } setTimeout(step, 100); };
   step();
 }
 
@@ -285,7 +286,8 @@ const handlers = {
   again() { if (plan?.kind === 'online') return room?.phase === 'live' ? play() : showLobby(); if (plan) play(); else home(); },
   home:() => { if (plan?.kind === 'online') net?.leave(); home(); },
   name:t => { profile.name = String(t).trim().slice(0, 14); store.set('name', profile.name); },
-  sound:on => { audio.set(on); store.set('sound', on); }, recenter() { if (live && plan.kind === 'solo' && !solo.world) { if (solo.move()) placing(true); } else motion.recenter(); },
+  sound:on => { audio.set(on); store.set('sound', on); },
+  lanka:on => { store.set('lanka', on); audio.unlock(); audio.lanka(on).then(() => { if (on && !live) audio.meme('start'); }); }, recenter() { if (live && plan.kind === 'solo' && !solo.world) { if (solo.move()) placing(true); } else motion.recenter(); },
   place() { if (live?.placing) { solo.drop(); placing(false); hold(slot, true); } }, tap:() => { audio.unlock(); audio.play('tap'); },
 };
 const ui = createUI(handlers);
