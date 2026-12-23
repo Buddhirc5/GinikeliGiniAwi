@@ -223,18 +223,19 @@ function onStory(e) {
   else if (e.type === 'bombs') h.bombs(e.n);
   else if (e.type === 'begin') { if (!audio.meme('start')) audio.play('go'); }
   else if (e.type === 'warn') { h.feed(e.text, false); audio.play('beep'); } else if (e.type === 'note') { h.feed(e.text, true); audio.play('beep'); }
+  else if (e.type === 'rest') { live.trigger = live.pulled = false; live.driving = e.on; aim(false); }
   else if (e.type === 'drive') { live.trigger = live.pulled = false; live.driving = e.on; aim(false); if (live.reloadEnd) { live.reloadEnd = 0; h.reloading(0); } if (!e.on && !live.dead) hold(slot, true); }
   else if (e.type === 'dead') { live.dead = true; live.trigger = false; aim(false); stage.gun.show(false); h.hp(0); h.dead({ text:e.text, seconds:3 }); if (!audio.meme('dead')) audio.play('dead'); }
   else if (e.type === 'back') { live.dead = false; live.hp = 100; slots.forEach(s => s.ammo = s.gun.mag); h.dead(null); h.hp(100); hold(slot, true); audio.play('respawn'); }
   else if (e.type === 'win') {
-    const n = Math.min(8, e.chapter + 1), run = live; store.set('story', Math.max(store.get('story', 0), n)); if (!audio.meme('win')) audio.play('win'); h.banner('MISSION DONE');
-    setTimeout(() => { if (live !== run) return; finish({ title:'MISSION DONE', next:n === 7 ? 'Free roam' : 'Next mission', solo:{ score:e.score, kills:e.kills, text:e.text } }); plan = { kind:'story', chapter:n }; }, 1600);
+    const n = Math.min(9, e.chapter + 1), run = live; store.set('story', Math.max(store.get('story', 0), n)); if (!audio.meme('win')) audio.play('win'); h.banner('MISSION DONE');
+    setTimeout(() => { if (live !== run) return; finish({ title:'MISSION DONE', next:n === 9 ? 'Free roam' : 'Next mission', solo:{ score:e.score, kills:e.kills, text:e.text } }); plan = { kind:'story', chapter:n }; }, 1600);
   }
 }
 function finish(r) {
   const acc = live.shots ? Math.round(live.hits / live.shots * 100) : 0, run = live; live.trigger = false; run.dead = true; aim(false);
   if (r.solo) {
-    const k = `best.${plan.kind}${{ 5:'w', 6:'r', 7:'t', 8:5 }[plan.chapter] ?? plan.chapter ?? ''}`, best = store.get(k, 0); r.solo = { ...r.solo, accuracy:Math.min(100, acc), heads:run.heads, best:Math.max(best, r.solo.score), record:r.solo.score > best && r.solo.score > 0 };
+    const k = `best.${plan.kind}${{ 5:'w', 6:'r', 7:'t', 8:'c', 9:5 }[plan.chapter] ?? plan.chapter ?? ''}`, best = store.get(k, 0); r.solo = { ...r.solo, accuracy:Math.min(100, acc), heads:run.heads, best:Math.max(best, r.solo.score), record:r.solo.score > best && r.solo.score > 0 };
     if (r.solo.record) store.set(k, r.solo.score);
   }
   setTimeout(() => { if (live !== run) return; stopPlay(); screen = 'results'; ui.results(r); ui.show('results'); setTimeout(() => screen === 'results' && audio.music(.5), 3200); }, r.solo ? 1100 : 600);

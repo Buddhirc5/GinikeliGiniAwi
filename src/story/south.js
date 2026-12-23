@@ -1,5 +1,6 @@
 // The open land south of the town: a lake, an airstrip with a tower, a tall rock with steps cut round it, and the country
 // that goes on to the hills and the sea, so the world is still there when you look down from a plane.
+import { far, FAR } from './far.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -12,6 +13,8 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 /* ---------- where things are ---------- */
 export const LAKE = [-100, 122, 62, 34], ROCK = [112, 118, 11, 39.48], STRIP = [-150, 150, 168, 184], TOWER = [13, 146, 2, 9.88], HANGAR = [40, 143, 11, 8], POND = [14, -89, 9.5], MARK = [-24, 146], BATH = [88.4, 94.2, 17, 33], DAGOBA = [75, 25];
 export const FIELD = [-180, 180, 74, 330], SEA = -404, END = 430;
+/** Past the edge of the world? m: metres to spare. */
+export const outside = (x, z, m = 0) => x > FAR ? !far.city || far.city.out(x, z, m) : Math.hypot(x, z - 60) > END - m;
 const LEVEL = { lake:-.45, pond:-.12, bath:-.1, canal:-.85, sea:-.9 }, KERB = .12;
 /** 1 on the shore of the lake, less inside, more outside. The shore is not a clean oval. */
 export const lakeAt = (x, z) => { const a = (x - LAKE[0]) / LAKE[2], b = (z - LAKE[1]) / LAKE[3], t = Math.atan2(b, a); return Math.hypot(a, b) * (1 + .05 * Math.sin(t * 5 + 1) + .03 * Math.sin(t * 9)); };
@@ -32,6 +35,7 @@ export function pondY(x, z, h) { const p = pondAt(x, z); return p > 1.7 ? h : le
 export function bathY(x, z) { const d = Math.min(x - BATH[0], BATH[1] - x, z - BATH[2], BATH[3] - z); return d <= 0 ? KERB : Math.max(-1, KERB - .24 * Math.ceil(d / .34)); }
 /** Height of the water surface here, or -99 where it is dry. */
 export function water(x, z) {
+  if (x > FAR) return far.city ? far.city.water(x, z) : -99;
   if (x < SEA) return LEVEL.sea; if (x > 200) { const s = stream(x, z); if (s > -99) return s; } if (z > 80) return x < -30 && lakeAt(x, z) < 1.12 ? LEVEL.lake : -99;
   if (z < -48) return Math.abs(x - POND[0]) < 13 && pondAt(x, z) < 1.12 ? LEVEL.pond : -99; if (z < -36) return Math.abs(x) > 3.2 ? LEVEL.canal : -99;
   return x > BATH[0] && x < BATH[1] && z > BATH[2] && z < BATH[3] ? LEVEL.bath : -99;

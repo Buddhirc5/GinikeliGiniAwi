@@ -55,7 +55,7 @@ const SPLATS = {
 };
 const SPLAT_OF = { kukula:'egg', ginikeli:'boom', mama12:'holes', peek:'crack', bambara:'sting' };
 const NAMES = ['Captain Roti', 'Mr Parippu', 'Isso Vade', 'Pol Sambol', 'Punchi Boss', 'Kos Ata', 'Kottu King', 'Loku Trouble'];
-const STORY = [['Tea first', 'Mission 1'], ['Save the kottu shop', 'Mission 2'], ['Three-wheeler rush', 'Mission 3'], ['Elephants cross first', 'Mission 4'], ['Red Sarong', 'Mission 5'], ['Wings', 'Mission 6'], ['The Rock', 'Mission 7'], ['The Blue Train', 'Mission 8'], ['Free roam', 'Drive, fly and jump']], PIC = [1, 2, 3, 4, 5, 7, 8, 10, 9];
+const STORY = [['Tea first', 'Mission 1'], ['Save the kottu shop', 'Mission 2'], ['Three-wheeler rush', 'Mission 3'], ['Elephants cross first', 'Mission 4'], ['Red Sarong', 'Mission 5'], ['Wings', 'Mission 6'], ['The Rock', 'Mission 7'], ['The Blue Train', 'Mission 8'], ['Lotus Sky', 'Mission 9'], ['Free roam', 'Drive, fly and jump']], PIC = [1, 2, 3, 4, 5, 7, 8, 10, 11, 9];
 const TEAMS = ['Team Machan', 'Team Malli'];
 const RANKS = [[0, 'Tourist'], [300, 'Bus passenger'], [900, 'Kottu apprentice'], [2000, 'Junction boss'], [4000, 'Rooster\'s bad dream'], [8000, 'Legend of Pettah']];
 

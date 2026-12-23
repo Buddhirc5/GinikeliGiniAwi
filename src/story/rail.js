@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Kit, mats } from './machines.js';
 import { seeded } from './wind.js';
+import { far, FAR, CX } from './far.js';
 
 const PI = Math.PI, clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, ease = (r, dt) => 1 - Math.exp(-dt * r);
 const smooth = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
@@ -10,19 +11,22 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 /* ---------- where things are ---------- */
 const X0 = -392, X1 = 392;
 /** The line, seen from above. */
-export const railZ = x => 84 + 14 * smooth(185, 275, x) + 12 * smooth(-185, -265, x);
+/** The real line at Fort station in Colombo. */
+const FZ = -1109.1, FK = .0896, FL = Math.hypot(1, FK), FS = 1e5;
+export const railZ = x => x > FAR ? FZ + FK * (x - CX + 420) : 84 + 14 * smooth(185, 275, x) + 12 * smooth(-185, -265, x);
 /** side: on which side of the line the platform and the city are. */
 export const CITIES = [
   { id:'beach', name:'Fort Beach', line:'Sea wind and an old lighthouse', x:-312, side:1, key:'|v' },
   { id:'town', name:'Machan Town', line:'Kottu, tea and trouble', x:44, side:-1, key:'|s' },
   { id:'hills', name:'Tea Hills', line:'Cold air, hot tea', x:312, side:1, key:'|e' },
+  { id:'colombo', name:'Colombo', line:'Nelum Kuluna and the big city', x:CX - 330, side:1, far:true },
 ];
 for (const c of CITIES) c.z = railZ(c.x);
-const [WEST, , EAST] = CITIES, STREET = [20, 94];                       // where the main street starts and ends, from the line
+const [WEST, , EAST, FORT] = CITIES, STREET = [20, 94];                       // where the main street starts and ends, from the line
 export const VALLEY = [226, 24, 12.5];
 const TEA = [[392, 112, 34, 21], [394, 172, 40, 29], [366, 236, 38, 23], [300, 238, 34, 17], [262, 222, 22, 11], [345, 40, 26, 13]], FLAT = [[WEST.x - 58, WEST.x + 42, WEST.z - 4, WEST.z + 106], [EAST.x - 46, EAST.x + 42, EAST.z - 4, EAST.z + 106]];
 const rect = (r, x, z) => Math.hypot(Math.max(r[0] - x, 0, x - r[1]), Math.max(r[2] - z, 0, z - r[3]));
-export const cityAt = (x, z) => x < -240 && z > 70 && z < 214 ? WEST : x > 256 && z > 70 && z < 214 ? EAST : Math.abs(x - 44) < 34 && z > 74.4 && z < 92 ? CITIES[1] : null;
+export const cityAt = (x, z) => x > FAR ? FORT : x < -240 && z > 70 && z < 214 ? WEST : x > 256 && z > 70 && z < 214 ? EAST : Math.abs(x - 44) < 34 && z > 74.4 && z < 92 ? CITIES[1] : null;
 /** Shapes the country round the line. y: the height without it. */
 export function railY(x, z, y) {
   if (x > -184 && x < 184 || z < 0 || z > 300) return y; const d = Math.abs(z - railZ(x)); let f = d < 13 ? smooth(4, 13, d) : 1;
@@ -37,8 +41,8 @@ export const railFree = (x, z) => { if (Math.abs(z - railZ(clamp(x, X0, X1))) < 
 
 /* ---------- distance along the line ---------- */
 const TAB = [0]; for (let x = X0 + 1; x <= X1; x++) TAB.push(TAB[TAB.length - 1] + Math.hypot(1, railZ(x) - railZ(x - 1)));
-export const sOf = x => { const i = clamp(Math.floor(x - X0), 0, TAB.length - 2); return lerp(TAB[i], TAB[i + 1], x - X0 - i); };
-const xOf = s => { let a = 0, b = TAB.length - 1; while (b - a > 1) { const m = a + b >> 1; if (TAB[m] <= s) a = m; else b = m; } return X0 + a + (s - TAB[a]) / (TAB[b] - TAB[a]); };
+export const sOf = x => { if (x > FAR) return FS + (x - CX) * FL; const i = clamp(Math.floor(x - X0), 0, TAB.length - 2); return lerp(TAB[i], TAB[i + 1], x - X0 - i); };
+const xOf = s => { if (s > 5e4) return CX + (s - FS) / FL; let a = 0, b = TAB.length - 1; while (b - a > 1) { const m = a + b >> 1; if (TAB[m] <= s) a = m; else b = m; } return X0 + a + (s - TAB[a]) / (TAB[b] - TAB[a]); };
 /** A spot beside the line: s along it, side to the south, y up. */
 export function along(s, side = 0, y = 0, out = V()) { const x = xOf(s), z = railZ(x), k = railZ(x + .5) - railZ(x - .5), l = Math.hypot(1, k); return out.set(x - k / l * side, y, z + side / l); }
 
@@ -79,7 +83,7 @@ export function buildRail(kit) {
     for (let s = s0 - 2; s < s0 + n * pit + 2; s += 2) { const v = along(s + 1); box(v.x - 1.1, v.x + 1.1, v.z - 2.4, v.z + 2.4, .02, -5).soft = true; B.quad(st, p(s, .01, W), p(s + 2, .01, W), p(s + 2, .01, -W), p(s, .01, -W), [0, 0, .7, 1.4], [.8, .76, .7], [0, 1, 0]); for (const o of [-1, 1]) { const w = along(s + 1, o * (W + .1)); const yaw = -Math.atan2(railZ(w.x + .5) - railZ(w.x - .5), 1); B.box(st, w.x, -.1, w.z, 2.02, .8, .3, { yaw, s:3, col }); box(w.x - 1.05, w.x + 1.05, w.z - .2, w.z + .2, .7, -.5).soft = true; } } }
 
   /* ---------- stations ---------- */
-  for (const c of CITIES) {
+  for (const c of CITIES) if (!c.far) {
     const { x:cx, z:cz, side:d, key:q } = c, Z = o => cz + d * o, L = 30, H = .95, slab = (k, x0, x1, a, b, y0, h, o) => B.box(k + q, (x0 + x1) / 2, y0, (Z(a) + Z(b)) / 2, x1 - x0, h, Math.abs(b - a), o), hard = (x0, x1, a, b, h, low) => box(x0, x1, Math.min(Z(a), Z(b)), Math.max(Z(a), Z(b)), h, low);
     slab('old', cx - L, cx + L, 1.7, 6.8, 0, H - .04, { s:3, top:false }); slab('pave', cx - L, cx + L, 1.62, 6.86, H - .1, .1, { s:2.4, col:[1.05, 1, .93] }); slab('paint', cx - L, cx + L, 1.72, 1.95, H, .008, { col:[.95, .74, .12], low:1 }); hard(cx - L, cx + L, 1.62, 6.86, H);
     const stairs = (x, z, w, dx, dz) => { for (let i = 0; i < 3; i++) { const y = H * (3 - i) / 4, o = .18 + i * .36, a = dx ? .37 : w, b = dz ? .37 : w; B.box('pave' + q, x + dx * o, 0, z + dz * o, a, y, b, { s:2.4 }); box(x + dx * o - a / 2, x + dx * o + a / 2, z + dz * o - b / 2, z + dz * o + b / 2, y); } }; for (const s of [-1, 1]) stairs(cx + s * L, Z(4.25), 5, s, 0); if (d > 0) stairs(cx, Z(6.86), 12, 0, 1);
@@ -166,35 +170,42 @@ export function createRide(k) {
   const { group, land, camera, hud, audio, P, S, me, extras, onEvent } = k, tr = makeTrain(), a = V(), b = V(), e = V(), f = V(), L = tr.length; group.add(tr.root); land.lit(tr.root); let at = CITIES[1], s = 0, dir = 1, solidBox = null;
   /** Puts the train on the line. s0: middle of the train. */
   const put = (s0, d) => { s = s0; dir = d; for (const c of tr.cars) { const m = s0 + d * (L / 2 - c.o), q = c.l * .33; along(m + d * q, 0, .2, a); along(m - d * q, 0, .2, b); c.g.position.addVectors(a, b).multiplyScalar(.5); c.g.rotation.y = Math.atan2(a.x - b.x, a.z - b.z); } };
-  const stand = c => { at = c; put(sOf(c.x), dir); for (const o of solidBox || []) o.on = false; c.solid ||= tr.cars.map(q => { const p = q.g.position; return land.solid.add(p.x - q.l / 2, p.x + q.l / 2, p.z - 1.35, p.z + 1.35, 4); }); for (const o of c.solid) o.on = true; solidBox = c.solid; };
+  const stand = c => { at = c; put(sOf(c.x), dir); for (const o of solidBox || []) o.on = false; if (c.far && far.city !== c.of) c.solid = null; c.of = far.city; c.solid ||= c.far ? tr.cars.map(q => far.city.hard.box(q.g.position.x - CX, q.g.position.z, q.l, 2.7, 4.2, 0, q.g.rotation.y - PI / 2)) : tr.cars.map(q => { const p = q.g.position; return land.solid.add(p.x - q.l / 2, p.x + q.l / 2, p.z - 1.35, p.z + 1.35, 4); }); for (const o of c.solid) o.on = true; solidBox = c.solid; };
   stand(CITIES[1]);
   const inCar = (i, x, y, z, out) => out.set(x, y, z).applyAxisAngle(up, tr.cars[i].g.rotation.y).add(tr.cars[i].g.position), up = V(0, 1, 0);
   let R = null;
+  /** Between the old line and Colombo: the same country, then the real station. */
+  function trip(A, B) {
+    const d = Math.sign(B.x - A.x), O = A.far ? B : A, list = [], sa = sOf(A.x), sb = sOf(B.x); list.push({ t:4.2, s:t => sa + d * .9 * t * t, v:t => 1.8 * t, cam(t) { if (A.far) { along(sa + d * (L / 2 + 8 + t * .5), A.side * 3.1, 2.5, camera.position); } else along(sa + d * (L / 2 + 9 + t * .5), A.side * 3.5, 2.7, camera.position); along(s + d * L * .3, 0, 2, f); }, snd:'whistle' });
+    const mid = O.id === 'beach' ? [chase(-104, 1, d), door(60, d)] : O.id === 'town' ? [door(165, d), crossing(226, d)] : [crossing(226, d), door(120, d)]; list.push(...(A.far ? mid.reverse() : mid)); if (B.far) list.push({ wait:true, ...chase(120, -1, d) });
+    list.push(B.far ? { t:6, last:true, s:t => sb - d * 1.2 * (6 - t) ** 2, v:t => 2.4 * (6 - t), cam(t) { const u = t / 6; along(sb + d * (44 - u * 12), -B.side * (13 - u * 6), 11 - u * 7.4, camera.position); along(s + d * (L / 2 - 8 - u * 6), 0, 2.4, f); }, title:B, snd:'whistle' } : arriving(B, sb, d)); return list;
+  }
+  const mid = x => sOf(x), chase = (x, side, d) => ({ t:4.4, s:t => mid(x) + d * (t - 2.2) * 21, v:() => 21, cam(t) { const o = L * .38 - t * 5; along(s + d * o, side * (13 + t * 1.2), 3.2 + t * .9, camera.position); camera.position.y = Math.max(camera.position.y, land.height(camera.position.x, camera.position.z) + 1.6); along(s + d * (o - 9), 0, 2, f); } });
+  const crossing = (x, d) => ({ t:4.6, s:t => mid(x) + d * (t - 2.5) * 19, v:() => 19, cam(t) { camera.position.set(x + d * 13, -7.4 + t * .35, railZ(x) + 27); along(clamp(s + d * 8, mid(x) - 16, mid(x) + 16), 0, .8, f); f.y = -1.2; } });
+  const door = (x, d) => ({ t:4.4, door:true, s:t => mid(x) + d * (t - 2.2) * 20, v:() => 20, cam(t) { inCar(1, -3.5, 2.6, 8 - t * .3, camera.position); inCar(1, -1.6, 2.35, 4.6, f); } });
+  const arriving = (B, sb, d) => ({ t:5, last:true, s:t => sb - d * 1.45 * (5 - t) ** 2, v:t => 2.9 * (5 - t), cam(t) { const u = t / 5; camera.position.set(B.x + d * (16 - u * 5), 5.4 - u * 1.7, B.z + B.side * (9.8 + u * 1.4)); f.set(B.x - d * (10 - u * 4), 2.1, B.z + B.side * .5); }, title:B, snd:'whistle' });
   function shots(A, B) {
-    const d = Math.sign(B.x - A.x), sa = sOf(A.x), sb = sOf(B.x), mid = x => sOf(x), list = [], lake = Math.min(A.x, B.x) < -100, hill = Math.max(A.x, B.x) > 100;
+    if (A.far || B.far) return trip(A, B); const d = Math.sign(B.x - A.x), sa = sOf(A.x), sb = sOf(B.x), list = [], lake = Math.min(A.x, B.x) < -100, hill = Math.max(A.x, B.x) > 100;
     list.push({ t:4.2, s:t => sa + d * .9 * t * t, v:t => 1.8 * t, cam(t) { along(sa + d * (L / 2 + 9 + t * .5), A.side * 3.5, 2.7, camera.position); along(s + d * L * .3, 0, 2, f); }, snd:'whistle' });
-    const chase = (x, side) => ({ t:4.4, s:t => mid(x) + d * (t - 2.2) * 21, v:() => 21, cam(t) { const o = L * .38 - t * 5; along(s + d * o, side * (13 + t * 1.2), 3.2 + t * .9, camera.position); camera.position.y = Math.max(camera.position.y, land.height(camera.position.x, camera.position.z) + 1.6); along(s + d * (o - 9), 0, 2, f); } });
-    const crossing = x => ({ t:4.6, s:t => mid(x) + d * (t - 2.5) * 19, v:() => 19, cam(t) { camera.position.set(x + d * 13, -7.4 + t * .35, railZ(x) + 27); along(clamp(s + d * 8, mid(x) - 16, mid(x) + 16), 0, .8, f); f.y = -1.2; } });
-    const door = x => ({ t:4.4, door:true, s:t => mid(x) + d * (t - 2.2) * 20, v:() => 20, cam(t) { inCar(1, -3.5, 2.6, 8 - t * .3, camera.position); inCar(1, -1.6, 2.35, 4.6, f); } });
-    if (lake) list.push(chase(-104, 1)); if (hill && !lake) list.push(chase(120, -1)); list.push(door(lake && hill ? 60 : lake ? -205 : 165)); if (hill) list.push(crossing(226));
-    list.push({ t:5, last:true, s:t => sb - d * 1.45 * (5 - t) ** 2, v:t => 2.9 * (5 - t), cam(t) { const u = t / 5; camera.position.set(B.x + d * (16 - u * 5), 5.4 - u * 1.7, B.z + B.side * (9.8 + u * 1.4)); f.set(B.x - d * (10 - u * 4), 2.1, B.z + B.side * .5); }, title:B, snd:'whistle' }); return list;
+    if (lake) list.push(chase(-104, 1, d)); if (hill && !lake) list.push(chase(120, -1, d)); list.push(door(lake && hill ? 60 : lake ? -205 : 165, d)); if (hill) list.push(crossing(226, d));
+    list.push(arriving(B, sb, d)); return list;
   }
   return {
     train:tr, get at() { return at; }, get on() { return !!R; }, stand,
     /** Which train label to show here, or null. */
-    near() { if (R) return false; const c = at; return Math.abs(P.x - c.x) < L / 2 && (P.z - c.z) * c.side > -3 && (P.z - c.z) * c.side < 7.4 && P.y < 2; },
-    go(B) { if (R || B === at) return; for (const o of solidBox) o.on = false; dir = Math.sign(B.x - at.x); R = { B, list:shots(at, B), i:0, t:0, clack:0 }; S.ride = R; me.reset(); hud.film(true); onEvent({ type:'drive', on:true }); k.stage.gun.show(false); hud.shade(.45); this.cut(); },
-    cut() { const q = R.list[R.i]; if (q.snd) audio.play(q.snd, { volume:q.last ? .6 : 1 }); hud.title(q.title ? q.title.name : '', q.title?.line); me.root.visible = !!q.door; extras.forEach((h, i) => { h.root.visible = i < 6; }); },
+    near() { if (R) return false; const c = at; return Math.abs(P.x - c.x) < L / 2 && (P.z - railZ(P.x)) * c.side > -3 && (P.z - railZ(P.x)) * c.side < 7.4 && P.y < 2; },
+    go(B) { if (R || B === at) return; const A = at; if (B.far && !far.city) { this.fail = false; k.loadCity().catch(e => { console.warn('Colombo', e); this.fail = true; }); } for (const o of solidBox) o.on = false; dir = Math.sign(B.x - at.x); R = { A:at, B, list:shots(at, B), i:0, t:0, clack:0 }; S.ride = R; me.reset(); hud.film(true); onEvent({ type:'drive', on:true }); k.stage.gun.show(false); hud.shade(.45); void A; this.cut(); },
+    cut() { const q = R.list[R.i]; if (q.last && R.B.far) far.city.ready(b.set(R.B.x, 3, R.B.z)); if (q.snd) audio.play(q.snd, { volume:q.last ? .6 : 1 }); hud.title(q.title ? q.title.name : '', q.title?.line); me.root.visible = !!q.door; extras.forEach((h, i) => { h.root.visible = i < 6; }); },
     step(dt) {
-      const q = R.list[R.i]; R.t += dt; if (R.t >= q.t) { if (++R.i >= R.list.length) return this.end(); R.t = 0; this.cut(); return this.step(1e-4); } const t = R.t; put(q.s(t), dir); q.cam(t); const v = q.v(t), sh = v * .0006; camera.position.y += Math.sin(k.time() * 31) * sh; camera.lookAt(f); if (t > q.t - .3 && q.last) hud.shade(.4);
+      const q = R.list[R.i]; R.t += dt; if (R.t >= q.t) { if (q.wait && this.fail) { const A = CITIES.find(c => c === R.A) || CITIES[1]; R.B = A; onEvent({ type:'note', text:'Colombo could not load. Check your internet.' }); return this.end(); } if (q.wait && !far.city?.done) { R.t = 0; R.list[R.i] = { wait:true, ...(q.door ? chase(120, -1, dir) : door(60, dir)) }; hud.shade(.3); this.cut(); return this.step(1e-4); } if (++R.i >= R.list.length) return this.end(); R.t = 0; this.cut(); return this.step(1e-4); } const t = R.t; put(q.s(t), dir); q.cam(t); const v = q.v(t), sh = v * .0006; camera.position.y += Math.sin(k.time() * 31) * sh; camera.lookAt(f); if (t > q.t - .3 && q.last) hud.shade(.4);
       if (q.door) { const h = me; h.want.sit = h.want.wheel = h.want.fall = h.want.hang = 0; inCar(1, -1.02, tr.floor, 5.75, h.root.position); h.root.rotation.set(0, tr.cars[1].g.rotation.y - 1.1, 0); h.update(dt, 0, {}); }
       extras.forEach((h, i) => { if (i > 5) return; h.want.sit = 1; h.want.wheel = h.want.talk = h.want.duck = h.want.cover = 0; inCar(1 + (i >> 2), i % 2 ? .88 : -.88, tr.floor - .42, [2.4, 4, -.8, .8, 2.4, -2.4][i], h.root.position); h.root.rotation.y = tr.cars[1 + (i >> 2)].g.rotation.y; h.update(dt, 0, {}); });
       along(s, 0, .2, P); S.speed = v; S.vx = S.vz = S.vy = 0; audio.engine(clamp(v / 22, .05, 1), 'train'); R.clack += v * dt; if (R.clack > 7.2) { R.clack %= 7.2; audio.play('clack', { volume:q.door ? .9 : .5 }); }
     },
     end() { const { B } = R; R = null; S.ride = null; me.root.visible = false; me.reset(); extras.forEach(h => { h.want.sit = 0; h.root.visible = false; h.reset(); }); audio.engine(null); stand(B); hud.film(false); hud.title(''); onEvent({ type:'drive', on:false }); k.stage.gun.show(true); k.arrive(B); hud.shade(.5); },
     /** Straight to the last picture, or out of it. */
-    skip() { if (!R) return; if (R.i < R.list.length - 1) { R.i = R.list.length - 1; R.t = 0; hud.shade(.3); this.cut(); } else this.end(); },
+    skip() { if (!R) return; if (R.B.far && !far.city?.done) return; if (R.i < R.list.length - 1) { R.i = R.list.length - 1; R.t = 0; hud.shade(.3); this.cut(); } else this.end(); },
     /** A new mission starts: no film may be left running. */
-    clear(c) { if (R) { const B = R.B; this.end(); void B; } stand(c || CITIES[1]); },
+    clear(c) { if (R) { if (R.B.far && !far.city?.done) R.B = R.A; this.end(); } stand(c || CITIES[1]); },
   };
 }

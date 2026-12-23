@@ -1,12 +1,13 @@
 // Flying the plane, falling, and hanging under a parachute.
 import * as THREE from 'three';
 import { makePlane, makeChute, makePack } from './machines.js';
-import { water, END } from './south.js';
+import { water, outside } from './south.js';
+import { far as city, FAR, CX } from './far.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), PI = Math.PI;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), ease = (r, dt) => 1 - Math.exp(-dt * r);
 /** Where the plane waits: on the strip, looking along it. */
-export const HOME = [-26, 176, PI / 2];
+export const HOME0 = [-26, 176, PI / 2];
 
 export function createAir(k) {
   const { P, S, land, camera, motion, audio, hud, fx, sound, hurt, explode, group, onEvent, me, look } = k, solid = land.solid, a = V(), b = V(), e = V(), q = new THREE.Quaternion(), m4 = new THREE.Matrix4();
@@ -15,7 +16,7 @@ export function createAir(k) {
   const chute = makeChute(); group.add(land.lit(chute.mesh)); chute.mesh.rotation.order = 'YXZ'; const pack = land.lit(makePack()); group.add(pack); pack.visible = false; let old = 0, told = 0;
   const floor = (x, z, y) => Math.max(land.height(x, z), solid.top(x, z, y)), wet = (x, z, y) => water(x, z) > Math.max(land.height(x, z), y === undefined ? -99 : solid.top(x, z, y)) + .15;
 
-  function home() { Object.assign(plane, { yaw:HOME[2], pitch:0, roll:0, v:0, vy:0, thr:0, fly:false, lost:false, gone:0, steer:0 }); g.position.set(HOME[0], 0, HOME[1]); g.rotation.set(0, HOME[2], 0); g.visible = true; made.blur.visible = false; made.prop.visible = true; }
+  function home() { const HOME = P.x > FAR && city.city ? city.city.green : HOME0; Object.assign(plane, { yaw:HOME[2], pitch:0, roll:0, v:0, vy:0, thr:0, fly:false, lost:false, gone:0, steer:0 }); g.position.set(HOME[0], 0, HOME[1]); g.rotation.set(0, HOME[2], 0); g.visible = true; made.blur.visible = false; made.prop.visible = true; }
   /** The end of the plane: fire, smoke, and a new one on the strip a little later. */
   function wreck() { const p = g.position, mine = S.drive === plane; g.visible = false; plane.gone = 14; plane.lost = plane.fly = false; plane.v = plane.thr = 0; explode(p.clone().setY(p.y + 1), 9); fx.explosion(a.copy(p).add(b.set(2, 1.5, 1)), 1.6); if (mine) { P.set(p.x, Math.max(p.y, floor(p.x, p.z, p.y + 1)), p.z); k.lose('The plane is broken. Pull up earlier next time.'); } }
   function ditch() { const p = g.position; sound('splash', p, 1.6, .7); ring(p.x, p.z, 5); ring(p.x + 1, p.z, 3); if (S.drive === plane) { k.leave(); P.set(p.x, water(p.x, p.z) - 1.2, p.z); onEvent({ type:'note', text:'The plane is in the water. Swim!' }); } g.visible = false; plane.gone = 14; plane.lost = plane.fly = false; }
@@ -32,9 +33,9 @@ export function createAir(k) {
       if (wet(p.x, p.z) && p.y < water(p.x, p.z) - .3) return ditch(); plane.pitch += (Math.atan2(f0 - f1, 2.4) * .8 + (my > .2 && v > 12 ? .09 : 0) - plane.pitch) * ease(4, dt); plane.roll += (plane.steer * v * .004 - plane.roll) * ease(6, dt); g.rotation.set(-plane.pitch + Math.sin(k.T * 31) * .002 * Math.min(1, v / 5), plane.yaw, plane.roll + Math.sin(k.T * 27) * .0025 * Math.min(1, v / 5));
       if (plane.v > 16.5 && (my > .25 || up || plane.v > 23)) { plane.fly = true; plane.vy = 1.5; plane.pitch = Math.max(plane.pitch, .1); if (mine) onEvent({ type:'fly' }); }
     } else {
-      plane.thr = clamp(plane.thr + (up ? .6 : dn ? -.6 : 0) * dt, plane.lost ? 0 : .12, 1); if (plane.lost) plane.thr = .35; const v = plane.v, d = Math.hypot(p.x, p.z - 60), out = d > END - 60; let rx = mx * .95, py = my * .5;
-      if (out) { const w = wrap(Math.atan2(-p.x, 60 - p.z) - plane.yaw); rx = clamp(-w * 1.4, -.9, .9); if (mine && k.T > told) { told = k.T + 9; onEvent({ type:'note', text:'Turning back to the town' }); } }
-      if (v < 15) py -= (15 - v) * .085; if (p.y > 135) py = Math.min(py, (155 - p.y) * .02);
+      plane.thr = clamp(plane.thr + (up ? .6 : dn ? -.6 : 0) * dt, plane.lost ? 0 : .12, 1); if (plane.lost) plane.thr = .35; const v = plane.v, inCity = p.x > FAR, out = outside(p.x, p.z, inCity ? 140 : 60); let rx = mx * .95, py = my * .5;
+      if (out) { const w = wrap(Math.atan2((inCity ? CX : 0) - p.x, (inCity ? 0 : 60) - p.z) - plane.yaw); rx = clamp(-w * 1.4, -.9, .9); if (mine && k.T > told) { told = k.T + 9; onEvent({ type:'note', text:inCity ? 'Turning back to the city' : 'Turning back to the town' }); } }
+      if (v < 15) py -= (15 - v) * .085; { const top = inCity ? 330 : 135; if (p.y > top) py = Math.min(py, (top + 20 - p.y) * .02); }
       plane.pitch += (py - plane.pitch) * ease(2.7, dt); plane.roll += (rx - plane.roll) * ease(3, dt); plane.v = Math.max(5, v + (plane.thr * 9 - .0078 * v * v - 9.8 * Math.sin(plane.pitch) * .5) * dt); plane.yaw -= Math.tan(plane.roll) * 9.8 / Math.max(plane.v, 14) * 1.45 * dt;
       const c = Math.cos(plane.pitch), sx = Math.sin(plane.yaw), cz = Math.cos(plane.yaw); plane.vy += (plane.v * Math.sin(plane.pitch) - Math.max(0, 15 - plane.v) * .6 - plane.vy) * ease(5, dt); p.x += sx * c * plane.v * dt; p.z += cz * c * plane.v * dt; p.y += plane.vy * dt; const shake = Math.sin(k.T * 2.3) * .006 + Math.sin(k.T * 5.1) * .003; g.rotation.set(-plane.pitch + shake, plane.yaw, plane.roll + shake * 1.3); g.updateMatrixWorld();
       for (const [x, y, z] of [[0, 1.3, 2.6], [0, 1.4, -3.4], [4.9, 2.3, .4], [-4.9, 2.3, .4], [0, 1, 0]]) { a.set(x, y, z).applyMatrix4(g.matrixWorld); if (solid.at(a.x, a.y, a.z, .15) || a.y < land.height(a.x, a.z) - .1 && y > 1.05) return wreck(); }
@@ -59,7 +60,7 @@ export function createAir(k) {
   }
   function pull() { const s = S.air; if (!s || s.mode !== 'fall') return; s.mode = 'chute'; s.t = 0; chute.mesh.visible = true; chute.mesh.scale.set(1, 1, 1); chute.lines.visible = chute.straps.visible = true; pack.visible = false; s.yaw = k.yaw; sound('throw', P, 1.8, .55); k.later(.28, () => S.air === s && sound('bounce', P, 1.6, .4)); S.lookAt = k.T - 1; }
   function drift(dt) {
-    const s = S.air, h = me; s.t += dt; const f = floor(P.x, P.z, P.y), w = wet(P.x, P.z, P.y) ? water(P.x, P.z) - 1.15 : -99, low = Math.max(f, w), alt = P.y - low; s.side += (S.mx - s.side) * ease(3.5, dt); const box = Math.hypot(P.x, P.z - 60) > END ? 0 : 1;
+    const s = S.air, h = me; s.t += dt; const f = floor(P.x, P.z, P.y), w = wet(P.x, P.z, P.y) ? water(P.x, P.z) - 1.15 : -99, low = Math.max(f, w), alt = P.y - low; s.side += (S.mx - s.side) * ease(3.5, dt); const box = outside(P.x, P.z, P.x > FAR ? 25 : 0) ? 0 : 1;
     if (s.mode === 'fall') {
       s.vy += (-9.8 + 9.8 * (s.vy / 36) ** 2 * (s.vy < 0 ? 1 : -1)) * dt; const sn = Math.sin(k.yaw), c = Math.cos(k.yaw), wx = (sn * S.my * 14 - c * S.mx * 10) * box, wz = (c * S.my * 14 + sn * S.mx * 10) * box, r = ease(1.1, dt); s.vx += (wx - s.vx) * r; s.vz += (wz - s.vz) * r; s.yaw += wrap(k.yaw - s.yaw) * ease(3, dt); s.tip += (1.32 + S.my * .22 - s.tip) * ease(2.4, dt); s.roll += (-s.side * .45 - s.roll) * ease(4, dt);
       if (alt < Math.max(15, -s.vy * 1.25)) pull();

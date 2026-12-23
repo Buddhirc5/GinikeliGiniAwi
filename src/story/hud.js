@@ -70,7 +70,7 @@ export function createStoryHud(P, on) {
   const nextLine = () => { const l = lines.shift(), b = $('.subs'); if (!l) { b.classList.remove('on'); talkT = 0; return; } b.firstElementChild.textContent = l[0]; b.lastElementChild.textContent = l[1]; b.dataset.who = l[0]; b.classList.add('on'); talkT = 1.3 + l[1].length * .052; };
   const hud = {
     el,
-    map(solids) { map = drawMap(solids); },
+    map(solids) { map = drawMap(solids); }, far(c, box) { farMap = { c, x:box[0], z:box[2], s:c.width / (box[1] - box[0]) }; },
     task(t, n = '', kind = '') { if (set('task', t)) { const b = $('.task'); b.classList.toggle('on', !!t); if (t) { b.children[1].textContent = t; b.getAnimations().forEach(a => a.cancel()); b.animate([{ opacity:0, transform:'translateX(-18px)' }, { opacity:1, transform:'none' }], { duration:320, easing:'cubic-bezier(.2,.8,.3,1)' }); } } if (set('count', n)) $('.task b').textContent = n; if (set('kind', kind)) $('.task').dataset.k = kind; },
     ribbon(small, big) { const r = $('.ribbon'); r.querySelector('small').textContent = small; r.querySelector('b').textContent = big; r.getAnimations().forEach(a => a.cancel()); r.animate([{ opacity:0, clipPath:'inset(0 50% 0 50%)' }, { opacity:1, clipPath:'inset(0 0 0 0)', offset:.1 }, { opacity:1, clipPath:'inset(0 0 0 0)', offset:.88 }, { opacity:0, clipPath:'inset(0 0 0 0)' }], { duration:3400, easing:'cubic-bezier(.2,.8,.3,1)' }); },
     say(list) { lines.push(...list); if (!talkT) nextLine(); }, hush() { lines = []; nextLine(); }, get talking() { return talkT > 0; }, get speaker() { return talkT > 0 ? last.who : null; },
@@ -107,9 +107,9 @@ export function createStoryHud(P, on) {
     if (s.goal) { const q = Math.max(12, Math.min(W - 12, at(Math.atan2(s.goal.x - s.x, s.goal.z - s.z)))); g.fillStyle = '#ffc531'; g.beginPath(); g.moveTo(q, 2); g.lineTo(q + 9, 12); g.lineTo(q, 22); g.lineTo(q - 9, 12); g.fill(); }
     g.fillStyle = '#ffc531'; g.fillRect(mid - 1.5, 51, 3, 9);
   }
-  let zoom = 1;
+  let zoom = 1, farMap = null;
   function mini(s) {
-    const g = mg, C = 112, k = 2.05 / S * 1.5 * (zoom += ((s.fly ? .45 : 1) - zoom) * .08); g.save(); g.clearRect(0, 0, 224, 224); g.beginPath(); g.arc(C, C, C - 3, 0, 7); g.clip(); g.fillStyle = '#3c4a3a'; g.fillRect(0, 0, 224, 224); g.translate(C, C); g.rotate(s.yaw + Math.PI); g.scale(k, k); g.globalAlpha = .92; g.drawImage(map, -(s.x - MX) * S, -(s.z - MZ) * S); g.globalAlpha = 1;
+    const g = mg, C = 112, k = 2.05 / S * 1.5 * (zoom += ((s.fly ? .45 : 1) - zoom) * .08); g.save(); g.clearRect(0, 0, 224, 224); g.beginPath(); g.arc(C, C, C - 3, 0, 7); g.clip(); g.fillStyle = '#3c4a3a'; g.fillRect(0, 0, 224, 224); g.translate(C, C); g.rotate(s.yaw + Math.PI); g.scale(k, k); g.globalAlpha = .92; const F = s.x > 3000 && farMap; if (F) { const q = S / F.s; g.drawImage(F.c, -(s.x - F.x) * S, -(s.z - F.z) * S, F.c.width * q, F.c.height * q); if (s.route) { g.globalAlpha = 1; g.strokeStyle = '#ffc531'; g.lineWidth = 5; g.lineJoin = 'round'; g.beginPath(); for (const [x, z] of s.route) g.lineTo((x - s.x) * S, (z - s.z) * S); g.stroke(); } } else g.drawImage(map, -(s.x - MX) * S, -(s.z - MZ) * S); g.globalAlpha = 1;
     const dot = (x, z, f, r) => { g.fillStyle = '#00000088'; g.beginPath(); g.arc((x - s.x) * S, (z - s.z) * S, r + 1.2, 0, 7); g.fill(); g.fillStyle = f; g.beginPath(); g.arc((x - s.x) * S, (z - s.z) * S, r, 0, 7); g.fill(); };
     for (const [x, z, t] of s.dots) dot(x, z, t === 'foe' ? '#ff3b30' : t === 'friend' ? '#3fe0b0' : '#ffffff', t === 'foe' ? 4 : 3.4);
     if (s.goal) { let x = s.goal.x - s.x, z = s.goal.z - s.z; const l = Math.hypot(x, z), m = 33 / zoom; if (l > m) { x *= m / l; z *= m / l; } g.save(); g.translate(x * S, z * S); g.rotate(-s.yaw - Math.PI + Math.PI / 4); g.fillStyle = '#ffc531'; g.strokeStyle = '#0008'; g.lineWidth = 1.5; g.fillRect(-4.2, -4.2, 8.4, 8.4); g.strokeRect(-4.2, -4.2, 8.4, 8.4); g.restore(); }

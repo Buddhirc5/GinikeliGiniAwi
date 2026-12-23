@@ -1,9 +1,11 @@
-// The story: nine chapters, the last one is free roam. Each is a list of small steps; a step is over when tick() returns true.
+// The story: ten chapters, the last one is free roam. Each is a list of small steps; a step is over when tick() returns true.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CAMP, RUINS } from './land.js';
 import { ROCK, TOWER, MARK } from './south.js';
 import { CITIES } from './rail.js';
+import { LOTUS } from './lotus.js';
+import { CX, FAR, far } from './far.js';
 const [, TOWN, HILLS] = CITIES;
 const PI = Math.PI, N = PI, SO = 0, EA = PI / 2, WE = -PI / 2;          // which way somebody faces
 
@@ -134,13 +136,27 @@ export const CHAPTERS = [
       { ...p.boxes('Take the money box', 'Take', [[x + 2.7, cz - 1, .3, top]]), cp:[x - o, cz + 1.4, N, top] },
       { text:'Take the train home', at:plat(HILLS), cp:[x, z + 92, N], tick:() => g.city() === 'town' },
     ]; } },
+  { name:'Lotus Sky', place:'Colombo', hard:1.15, end:'You jumped from Nelum Kuluna! All Colombo talks about you.',
+    scene(g, from) { if (from < 2) { g.train.stand(TOWN); g.put('kasun', 11.5, 79.6, WE); g.parkTuk(-2.2, 60, SO); } },
+    steps(g) { const p = parts(g), m = g.V(), T = () => [CX + LOTUS.door[0], LOTUS.door[1], LOTUS.door[2]], out = (r, o = 0, a = T()[2]) => [CX + LOTUS.x + Math.sin(a + o) * r, LOTUS.z + Math.cos(a + o) * r], men = (r, list) => list.map(([t, o, x]) => [t, ...out(r, o), { alert:true, ...x }]), D = LOTUS.deck; return [
+      { ...p.talk('Meet Kasun at the station', 'kasun', [K('Machan! Red Sarong has a brother. He is in Colombo.'), K('He hides on top of Nelum Kuluna. Take the train!')]), cp:[-1.5, 66, SO] },
+      { text:'Take the train to Colombo', at:() => m.set(TOWN.x, 3, TOWN.z + TOWN.side * 4), tick:() => g.city() === 'colombo' && !g.S.ride },
+      { get text() { return g.S.drive ? 'Drive to Nelum Kuluna' : g.dist(T()[0], T()[1]) > 220 ? 'Take a jeep to Nelum Kuluna' : 'Go to Nelum Kuluna'; }, get cp() { return [CITIES[3].x - 1, CITIES[3].z + 3.4, SO, 1]; }, at() { const t = T(); if (!g.S.drive && g.dist(t[0], t[1]) > 220) { let b = null, d = 260; for (const r of g.rides) { const l = g.dist(r.g.position.x, r.g.position.z); if (l < d && r.kind !== 'plane') { d = l; b = r.g.position; } } if (b) return m.copy(b).setY(b.y + 2); } return m.set(t[0], 3, t[1]); }, tick() { const t = T(); return g.dist(t[0], t[1]) < 48; } },
+      { ...p.fight('Clear the gate of the tower', [], {}), get cp() { return [...out(58, .1), T()[2] + PI]; }, init() { this.w = 0; this.k = g.kills; this.send(); }, send() { for (const [t, x, z, o] of men(this.w ? 47 : 40, this.w ? [['thug2', .5], ['thug1', -.5], ['thug3', .3], ['thug1', -.25]] : [['thug1', .22], ['thug2', -.2], ['thug1', -.4], ['thug3', .06]])) g.spawn(t, x, z, o); }, count() { return `${Math.min(8, g.kills - this.k)}/8`; }, tick() { if (g.alive()) return false; if (this.w++) return true; this.send(); return false; } },
+      { text:'Take the lift to the top', get cp() { return [...out(44), T()[2] + PI]; }, at() { const t = T(); return m.set(t[0], 2.2, t[1]); }, tick:() => Math.abs(g.P.y - D) < 1.5 },
+      { text:'Finish the brother of Red Sarong', kind:'red', get cp() { return [...out(13.6), T()[2], D]; }, init() { for (const [t, o] of [['boss', PI], ['thug2', 1.7], ['thug1', -1.8]]) { const [x, z] = out(15, o); g.spawn(t, x, z, { y:D, alert:true, hp:t === 'boss' ? 520 : undefined }); } }, at() { const f = g.foes.find(q => q.on); return f ? m.copy(f.p).setY(f.p.y + 2) : null; }, count:() => '', tick:() => !g.alive() },
+      { text:'Walk to the edge and jump!', get cp() { return [...out(13.6), T()[2], D]; }, at:() => m.set(out(18.6)[0], D + 1.4, out(18.6)[1]), init() { g.hud.say([K('You did it! Now jump, machan. The parachute is ready!')]); }, tick:() => !!g.S.air },
+      { text:'Glide over Colombo and land', at:() => null, tick:() => !g.S.air && g.S.ground && g.P.y < 120 },
+    ]; } },
   { name:'Free roam', place:'The whole map', hard:1, free:true, end:'',
-    scene(g) { g.put('uncle', -22, -6.9, SO); g.put('aunty', 21, 41.9, SO); g.put('kasun', -33, -5.8, EA); g.parkTuk(-27, -4.3, EA); },
+    scene(g) { if (g.again && far.city && g.P.x > FAR) return g.train.stand(CITIES[3]); g.put('uncle', -22, -6.9, SO); g.put('aunty', 21, 41.9, SO); g.put('kasun', -33, -5.8, EA); g.parkTuk(-27, -4.3, EA); },
     steps(g) {
       const spots = [[7, 0], [-72, 26], [24, 46], [48, 30], [0, -30], [CAMP[0], CAMP[1]], [RUINS[0], RUINS[1] + 7], [-48, 22], [70, 0], [2, 118], [34, 158], [86, 122], [-44, 112]], p = parts(g), m = g.V(); let k0 = 0, n = 0, cur = null, wait = 0, i = 0;
-      const next = () => { const far = spots.filter(s => s !== cur && g.dist(s[0], s[1]) > 28).sort((a, b) => g.dist(...a) - g.dist(...b)); cur = far[Math.min(far.length - 1, Math.random() * 3 | 0)]; i++; const size = Math.min(9, 3 + i); for (let k = 0; k < size; k++) { const a = k / size * 6.283, r = 2 + Math.random() * 6; g.spawn(['thug1', 'thug2', 'thug1', 'thug3', 'thug2'][k % 5], cur[0] + Math.cos(a) * r, cur[1] + Math.sin(a) * r, { yaw:Math.random() * 6 }); } g.hard = Math.min(1.5, .85 + i * .06); };
-      return [{ text:'Chase the gangs', kind:'red', cp:[-34, -3, EA], init() { k0 = g.kills; n = 0; i = 0; cur = null; wait = 3; g.hud.stars(0); }, count:() => String(n), at:() => cur && g.alive() ? m.set(cur[0], 2.2, cur[1]) : null,
+      const colombo = () => far.city && g.P.x > FAR, streets = () => far.city.roadsNear(g.P.x, g.P.z, 60, 260, 5).map(e => e.p[e.p.length >> 1]).filter(([x, z]) => !far.city.famous.calm(x, z)).map(([x, z]) => [x + CX, z]);
+      const next = () => { const all = colombo() ? streets() : spots; if (!all.length) return; const near = all.filter(s => s !== cur && g.dist(s[0], s[1]) > 28).sort((a, b) => g.dist(...a) - g.dist(...b)); cur = near[Math.min(near.length - 1, Math.random() * 3 | 0)] || all[0]; i++; const size = Math.min(9, 3 + i); for (let k = 0; k < size; k++) { const a = k / size * 6.283, r = 2 + Math.random() * 6; g.spawn(['thug1', 'thug2', 'thug1', 'thug3', 'thug2'][k % 5], cur[0] + Math.cos(a) * r, cur[1] + Math.sin(a) * r, { yaw:Math.random() * 6 }); } g.hard = Math.min(1.5, .85 + i * .06); };
+      return [{ text:'Chase the gangs', kind:'red', get cp() { return g.again && colombo() ? [CITIES[3].x - 1, CITIES[3].z + 3.4, SO, 1] : [-34, -3, EA]; }, init() { k0 = g.kills; n = 0; i = 0; cur = null; wait = 3; g.hud.stars(0); }, count:() => String(n), at:() => cur && g.alive() ? m.set(cur[0], 2.2, cur[1]) : null,
         tick(dt) {
+          if (cur && g.dist(cur[0], cur[1]) > 1500) { for (const f of g.foes) if (f.on) { f.on = false; f.h.root.visible = false; } cur = null; i = n; wait = 8; }
           if (!g.alive()) { if (cur && wait < 0) { n++; g.score += 250; g.onEvent({ type:'note', text:`Gang ${n} gone  +250` }); wait = 6; g.hud.stars(Math.min(5, Math.ceil(n / 2))); } if ((wait -= dt) < 0) { if (!cur || n >= i) next(); } }
           return false;
         } }];

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { wind, LEAF, seeded } from './wind.js';
+import { far as away, FAR } from './far.js';
 import { vehicles } from './cars.js';
 import { buildSouth, fieldY, countryY, pondY, bathY, water, BATH, SEA, END } from './south.js';
 export { water, END };
@@ -23,6 +24,7 @@ const segD = (x, z, a, b) => { const u = b[0] - a[0], w = b[1] - a[1], t = Math.
 /** How far from any place where people walk in the forest. */
 export function offPath(x, z) { let d = 1e9; for (let i = 1; i < PATH.length; i++) d = Math.min(d, segD(x, z, PATH[i - 1], PATH[i])); return Math.min(d - 2.2, Math.hypot(x - CAMP[0], z - CAMP[1]) - CAMP[2], Math.hypot(x - RUINS[0], z - RUINS[1]) - RUINS[2]); }
 export function height(x, z) {
+  if (x > FAR) return away.city ? away.city.height(x, z) : 0;
   if (z > 74) return x > -180 && x < 180 && z < 330 ? fieldY(x, z) : countryY(x, z);
   if (x < -97 || x > 97 || z < -203 || (z < -48 && (x < -70.5 || x > 70.5))) return countryY(x, z);
   if (x > BATH[0] && x < BATH[1] && z > BATH[2] && z < BATH[3]) return bathY(x, z);
@@ -138,15 +140,17 @@ class Solid {
   add(x0, x1, z0, z1, h, low = -3) { const o = { x0, x1, z0, z1, h, low, on:true }; this.b.push(o); for (let i = Math.floor((x0 - 1) / 8); i <= Math.floor((x1 + 1) / 8); i++) for (let j = Math.floor((z0 - 1) / 8); j <= Math.floor((z1 + 1) / 8); j++) { const k = i * 1000 + j; if (!this.g.has(k)) this.g.set(k, []); this.g.get(k).push(o); } return o; }
   /** Keeps a round body out of walls. True when it touched one. */
   push(p, r, feet = p.y, step = 0) {
+    if (p.x > FAR) return away.city ? away.city.hard.push(p, r, feet, step) : false;
     const l = this.g.get(Math.floor(p.x / 8) * 1000 + Math.floor(p.z / 8)); let hit = false; if (l) for (const o of l) {
       if (!o.on || o.ray || feet + step >= o.h - .02 || feet < o.low - 2) continue; const x = Math.max(o.x0, Math.min(o.x1, p.x)), z = Math.max(o.z0, Math.min(o.z1, p.z)), dx = p.x - x, dz = p.z - z, d = dx * dx + dz * dz; if (d >= r * r) continue; hit = true;
       if (d > 1e-8) { const k = r / Math.sqrt(d); p.x = x + dx * k; p.z = z + dz * k; } else { const a = p.x - o.x0, b = o.x1 - p.x, c = p.z - o.z0, e = o.z1 - p.z, m = Math.min(a, b, c, e); if (m === a) p.x = o.x0 - r; else if (m === b) p.x = o.x1 + r; else if (m === c) p.z = o.z0 - r; else p.z = o.z1 + r; }
     } return hit;
   }
-  top(x, z, y) { const l = this.g.get(Math.floor(x / 8) * 1000 + Math.floor(z / 8)); let t = -9; if (l) for (const o of l) if (o.on && !o.ray && o.h <= y + .54 && o.h > t && x > o.x0 - .15 && x < o.x1 + .15 && z > o.z0 - .15 && z < o.z1 + .15) t = o.h; return t; }
+  top(x, z, y) { if (x > FAR) return away.city ? away.city.hard.top(x, z, y) : -9; const l = this.g.get(Math.floor(x / 8) * 1000 + Math.floor(z / 8)); let t = -9; if (l) for (const o of l) if (o.on && !o.ray && o.h <= y + .54 && o.h > t && x > o.x0 - .15 && x < o.x1 + .15 && z > o.z0 - .15 && z < o.z1 + .15) t = o.h; return t; }
   /** The hard thing at this point in the air, if any. */
-  at(x, y, z, r = 0) { const l = this.g.get(Math.floor(x / 8) * 1000 + Math.floor(z / 8)); if (l) for (const o of l) if (o.on && !o.ray && y - r < o.h && y + r > o.low && x > o.x0 - r && x < o.x1 + r && z > o.z0 - r && z < o.z1 + r) return o; return null; }
+  at(x, y, z, r = 0) { if (x > FAR) return away.city ? away.city.hard.at(x, y, z, r) : null; const l = this.g.get(Math.floor(x / 8) * 1000 + Math.floor(z / 8)); if (l) for (const o of l) if (o.on && !o.ray && y - r < o.h && y + r > o.low && x > o.x0 - r && x < o.x1 + r && z > o.z0 - r && z < o.z1 + r) return o; return null; }
   ray(o, d, max = 200) {
+    if (o.x > FAR) return away.city ? away.city.hard.ray(o, d, max) : max;
     let best = max; for (const b of this.b) { if (!b.on || b.soft) continue; let lo = 0, hi = best, a, c; const ix = 1 / (d.x || 1e-9), iy = 1 / (d.y || 1e-9), iz = 1 / (d.z || 1e-9);
       a = (b.x0 - o.x) * ix; c = (b.x1 - o.x) * ix; if (a > c) { const t = a; a = c; c = t; } if (a > lo) lo = a; if (c < hi) hi = c; if (lo > hi) continue; a = (b.z0 - o.z) * iz; c = (b.z1 - o.z) * iz; if (a > c) { const t = a; a = c; c = t; } if (a > lo) lo = a; if (c < hi) hi = c; if (lo > hi) continue;
       a = (b.low - o.y) * iy; c = (b.h - o.y) * iy; if (a > c) { const t = a; a = c; c = t; } if (a > lo) lo = a; if (c < hi) hi = c; if (lo <= hi && lo < best) best = lo; }
@@ -156,21 +160,23 @@ class Solid {
 
 /* ---------- finding the way: distances spread out from the player over a 1.5 m grid ---------- */
 const NX = 392, NZ = 354, S = 1.5, OX = -181.5, OZ = -200;
-const NEAR = [1, -1, NX, -NX];
+const NEAR = [1, -1, NX, -NX], TRY = [0, .5, -.5, 1, -1, 1.6, -1.6, 2.3, -2.3];
 class Way {
   constructor(solid) {
     this.wall = new Uint8Array(NX * NZ); this.dist = new Uint16Array(NX * NZ).fill(65535); this.q = new Int32Array(NX * NZ);
     for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const x = OX + (i + .5) * S, z = OZ + (j + .5) * S; if (x > 184 && (z < 66 || z > 250)) continue; if (z < -36 && z > -49 && Math.abs(x) > 2.6 || (z < 74.5 && Math.abs(x) > 96) || water(x, z) - height(x, z) > .7 || i < 1 || j < 1 || i > NX - 2 || j > NZ - 2 || (z < -49 && Math.abs(x) > 66)) this.wall[j * NX + i] = 1; }
     for (const o of solid.b) { if (o.h < .6 || o.low > 1.4 || o.ray) continue; for (let j = Math.floor((o.z0 - .45 - OZ) / S); j <= Math.floor((o.z1 + .45 - OZ) / S); j++) for (let i = Math.floor((o.x0 - .45 - OX) / S); i <= Math.floor((o.x1 + .45 - OX) / S); i++) { if (i < 0 || j < 0 || i >= NX || j >= NZ) continue; const x = OX + (i + .5) * S, z = OZ + (j + .5) * S; if (x > o.x0 - .5 && x < o.x1 + .5 && z > o.z0 - .5 && z < o.z1 + .5) this.wall[j * NX + i] = 1; } }
   }
-  free(x, z) { const i = Math.floor((x - OX) / S), j = Math.floor((z - OZ) / S); return i > 0 && j > 0 && i < NX && j < NZ && !this.wall[j * NX + i]; }
+  free(x, z) { if (x > FAR) return !!away.city?.free(x, z); const i = Math.floor((x - OX) / S), j = Math.floor((z - OZ) / S); return i > 0 && j > 0 && i < NX && j < NZ && !this.wall[j * NX + i]; }
   from(x, z, reach = 60) {
+    this.x = x; this.z = z; if (x > FAR) return;
     const d = this.dist, q = this.q; d.fill(65535); let i = Math.floor((x - OX) / S), j = Math.floor((z - OZ) / S), h = 0, t = 0; const c = j * NX + i; if (c < 0 || c >= d.length) return; d[c] = 0; q[t++] = c;
     while (h < t) { const n = q[h++], v = d[n] + 1; if (v > reach) break; for (const o of NEAR) { const m = n + o; if (m >= 0 && m < d.length && !this.wall[m] && d[m] > v) { d[m] = v; q[t++] = m; } } }
   }
   at(x, z) { const i = Math.floor((x - OX) / S), j = Math.floor((z - OZ) / S); return i < 0 || j < 0 || i >= NX || j >= NZ ? 65535 : this.dist[j * NX + i]; }
   /** Direction towards the player (or away with sign -1). */
   step(x, z, out, sign = 1) {
+    if (x > FAR) { const a = Math.atan2((this.x - x) * sign, (this.z - z) * sign); if (Math.hypot(this.x - x, this.z - z) < 1) return false; for (const t of TRY) { const s = Math.sin(a + t), c = Math.cos(a + t); if (this.free(x + s * 1.3, z + c * 1.3) && this.free(x + s * 2.8, z + c * 2.8)) { out.set(s, 0, c); return true; } } return false; }
     const i = Math.floor((x - OX) / S), j = Math.floor((z - OZ) / S); let best = sign > 0 ? 65535 : -1, bx = 0, bz = 0;
     for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { if (!a && !b) continue; const n = (j + b) * NX + i + a; if (n < 0 || n >= this.dist.length || this.wall[n]) continue; if (a && b && (this.wall[j * NX + i + a] || this.wall[(j + b) * NX + i])) continue; const v = this.dist[n]; if (v === 65535) continue; if (sign > 0 ? v < best : v > best) { best = v; bx = OX + (i + a + .5) * S - x; bz = OZ + (j + b + .5) * S - z; } }
     const l = Math.hypot(bx, bz); if (!l) return false; out.set(bx / l, 0, bz / l); return true;
@@ -328,18 +334,28 @@ export async function createLand(stage, report = () => {}) {
   // The sky's light goes only on materials that reflect it.
   const lit = root => (root.traverse(o => { for (const m of [].concat(o.material || [])) if (m.isMeshStandardMaterial) m.envMap = env; }), root); lit(group);
 
-  const blue = new THREE.Color(0x8a9ba6), way = new Way(solid), t = V(), tg = V(); let n = 0, wt = 0; const lerp = (a, b, k) => a + (b - a) * k;
+  const blue = new THREE.Color(0x8a9ba6), way = new Way(solid), t = V(), tg = V(); let n = 0, wt = 0; const lerp = (a, b, k) => a + (b - a) * k; let inCity = false;
+  /** The sun's shadows follow you. */
+  function shade(p, base) { const s = 46 / 1024;tg.copy(p); tg.x = Math.round(tg.x / s) * s; tg.z = Math.round(tg.z / s) * s; tg.y = p.y - base > 12 ? 0 : base; stage.camera.getWorldDirection(t); tg.x += Math.round(t.x * 11 / s) * s; tg.z += Math.round(t.z * 11 / s) * s; sun.target.position.copy(tg); sun.position.copy(tg).addScaledVector(toSun, 45); renderer.shadowMap.needsUpdate = n++ % 2 === 0; }
   return {
-    group, solid, way, sun, env, lit, height, toSun, fog, car,
+    group, solid, way, sun, env, lit, height, toSun, fog, car, T,
+    /** Moving bumps for water. */
+    waves() { const w = T.dirtN.clone(); w.wrapS = w.wrapT = THREE.RepeatWrapping; w.needsUpdate = true; return w; },
+    /** One tree to copy many times. far: a light one for the distance. */
+    plant(kind, seed) {
+      const b = new Bake(), r = seeded(seed), k = ''; if (kind === 'palm') palm(b, k, r, 0, 0, 0, 9); else if (kind === 'tree') tree(b, k, r, 0, 0, 0, 10, true); else { b.tube('bark', [0, -.2, 0], [0, 5.6, 0], .4, .26, { n:5, col:[.62, .52, .42], low:.6 }); for (let i = 0; i < 9; i++) { const a = i * 2.4, q = i < 6 ? 2.1 : .7, y = i < 6 ? 3.6 + (i % 2) * 1.3 : 5.6, g = i < 6 ? .72 + (i % 2) * .16 : .98; card(b, 'leaf', Math.sin(a) * q, y, Math.cos(a) * q, a + .8, .25, 5, 4.4, i % 3 ? AT.bush1 : AT.bough, [g, g, g * .8], [Math.sin(a) * .5, .8, Math.cos(a) * .5], .5, .8); } }
+      return [...b.m.keys()].map(q => b.mesh(q, M[q]));
+    },
     /** Height a pair of feet stands on, with crates and steps. */
     ground:(x, z, y) => Math.max(height(x, z), solid.top(x, z, y)),
     sight(a, b) { t.subVectors(b, a); const l = t.length(); t.multiplyScalar(1 / l); return solid.ray(a, t, l) >= l - .3; },
     /** base: height of the floor under you. */
     update(p, dt, base = 0) {
+      const city = p.x > FAR && !!away.city; if (city !== inCity) { inCity = city; for (const o of [hills, dust]) o.visible = !city; if (city) { town.visible = woods.visible = south.visible = far.visible = false; for (const n of near) n[0].visible = false; } away.city?.show(city); stage.camera.far = city ? 3400 : 1500; stage.camera.updateProjectionMatrix(); }
+      if (city) { sky.position.set(p.x, p.y * .985, p.z); rail.update(p, 0); const up = smooth(20, 220, p.y); fog.near = lerp(130, 420, up); fog.far = lerp(1250, 2350, up); away.city.look(p, dt); return shade(p, base); }
       for (const n of near) n[0].visible = (n[1] - p.x) ** 2 + (n[2] - p.z) ** 2 < n[3];
-      sky.position.set(p.x, p.y * .96, p.z); hills.position.set(p.x, p.y * .9 - 1.5, p.z); du.uAt.value.copy(p); S2.update(wt += dt); const leafy = smooth(-44, -60, p.z); du.uLeaf.value = leafy; const high = smooth(7, 42, p.y), open = Math.max(smooth(70, 84, p.z), smooth(98, 112, Math.abs(p.x))); fog.near = lerp(lerp(45 - 27 * leafy, 70, open), 150, high); fog.far = lerp(lerp(210 - 95 * leafy, 420, open), 820, high); town.visible = high > 0 || p.z > -100; woods.visible = high > 0 || p.z < 60 || open > 0 && p.z < 74; south.visible = high > 0 || p.z > -40; far.visible = high > 0 || open > 0 || p.z > 55 || p.z < -24 || Math.abs(p.x) > 58; rail.update(p, high); hills.material.color.copy(blue).lerp(fog.color, leafy); wnm.offset.x += dt * .015; wnm.offset.y += dt * .006;
-      const s = 46 / 1024; tg.copy(p); tg.x = Math.round(tg.x / s) * s; tg.z = Math.round(tg.z / s) * s; tg.y = p.y - base > 12 ? 0 : base; stage.camera.getWorldDirection(t); tg.x += Math.round(t.x * 11 / s) * s; tg.z += Math.round(t.z * 11 / s) * s; sun.target.position.copy(tg); sun.position.copy(tg).addScaledVector(toSun, 45); renderer.shadowMap.needsUpdate = n++ % 2 === 0;
+      sky.position.set(p.x, p.y * .96, p.z); hills.position.set(p.x, p.y * .9 - 1.5, p.z); du.uAt.value.copy(p); S2.update(wt += dt); const leafy = smooth(-44, -60, p.z); du.uLeaf.value = leafy; const high = smooth(7, 42, p.y), open = Math.max(smooth(70, 84, p.z), smooth(98, 112, Math.abs(p.x))); fog.near = lerp(lerp(45 - 27 * leafy, 70, open), 150, high); fog.far = lerp(lerp(210 - 95 * leafy, 420, open), 820, high); town.visible = high > 0 || p.z > -100; woods.visible = high > 0 || p.z < 60 || open > 0 && p.z < 74; south.visible = high > 0 || p.z > -40; far.visible = high > 0 || open > 0 || p.z > 55 || p.z < -24 || Math.abs(p.x) > 58; rail.update(p, high); hills.material.color.copy(blue).lerp(fog.color, leafy); wnm.offset.x += dt * .015; wnm.offset.y += dt * .006; shade(p, base);
     },
-    dispose() { scene.remove(group); group.traverse(o => { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) m.dispose(); o.dispose?.(); }); for (const k in T) T[k].dispose(); wnm.dispose(); S2.dispose(); env.dispose(); sc.map?.dispose(); },
+    dispose() { away.city?.dispose(); scene.remove(group); group.traverse(o => { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) m.dispose(); o.dispose?.(); }); for (const k in T) T[k].dispose(); wnm.dispose(); S2.dispose(); env.dispose(); sc.map?.dispose(); },
   };
 }
