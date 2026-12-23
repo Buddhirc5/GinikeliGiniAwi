@@ -12,7 +12,7 @@ const wsUrl = () => import.meta.env?.VITE_WS_URL || `${location.protocol === 'ht
  * onStatus('connecting' | 'online' | 'lost')
  */
 export function createNet({ onMessage = () => {}, onStatus = () => {} } = {}) {
-  let ws = null, want = null, seat = null, tries = 0, timer = 0, beat = 0, heard = 0, status = null, asked = 0;
+  let ws = null, want = null, seat = null, tries = 0, timer = 0, beat = 0, heard = 0, status = null, asked = 0, misses = 0;
   const api = { ping:0, get status() { return status; }, get seat() { return seat; }, join, send, leave };
   const tell = s => { if (s !== status) { status = s; onStatus(s); } };
   const raw = m => { if (ws?.readyState !== 1) return false; ws.send(JSON.stringify(m)); return true; };
@@ -20,7 +20,7 @@ export function createNet({ onMessage = () => {}, onStatus = () => {} } = {}) {
   function join({ name, code, mode, limit, minutes, loadout }) {
     want = { name, code:code ? String(code).trim().toUpperCase() : undefined, mode, limit, minutes, loadout };
     const old = keep.get(); seat = want.code && old?.code === want.code ? old : null;       // the page was reloaded
-    tries = 0; asked = 0; if (ws?.readyState === 1) hello(); else connect();
+    tries = 0; asked = 0; misses = 0; if (ws?.readyState === 1) hello(); else connect();
   }
   function hello() { asked = performance.now(); raw({ type:'join', ...want, code:seat?.code || want.code, secret:seat?.secret }); }
   function connect() {
@@ -41,11 +41,13 @@ export function createNet({ onMessage = () => {}, onStatus = () => {} } = {}) {
   function take(m) {
     if (m.type === 'pong') { const p = performance.now() - m.t; if (p >= 0) api.ping = Math.round(api.ping ? api.ping * .7 + p * .3 : p); return; }
     if (m.type === 'joined') {
-      const back = !!seat && m.secret === seat.secret; seat = { code:m.code, secret:m.secret, id:m.id }; keep.set(seat); tries = 0; asked = 0; tell('online');
+      const back = !!seat && m.secret === seat.secret; seat = { code:m.code, secret:m.secret, id:m.id }; keep.set(seat); tries = 0; misses = 0; asked = 0; tell('online');
       return onMessage(back ? { ...m, back } : m);
     }
     if (m.type === 'error' && asked) {                   // the join itself was refused
       asked = 0;
+      // A cloud host can run several copies of the server. A fresh line may reach the copy that has our room.
+      if (m.noroom && misses++ < 5) { drop(); clearTimeout(timer); timer = setTimeout(connect, 150 + 200 * misses); return; }
       if (seat) { const typed = want.code === seat.code; seat = null; keep.set(null); want = null; clearTimeout(timer); drop(); tell('lost'); return onMessage({ ...m, text:typed ? m.text : 'That room has closed', gone:true }); }
     }
     onMessage(m);

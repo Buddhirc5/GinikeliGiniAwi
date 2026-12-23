@@ -1,6 +1,7 @@
 // Ties everything together: screens, camera, gun, solo waves, practice and online matches.
 import './style.css';
 import * as THREE from 'three';
+import { lockSideways, sideways } from './sideways.js';
 import { runLoader } from './loader.js';
 import { createUI } from './ui.js';
 import { createAudio } from './audio.js';
@@ -120,7 +121,7 @@ const VISION = () => plan.kind !== 'solo';
 function grant() {
   if (loading || !plan) return; loading = true;
   audio.unlock(); const asked = motion.request().catch(() => 'denied');
-  try { const el = document.documentElement; if (/Android/i.test(navigator.userAgent) && el.requestFullscreen && !document.fullscreenElement) el.requestFullscreen({ navigationUI:'hide' }).catch(() => {}); } catch {}
+  lockSideways();
   begin(asked).catch(e => { console.warn(e); fail('Something broke while loading. Please try again.'); }).finally(() => loading = false);
 }
 function fail(text) { audio.music(false); home(); ui.error(text); }
@@ -145,6 +146,7 @@ async function begin(asked) {
   if (useCam && !cam?.ok && p.kind !== 'solo') { net?.leave(); return fail(CAMERA_HELP[cam?.reason] || 'The camera did not start.'); }
   if (VISION() && !vision?.ok) { net?.leave(); return fail('Player detection could not start on this phone. Solo still works.'); }
   const m = await asked;
+  await sideways(); if (plan !== p) return; stage.resize();
   if (useCam && !cam?.ok) ui.toast('No camera, so you get the full 3D street.');
   else if (m === 'denied') ui.toast('Motion is off. Drag the screen to look around.');
   if (p.kind === 'online') { if (room?.phase === 'live') play(); else { showLobby(); } }

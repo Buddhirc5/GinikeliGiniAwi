@@ -430,3 +430,11 @@ header h1{display:grid;place-items:center;height:48px;margin-left:-6px;padding:2
 @media (orientation:landscape) and (max-height:350px){.homebox .plate{height:44px;margin-bottom:8px}.menu .solo{min-height:70px}.menu .friends{min-height:58px}.menu .slab{min-height:50px}.arm b{font-size:42px}.tap{width:70px;height:70px}}
 @media (orientation:portrait) and (max-width:350px){.tl .hp{width:104px}.tools .chip .i{display:none}.arm b{font-size:44px}}
 @media (prefers-reduced-motion:reduce){.scr>*,.scene *,.phone,.lens,.tap::after,.tap .i,.feed div,.err,.lowhp.on,.hint.on,.time.late{animation:none!important;}.lowhp.on{opacity:.6}.slab,.hb,.toast,.xh{transition:none}}
+/* Turn your phone */
+.sideways{position:absolute;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:calc(var(--sb) + 20px) 24px;text-align:center;background:var(--night);color:var(--paper);pointer-events:auto}
+.sideways h2{font:700 46px/.95 var(--sign);text-transform:uppercase;color:var(--turmeric)}
+.sideways p{max-width:290px;font-size:20px;line-height:1.25}.sideways .small{font-size:16px;opacity:.75}.sideways .slab{margin-top:18px;min-height:56px;padding:0 26px}
+.turnph{width:92px;height:168px;margin:30px 0 46px;border:6px solid var(--paper);border-radius:18px;background:var(--orange);animation:turnph 2.4s cubic-bezier(.7,0,.2,1) infinite}
+.turnph i{display:block;width:26px;height:6px;margin:6px auto;background:var(--paper);border-radius:3px}
+@keyframes turnph{0%,18%{transform:rotate(0)}52%,100%{transform:rotate(-90deg)}}
+@media (prefers-reduced-motion:reduce){.turnph{animation:none;transform:rotate(-90deg)}}
