@@ -6,6 +6,7 @@ Tone: realistic guns, funny Sri Lankan jokes. Plain vanilla ES modules, Vite, th
 
 ## Must hold everywhere
 - iPhone Safari 16.4+ and Chrome Android first. Portrait and landscape. 60 fps target on a mid-range phone: no per-frame allocation in hot paths, pooled particles, no shadow maps, no post-processing, few draw calls.
+- **This is an AR app.** Camera AR is the default and the main way to play every mode. The full 3D place (`world:true`) is only a fallback for a blocked camera or an explicit choice, and always comes second in the UI.
 - Everything degrades, nothing throws: no camera, no gyro, no vibration, no GPU delegate, no network.
 - No console errors. No text or logo from real games or brands. Short plain English in UI, light Sinhala flavour in names and jokes.
 - Units are metres, y up, camera at the origin looking down -Z at yaw 0. The phone rotates only (no position tracking). Floor is y = -1.45.
@@ -19,9 +20,11 @@ Tone: realistic guns, funny Sri Lankan jokes. Plain vanilla ES modules, Vite, th
   - guns klb56, bambara, mama12, kadala, ginikeli, kukula: nodes `body` and (not ginikeli) `mag`. Muzzle points to -Z, origin at the trigger hand, right side is +X. For mama12 the node `mag` is the PUMP.
   - podi9 (scanned pistol, nodes service_pistol_pistol_a, _slide_a, _magazine_loaded, _magazine_empty, _bullet, _hammer_a, _trigger_a and a duplicate `_b` set laid out apart) and peek (scanned bolt rifle with _scope, _wrap, _bolt_a, _bolt_b, _bullet_54mm). Barrel runs along the X axis; check which end is the muzzle. Need hiding of spare parts, re-orienting and their own meta.
   - rooster (faces +Z, feet at y=0, 1.9 m tall, nodes body, wingL, wingR, legL, legR; geometry is in model space so set pivots yourself), drone (relief facing +Z, 1 m wide, centred).
+  - loku50, thunpara: same layout as the other art guns. For loku50 the node `mag` is the CYLINDER.
+  - crow (robot, faces +Z, 1.6 m wingspan, centred on its chest, nodes body, wingL, wingR), mosquito (robot, faces +Z, 1.5 m wide, nodes body, wingL, wingR; clear wings use alpha blend), polbomba (coconut grenade, 0.24 m tall, centred on the coconut).
   - tuk (1 m long along X, centred, scale about 2.7), gas (cooking gas cylinder, 0.64 m tall), crate (0.83 x 0.34 x 0.4 m), barrel (0.87 m tall).
 - `public/tex/`: facades.webp (4 x 2 atlas of Sri Lankan shop fronts), g_asphalt.webp (tile), sky.webp (panorama).
-- `public/art/*.webp`: logo, load_uncle, load_aunty, load_driver, load_chicken (transparent waist-up cut-outs), bg_colombo, bg_fireworks (pale line art, 9:16), gun_<id> (transparent side cut-outs for the 6 art guns), enemy_rooster, enemy_drone. icon-180.png, icon-512.png.
+- `public/art/*.webp`: logo, load_{uncle,aunty,driver,chicken,grandma,conductor,kottu,lawyer} (transparent waist-up cut-outs), bg_{colombo,fireworks,market,train,teahills} (pale line art, 9:16), gun_<id> (transparent side cut-outs for the 8 art guns), enemy_{rooster,drone,crow,mosquito}, polbomba. icon-180.png, icon-512.png.
 - Fonts installed: `@fontsource/stick-no-bills` (display, Sri Lankan stencil sign face; weights 400-800), `@fontsource/barlow-condensed` (HUD and body).
 - Palette taken from the logo: night teal #0b2f33, deep #061c1f, orange #ff5a1f, turmeric #ffb627, paper #fff3dc, lavender haze #dcd9f2, hit red #ff2d3d.
 

@@ -1,0 +1,347 @@
+// Ties everything together: screens, camera, gun, solo waves, practice and online matches.
+import './style.css';
+import * as THREE from 'three';
+import { runLoader } from './loader.js';
+import { createUI } from './ui.js';
+import { createAudio } from './audio.js';
+import { GUN, PLAYABLE, resolveGun, damage } from '../shared/guns.js';
+import { DEATHS, HEADS, STREAK } from '../shared/match.js';
+import { MAPS } from './maps.js';
+
+const $ = id => document.getElementById(id), video = $('cam'), canvas = $('gl');
+const params = new URLSearchParams(location.search);
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem('gini.' + k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('gini.' + k, JSON.stringify(v)); } catch {} },
+};
+const phone = matchMedia('(pointer: coarse)').matches || /iPhone|iPad|Android/i.test(navigator.userAgent);
+const audio = createAudio();
+const profile = { name:store.get('name', ''), loadout:store.get('loadout', null) };
+if (!Array.isArray(profile.loadout) || profile.loadout.length !== 2 || profile.loadout.some(g => !GUN[g?.id] || GUN[g.id].soon)) profile.loadout = [{ id:'klb56', optic:'reddot' }, { id:'mama12' }];
+
+let stage, motion, vision, net, camera = null, solo = null, soloKey = '', mods = {};
+let screen = 'boot', plan = null, loading = false;         // plan: what the player picked, e.g. {kind:'solo', map, world}
+let live = null;                                           // state while playing
+let room = null, me = null, joined = null, pendingStart = 0, lock = null;
+const slots = [null, null];                                // {kit, gun, ammo}
+let slot = 0;
+
+/* ---------- weapons ---------- */
+const kitOf = ({ id, ...kit }) => kit;
+function fillSlots() { profile.loadout.forEach((g, i) => { const gun = resolveGun(g.id, kitOf(g)); slots[i] = { id:g.id, kit:kitOf(g), gun, ammo:gun.mag }; }); }
+fillSlots();
+const cur = () => slots[slot];
+async function hold(i, quietly) {
+  slot = i; const w = cur(); if (live) Object.assign(live, { reloadEnd:0, burst:0, trigger:false, ads:false, busyUntil:now() + 380 });
+  stage.setZoom(1); stage.gun.setAds(false); ui.hud.scope(null); ui.hud.reloading(0);
+  ui.hud.weapon(w.gun.name, slots.map(s => s.gun.name)); ui.hud.ammo(w.ammo, w.gun.mag);
+  if (!quietly) audio.play('rack', { rate:1.15 });
+  await stage.gun.equip(w.id, w.kit);
+}
+const now = () => performance.now();
+function startReload() {
+  const w = cur(); if (!live || live.dead || live.reloadEnd || w.ammo >= w.gun.mag || now() < live.busyUntil) return;
+  const s = w.gun.reload; live.reloadEnd = now() + s * 1000; live.steps = [[.14, 'out'], [.6, 'in'], [.84, 'rack']]; live.reloadAt = now(); live.burst = 0;
+  aim(false); stage.gun.reload(s); ui.hud.reloading(s);
+}
+function aim(on) {
+  if (!live) return; if (on && (live.dead || live.reloadEnd)) return;
+  live.ads = on; stage.gun.setAds(on); stage.setZoom(on ? cur().gun.zoom : 1);
+}
+const V = { dir:new THREE.Vector3(), muzzle:new THREE.Vector3(), to:new THREE.Vector3(), aim:new THREE.Vector3() };
+function rayDir(out, spreadDeg) {
+  const r = Math.sqrt(Math.random()) * spreadDeg * Math.PI / 180, a = Math.random() * 6.283;
+  return out.set(Math.cos(a) * Math.tan(r), Math.sin(a) * Math.tan(r), -1);
+}
+const spreadNow = () => { const g = cur().gun; return (live.ads && stage.gun.adsAmount > .6 ? g.adsSpread : g.spread) * (1 + live.bloom); };
+const toPx = deg => Math.tan(deg * Math.PI / 180) / Math.tan(stage.fovY / 2) * innerHeight / 2 * stage.zoom;
+
+function shot() {
+  const w = cur(), g = w.gun, t = now();
+  if (w.ammo <= 0) { if (live.trigger && !live.clicked) { audio.play('empty'); live.clicked = true; } startReload(); return false; }
+  w.ammo--; ui.hud.ammo(w.ammo, g.mag); live.next = t + 60000 / g.rpm; live.shots++;
+  stage.gun.fire(); audio.gun(g); if (navigator.vibrate) try { navigator.vibrate(g.recoil > 2 ? 40 : 12); } catch {}
+  if (!g.chicken && g.cls !== 'Revolver') setTimeout(() => audio.play('shell', { pan:.4 }), 330);
+  stage.fx.shake(g.recoil * (live.ads ? .5 : 1));
+  const spread = spreadNow(); live.bloom = Math.min(2.2, live.bloom + g.recoil * .22);
+  stage.gun.muzzleWorld(V.muzzle);
+  if (plan.kind === 'solo') {
+    const n = g.pellets || 1; let best = null, points = 0;
+    const pellet = n > 1 ? { ...g, dmg:g.dmg / n } : g;
+    for (let i = 0; i < n; i++) {
+      rayDir(V.dir, spread).normalize().applyQuaternion(stage.camera.quaternion);
+      const h = solo.shoot({ origin:stage.camera.position, dir:V.dir, gun:pellet });
+      if (h?.point) V.to.copy(h.point); else V.to.copy(V.dir).multiplyScalar(30).add(stage.camera.position);
+      if (i < 4) stage.fx.tracer(V.muzzle, V.to);
+      if (h) { if (h.part !== 'prop') { points++; if (!best || h.killed || (h.part === 'head' && !best.killed)) best = h; } if (!g.boom) stage.fx.impact(h.point, h.part === 'prop' ? 'dust' : 'spark'); }
+      if (i === 0) special(g, V.to, !!h);
+    }
+    if (points) { live.hits++; mark(best.killed ? 'kill' : best.part === 'head' ? 'head' : 'hit'); }
+  } else {
+    rayDir(V.dir, g.pellets ? spread * .35 : spread);
+    const k = innerHeight / 2 / Math.tan(stage.fovY / 2) * stage.zoom, dx = V.dir.x * k, dy = -V.dir.y * k;
+    V.dir.normalize().applyQuaternion(stage.camera.quaternion); V.to.copy(V.dir).multiplyScalar(9).add(stage.camera.position);
+    stage.fx.tracer(V.muzzle, V.to); const dir = V.dir.clone(), run = live; let done = false;
+    vision.shoot({ dx, dy }).then(h => { if (h && live === run && !done) { done = true; landed(g, h, dir); } }).catch(() => {});
+    special(g, V.to, false);
+  }
+  if (w.ammo === 0) setTimeout(() => live && cur() === w && startReload(), 260);
+  return true;
+}
+function special(g, at, hit) {
+  if (g.boom) { stage.fx.fireworks(at); audio.play('firework', { volume:.7 }); }
+  else if (g.chicken) { stage.fx.egg(at); if (hit) stage.fx.feathers(at, 8); }
+}
+/** The camera says a real person was hit. */
+function landed(g, h, dir) {
+  V.aim.copy(dir).multiplyScalar(Math.max(1.2, Math.min(12, h.dist || 4))).add(stage.camera.position);
+  if (g.chicken) { stage.fx.egg(V.aim); stage.fx.feathers(V.aim, 10); } else stage.fx.impact(V.aim, 'blood');
+  live.hits++;
+  if (plan.kind === 'online') { net.send({ type:'hit', gun:g.id, part:h.part, dist:h.dist, marker:h.marker ?? undefined }); return; }
+  // Practice: the friend has a pretend 100 health on this phone.
+  if (now() < live.friendBack) return;
+  const dmg = damage(g, h.part, h.dist || 4), head = h.part === 'head'; live.friendHp -= dmg;
+  if (live.friendHp > 0) { live.score += Math.round(dmg / 5); mark(head ? 'head' : 'hit'); ui.hud.points(`+${Math.round(dmg / 5)}`); }
+  else {
+    live.friendHp = 100; live.friendBack = now() + 1500; live.kills++; live.streak++; if (head) live.heads++;
+    const p = 100 + (head ? 50 : 0) + (live.streak > 1 ? 25 * live.streak : 0), pool = head ? HEADS : DEATHS;
+    live.score += p; mark('kill'); ui.hud.points(`+${p}${head ? ' HEADSHOT' : ''}`);
+    ui.hud.feed(pool[Math.floor(Math.random() * pool.length)].replace('{k}', profile.name || 'You').replace('{v}', 'your friend'), true);
+    streak(STREAK[live.streak]); stage.fx.confetti(V.aim);
+  }
+  ui.hud.score(String(live.score));
+}
+function mark(kind) { ui.hud.hitmarker(kind); audio.play(kind); if (kind === 'kill') audio.play('hit'); }
+function streak(name) { if (name) { ui.hud.banner(name, ''); audio.say(name.toLowerCase()); } }
+
+/* ---------- starting a game ---------- */
+const VISION = () => plan.kind !== 'solo';
+/** Runs inside the player's tap, because iPhones only allow permissions there. */
+function grant() {
+  if (loading || !plan) return; loading = true;
+  audio.unlock(); const asked = motion.request().catch(() => 'denied');
+  try { const el = document.documentElement; if (/Android/i.test(navigator.userAgent) && el.requestFullscreen && !document.fullscreenElement) el.requestFullscreen({ navigationUI:'hide' }).catch(() => {}); } catch {}
+  begin(asked).catch(e => { console.warn(e); fail('Something broke while loading. Please try again.'); }).finally(() => loading = false);
+}
+function fail(text) { audio.music(false); home(); ui.error(text); }
+async function openCamera() { const { startCamera } = await mods.camera; camera?.stop?.(); camera = await startCamera(video); return camera; }
+const CAMERA_HELP = {
+  insecure:'The camera needs a secure https link.',
+  denied:'Camera is blocked. Allow it for this site in your browser settings, then try again.',
+  busy:'Another app is using the camera. Close it and try again.', none:'No camera found on this phone.',
+};
+async function begin(asked) {
+  const p = plan; let cam = null; const useCam = !(p.kind === 'solo' && p.world);
+  audio.music(true); screen = 'loading'; ui.show('ready'); document.body.classList.add('loading');
+  await runLoader({ minMs:params.has('fast') ? 0 : 5200, tasks:[
+    { label:'Waking the camera', run:async r => { if (useCam) cam = await openCamera(); r(1); } },
+    { label:'Cleaning the guns', run:async r => { fillSlots(); await stage.gun.preload(slots.map(s => s.id)); r(1); } },
+    { label:'Teaching the phone what a head is', run:async r => { if (VISION()) await loadVision(r); r(1); } },
+    { label:'Building the junction', run:async r => { if (p.kind === 'solo') await buildSolo(cam?.ok ? p.world : true); r(1); } },
+    { label:'Tuning the drums', run:async r => { await audio.warm(slots.map(s => s.gun), r); r(1); } },
+  ] });
+  audio.music(false); document.body.classList.remove('loading');
+  if (plan !== p) return;                                                   // left while loading
+  if (useCam && !cam?.ok && p.kind !== 'solo') { net?.leave(); return fail(CAMERA_HELP[cam?.reason] || 'The camera did not start.'); }
+  if (VISION() && !vision?.ok) { net?.leave(); return fail('Player detection could not start on this phone. Solo still works.'); }
+  const m = await asked;
+  if (useCam && !cam?.ok) ui.toast('No camera, so you get the full 3D street.');
+  else if (m === 'denied') ui.toast('Motion is off. Drag the screen to look around.');
+  if (p.kind === 'online') { if (room?.phase === 'live') play(); else { showLobby(); } }
+  else play();
+}
+async function loadVision(report) {
+  const { createVision } = await mods.vision;
+  vision ||= createVision({ video, getFovY:() => stage.fovY });
+  if (!vision.ok) vision.ok = await vision.load(report);
+}
+async function buildSolo(world) {
+  const map = MAPS.find(m => m.id === plan.map) || MAPS[0], key = map.id + world;
+  if (solo && soloKey === key) return;
+  solo?.dispose(); solo = null; const { createSolo } = await mods.solo;
+  solo = await createSolo({ stage, audio, map, world, onEvent:e => onSolo(e) }); soloKey = key; solo.night = map.night; solo.world = world;
+}
+function dropSolo() { solo?.dispose(); solo = null; soloKey = ''; }
+
+function play() {
+  slots.forEach(s => s.ammo = s.gun.mag);
+  live = { started:now(), next:0, busyUntil:0, reloadEnd:0, steps:null, trigger:false, ads:false, bloom:0, burst:0, shots:0, hits:0, kills:0, heads:0, streak:0, score:0, dead:false, paused:false, friendHp:100, friendBack:0, endsAt:0, sec:-1 };
+  screen = 'play'; ui.show('play'); ui.hud.mode(plan.kind); ui.hud.dead(null); ui.hud.hp(100); ui.hud.score('0'); ui.hud.status(null); ui.hud.timer(null); ui.hud.board(null); ui.hud.target(null);
+  document.body.classList.toggle('no-cam', !camera?.ok || (plan.kind === 'solo' && !!solo?.world));
+  stage.setLight(.7, false); stage.resize(); stage.gun.show(true); motion.recenter(); hold(0, true); wake(true);
+  if (vision) { VISION() ? vision.start() : vision.stop(); vision.setZoom(1); }
+  if (plan.kind === 'solo') { stage.setLight(solo.night ? .45 : .75, !!solo.night); solo.start(); }
+  else if (plan.kind === 'practice') { live.endsAt = now() + 90000; ui.hud.banner('PRACTICE', '90 seconds. Aim at a friend.'); audio.play('wave'); }
+  else { needIds(); if (pendingStart) countdown(); if (joined && joined.alive === false) live.dead = true; if (room) live.endsAt = now() + room.left; }
+}
+function stopPlay() {
+  live = null; vision?.stop(); stage?.gun.show(false); stage?.setZoom(1); ui.hud.scope(null); ui.hud.dead(null); wake(false); video.style.transform = '';
+}
+function home() {
+  stopPlay(); dropSolo(); plan = null; room = null; joined = null; pendingStart = 0; camera?.stop?.(); camera = null; audio.music(false);
+  screen = 'home'; document.body.classList.remove('no-cam', 'loading'); ui.show('home');
+}
+async function wake(on) { try { if (on) lock = await navigator.wakeLock?.request('screen'); else { await lock?.release(); lock = null; } } catch {} }
+
+/* ---------- solo events ---------- */
+function onSolo(e) {
+  if (!live) return; const h = ui.hud;
+  if (e.type === 'wave') { h.banner(`WAVE ${e.n}`, e.title); h.bombs(e.bombs); live.wave = e.n; audio.say(`Wave ${e.n}. ${e.title}`); }
+  else if (e.type === 'kill') {
+    live.kills = e.kills; live.score = e.score; h.score(String(e.score)); h.points(`+${e.points}${e.head ? ' HEADSHOT' : ''}`); if (e.head) live.heads++;
+    h.feed(e.text, true); streak(STREAK[e.streak]);
+  }
+  else if (e.type === 'hurt') { h.hp(e.hp); h.hurt(Math.max(5, (live.hp ?? 100) - e.hp), null); live.hp = e.hp; stage.fx.shake(2.5); audio.play('hurt'); if (navigator.vibrate) try { navigator.vibrate(60); } catch {} }
+  else if (e.type === 'heal') { h.hp(e.hp); live.hp = e.hp; }
+  else if (e.type === 'left') h.left(e.n);
+  else if (e.type === 'threat') h.threat?.(e.side);
+  else if (e.type === 'over') finish({ title:'GAME OVER', solo:{ score:e.score, kills:e.kills, wave:e.wave, text:e.text } });
+}
+function finish(r) {
+  const acc = live.shots ? Math.round(live.hits / live.shots * 100) : 0, run = live; live.trigger = false; run.dead = true; aim(false);
+  if (r.solo) {
+    const k = `best.${plan.kind}`, best = store.get(k, 0); r.solo = { ...r.solo, accuracy:Math.min(100, acc), heads:run.heads, best:Math.max(best, r.solo.score), record:r.solo.score > best && r.solo.score > 0 };
+    if (r.solo.record) store.set(k, r.solo.score);
+  }
+  setTimeout(() => { if (live !== run) return; stopPlay(); screen = 'results'; ui.results(r); ui.show('results'); }, r.solo ? 1100 : 600);
+}
+
+/* ---------- online ---------- */
+const needIds = () => vision?.setNeedIds((room?.players.length || 0) > 2);
+async function connect(opts) {
+  if (loading) return; loading = true; ui.toast('Connecting...');
+  try {
+    const { createNet } = await mods.net; net?.leave(); joined = room = null;
+    net = createNet({ onMessage, onStatus:s => { if (live && plan?.kind === 'online') ui.hud.status(s === 'online' ? null : 'Reconnecting...'); } });
+    plan = { kind:'online', opts }; net.join({ name:profile.name || 'Nameless', loadout:profile.loadout, ...opts });
+    const mine = plan; setTimeout(() => { if (plan === mine && !joined) { net.leave(); plan = null; ui.error('No answer from the game server. Check your internet and try again.'); } }, 9000);
+  } catch (e) { console.warn(e); ui.error('Could not connect.'); } finally { loading = false; }
+}
+function showLobby() { screen = 'lobby'; ui.show('lobby'); paintLobby(); }
+function paintLobby() { if (room && joined) ui.lobby(room, joined.id, joined.code, `${location.origin}${location.pathname}?room=${joined.code}`); }
+function onMessage(m) {
+  const h = ui.hud;
+  if (m.type === 'joined') { const first = !joined; joined = m; if (first) { screen = 'ready'; ui.show('ready'); } else if (live) { live.dead = !m.alive; h.hp(m.hp); h.dead(null); } }
+  else if (m.type === 'error') { if (!joined) { net.leave(); plan = null; } ui.error(m.text); }
+  else if (m.type === 'state') {
+    room = m; me = m.players.find(p => p.id === joined?.id); needIds();
+    if (screen === 'lobby') paintLobby();
+    if (live && plan.kind === 'online' && m.phase === 'live') { live.endsAt = now() + m.left; live.score = me?.score || 0; h.score(String(live.score)); h.board(m.players); }
+  }
+  else if (m.type === 'start') { pendingStart = now() + m.liveIn; if (screen === 'lobby' || screen === 'results' || screen === 'armory') play(); }
+  else if (!live) return;
+  else if (m.type === 'hitok') { mark(m.part === 'head' ? 'head' : 'hit'); h.points(`+${Math.round(m.dmg / 5)}`); }
+  else if (m.type === 'hurt') { h.hp(m.hp); h.hurt(m.dmg || Math.max(8, (live.hp ?? 100) - m.hp), m.gun); live.hp = m.hp; stage.fx.shake(3); audio.play(m.gun === 'kukula' ? 'cluck' : 'hurt'); if (navigator.vibrate) try { navigator.vibrate(80); } catch {} }
+  else if (m.type === 'heal') { h.hp(m.hp); live.hp = m.hp; }
+  else if (m.type === 'kill') {
+    const mine = m.killer === joined.id; h.feed(m.text, mine);
+    if (mine) { mark('kill'); h.points(`+${m.head ? 150 : 100}${m.head ? ' HEADSHOT' : ''}`); live.kills++; if (m.head) live.heads++; streak(m.streak); }
+    if (m.victim === joined.id) { live.dead = true; live.trigger = false; aim(false); stage.gun.show(false); h.hp(0); h.dead({ text:m.text, seconds:m.respawn / 1000 }); audio.play('crow', { volume:.7 }); }
+  }
+  else if (m.type === 'respawn') { live.dead = false; live.hp = 100; slots.forEach(s => s.ammo = s.gun.mag); h.dead(null); h.hp(100); h.shield(m.shield / 1000); stage.gun.show(true); hold(slot, true); audio.play('respawn'); }
+  else if (m.type === 'noid') { if (now() > (live.noidAt || 0)) { live.noidAt = now() + 2500; ui.toast('Hit, but no number seen. Aim at their printed marker.'); } }
+  else if (m.type === 'friendly') { h.hitmarker('hit'); if (now() > (live.noidAt || 0)) { live.noidAt = now() + 2500; ui.toast(`${m.name} is on your team!`); } }
+  else if (m.type === 'shielded') { if (now() > (live.noidAt || 0)) { live.noidAt = now() + 1500; ui.toast(`${m.name} is still protected`); } }
+  else if (m.type === 'over') {
+    const top = m.board[0], won = room?.mode === 'tdm' ? teamWon(m.board) : top?.id === joined.id; if (won) { stage.fx.confetti(V.aim.set(0, 0, -4).applyQuaternion(stage.camera.quaternion)); }
+    audio.say(won ? 'Victory' : 'Defeat'); finish({ title:won ? 'VICTORY' : 'DEFEAT', board:m.board, me:joined.id, mode:room?.mode });
+  }
+}
+function teamWon(board) { const s = [0, 0]; board.forEach(p => s[p.team] += p.kills); const t = board.find(p => p.id === joined.id)?.team ?? 0; return s[t] > s[1 - t]; }
+function countdown() {
+  const run = live, until = pendingStart; pendingStart = 0; let shown = 9; live.busyUntil = until;
+  const step = () => { if (live !== run) return; const n = Math.ceil((until - now()) / 1000); if (n <= 0) { ui.hud.banner('GO!', 'Nobody is your friend now'); audio.play('wave'); return; } if (n < shown) { shown = n; ui.hud.banner(String(n), 'Spread out'); audio.play('beep'); } setTimeout(step, 100); };
+  step();
+}
+
+/* ---------- screens ---------- */
+let prev = 'home';
+const handlers = {
+  solo:o => { plan = { kind:'solo', ...o }; screen = 'ready'; ui.show('ready'); },
+  practice:() => { plan = { kind:'practice' }; screen = 'ready'; ui.show('ready'); },
+  create:o => connect(o), join:code => connect({ code:String(code).trim().toUpperCase() }),
+  start:() => net?.send({ type:'start' }), team:() => net?.send({ type:'team' }), leave:() => { net?.leave(); home(); },
+  marker:async () => { if (!joined) return; const { printMarker } = await mods.marker; printMarker(joined.marker, profile.name); },
+  async armory(open) {
+    audio.unlock();
+    if (open) { prev = screen === 'armory' ? prev : screen; screen = 'armory'; ui.show('armory'); stage.setLight(.85, false); stage.resize(); stage.gun.show(true); stage.gun.inspect(true); const g = profile.loadout[slot]; await stage.gun.equip(g.id, kitOf(g)); }
+    else { stage.gun.inspect(false); stage.gun.show(false); screen = prev; ui.show(prev); if (prev === 'lobby') { paintLobby(); net?.send({ type:'loadout', loadout:profile.loadout }); } }
+  },
+  async equip(i, g) { slot = i; profile.loadout[i] = g; store.set('loadout', profile.loadout); fillSlots(); if (screen === 'armory') { audio.play('in', { volume:.6 }); await stage.gun.equip(g.id, kitOf(g)); } },
+  inspectDrag:dx => stage.gun.inspectDrag(dx),
+  grant,
+  fire(down) {
+    if (!live || live.paused) return; if (down && !live.trigger) { live.clicked = false; live.pulled = true; } live.trigger = down;
+  },
+  ads:on => { if (!live?.paused) aim(on); }, reload:startReload,
+  swap:() => { if (live && !live.dead && !live.paused) hold(1 - slot); },
+  bomb:() => { if (live && !live.dead && solo && plan.kind === 'solo') { if (solo.throwBomb()) audio.play('throw'); else audio.play('empty'); } },
+  pause(on) { if (!live) return; if (plan.kind !== 'online') { if (on && !live.paused) live.pausedAt = now(); if (!on && live.paused) { const d = now() - live.pausedAt; for (const k of ['endsAt', 'reloadEnd', 'reloadAt']) if (live[k]) live[k] += d; } live.paused = on; } live.trigger = false; },
+  again() { if (plan?.kind === 'online') return room?.phase === 'live' ? play() : showLobby(); if (plan) play(); else home(); },
+  home:() => { if (plan?.kind === 'online') net?.leave(); home(); },
+  name:t => { profile.name = String(t).trim().slice(0, 14); store.set('name', profile.name); },
+  sound:on => { audio.set(on); store.set('sound', on); }, recenter:() => motion.recenter(), tap:() => { audio.unlock(); audio.play('tap'); },
+};
+const ui = createUI(handlers);
+ui.setProfile(profile); audio.set(store.get('sound', true));
+
+/* ---------- frame ---------- */
+let last = now(), lightAt = 0;
+function frame(t) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(.05, Math.max(.001, (t - last) / 1000)); last = t;
+  if (screen === 'armory') { stage.update(dt); stage.render(); return; }
+  if (!live) return;
+  if (live.paused) return;
+  motion.update(dt); stage.camera.quaternion.copy(motion.quaternion);
+  const n = now(), w = cur(), g = w.gun;
+  live.bloom = Math.max(0, live.bloom - dt * (live.bloom + .6) * 3.2);
+  if (live.reloadEnd) {
+    const k = (n - live.reloadAt) / (g.reload * 1000); while (live.steps?.length && k >= live.steps[0][0]) audio.play(live.steps.shift()[1]);
+    if (n >= live.reloadEnd) { live.reloadEnd = 0; w.ammo = g.mag; live.clicked = false; ui.hud.ammo(w.ammo, g.mag); }
+  } else if (!live.dead && n >= live.busyUntil && n >= live.next) {
+    if (g.burst) {
+      if (live.pulled && !live.burst) live.burst = g.burst; live.pulled = false;
+      if (live.burst) { if (!shot()) live.burst = 0; else if (--live.burst === 0) live.next = n + g.gap; }
+    } else if (g.auto ? live.trigger || live.pulled : live.pulled) { live.pulled = false; shot(); }
+  }
+  if (live && !live.trigger && n < live.busyUntil) live.pulled = false;
+  if (!live) return;
+  if (plan.kind === 'solo') solo.update(dt);
+  if (!live) return;
+  if (live.endsAt) {
+    const s = Math.max(0, Math.ceil((live.endsAt - n) / 1000)); if (s !== live.sec) { live.sec = s; ui.hud.timer(s); if (s <= 5 && s > 0) audio.play('beep'); if (s === 0 && plan.kind === 'practice' && !live.dead) finish({ title:'TIME UP', solo:{ score:live.score, kills:live.kills, text:live.kills ? `Your friend was sent to buy bread ${live.kills} times.` : 'Your friend is still alive. Embarrassing.' } }); }
+  }
+  stage.update(dt);
+  const z = stage.zoom; if (z !== live.z) { live.z = z; video.style.transform = z > 1.001 ? `scale(${z.toFixed(3)})` : ''; vision?.setZoom(z); }
+  ui.hud.scope(live.ads && g.scope && stage.gun.adsAmount > .92 ? g.zoom : null);
+  let kind = 'none';
+  if (VISION()) {
+    const tg = vision.target; if (tg) { kind = tg.part === 'head' ? 'head' : 'body'; if (plan.kind === 'online' && room?.players.length > 2 && tg.marker != null) { const p = room.players.find(p => p.marker === tg.marker); if (p) { ui.hud.target(p.name); if (room.mode === 'tdm' && p.team === me?.team) kind = 'friend'; } } else ui.hud.target(null); } else ui.hud.target(null);
+    if (t > lightAt) { lightAt = t + 500; stage.setLight(vision.brightness ?? .7, false); }
+  } else if (solo.aim) kind = solo.aim(stage.camera) || 'none';
+  ui.hud.crosshair(toPx(spreadNow()), kind);
+  stage.render();
+}
+
+/* ---------- boot ---------- */
+async function boot() {
+  if (!phone && !params.has('dev')) { ui.show('gate'); return; }
+  mods = { camera:import('./camera.js'), net:import('./net.js'), marker:import('./marker.js') };
+  const lazy = (k, f) => Object.defineProperty(mods, k, { configurable:true, get() { const p = f(); Object.defineProperty(mods, k, { value:p }); return p; } });
+  lazy('vision', () => import('./vision.js')); lazy('solo', () => import('./solo.js'));
+  screen = 'loading';
+  await runLoader({ minMs:params.has('fast') ? 0 : 3800, tasks:[
+    { label:'Waking the uncle', run:async r => { const { createStage } = await import('./stage.js'); stage = await createStage({ canvas }); r(1); } },
+    { label:'Polishing two guns', run:async r => { while (!stage) await new Promise(s => setTimeout(s, 30)); await stage.gun.preload(slots.map(s => s.id)); r(1); } },
+    { label:'Finding which way is up', run:async r => { const { createMotion } = await mods.camera; motion = createMotion(canvas); r(1); } },
+  ] });
+  stage.gun.show(false); last = now(); requestAnimationFrame(frame); addEventListener('resize', () => stage.resize()); addEventListener('orientationchange', () => setTimeout(() => stage.resize(), 250));
+  screen = 'home'; ui.show('home');
+  const code = (params.get('room') || '').toUpperCase(); if (/^[A-Z]{4}$/.test(code)) { history.replaceState(null, '', location.pathname); if (profile.name) connect({ code }); else ui.invite?.(code); }
+}
+canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); ui.error('The phone ran out of graphics memory. Reloading...'); setTimeout(() => location.reload(), 1200); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && live) wake(true); last = now(); });
+for (const ev of ['gesturestart', 'dblclick', 'contextmenu']) document.addEventListener(ev, e => { if (e.target.tagName !== 'INPUT') e.preventDefault(); }, { passive:false });
+if (import.meta.env.DEV || params.has('dev')) window.__gini = { get live() { return live; }, get stage() { return stage; }, get solo() { return solo; }, get vision() { return vision; }, get motion() { return motion; }, get room() { return room; }, get screen() { return screen; }, slots, handlers, ui };
+boot().catch(e => { console.error(e); ui.error('The game could not start. Your browser may be too old. Try Safari or Chrome, updated.'); });
