@@ -27,21 +27,21 @@ def loud(a, db, peak=.94):                        # loudest 100 ms at db, then a
     return np.where(np.abs(a) > .6, np.sign(a) * (.6 + (peak - .6) * np.tanh((np.abs(a) - .6) / (peak - .6))), a)
 def attack(a, near, back=.06):                    # exact start of the hit near a time
     i = int(max(0, near - back) * R); s = np.abs(a[i:i + int((back + .12) * R)]); return i + max(0, int(np.argmax(s > .22 * s.max())) - 60)
-def cut(name, at, sec): a = load(f'{SRC}/{name}.mp3'); i = attack(a, at, .015 if 'burst' in name or 'm249' in name else .06); return a[i:i + int(sec * R)]
+def cut(name, at, sec): a = load(f'{SRC}/{name}.mp3'); i = attack(a, at, .01 if 'burst' in name or 'm249' in name or 'M79' in name else .06); return a[i:i + int(sec * R)]
 def punch(n, f, d, g): t = np.arange(n) / R; return np.sin(2 * np.pi * np.cumsum(f * (1 + 2.2 * np.exp(-t / .012))) / R) * np.exp(-t / d) * g * np.minimum(1, t / .0015)
 
 # ---- one recording per gun: file, start, seconds, speed, low punch Hz, decay, amount, echo, level
 GUNS = {
- 'podi9':   ('glock-19-shot-sound', .12, .5, 1.0, 95, .05, .35, .30, -13),
- 'loku50':  ('gunshot-from-a-desert-eagle', .08, 1.0, .95, 62, .10, .6, .36, -10),
- 'bambara': ('clean-machine-gun-burst', 1.36, .24, 1.06, 110, .035, .3, .22, -14),
+ 'podi9': ('gse-32-glock_g19_s', .02, .48, 1.0, 95, .05, .35, .30, -13),
+ 'loku50': ('gse-18-colt_python_s', .02, 1.0, .93, 62, .10, .55, .36, -10),
+ 'bambara': ('gse-147-Vector_s', .03, .3, 1.04, 110, .035, .3, .22, -14),
  'klb56':   ('ak-47-kalashnikov-firing', .9, .62, 1.0, 78, .06, .45, .26, -12),
- 'thunpara':('m16-burst-shot-long-interior', 2.26, .55, 1.04, 92, .045, .4, .24, -12.5),
+ 'thunpara': ('gse-24-famas_s', .01, .8, 1.03, 92, .045, .4, .20, -12.5),
  'mama12':  ('shotgun-sound-effect', .31, 1.7, .97, 52, .14, .7, .34, -9),
- 'peek':    ('gun-sniper-rifle-shot', .03, 2.3, .94, 46, .17, .7, .42, -8.5),
- 'kadala':  ('m249-machine-gun-sound-effect', 3.42, .5, .92, 66, .06, .5, .24, -11.5),
- 'ginikeli':('50-caliber-gunshot', .04, .9, .74, 44, .16, .9, .36, -9.5),
- 'kukula':  ('gunshot1-connor_p-8650_hifi', .35, .8, .72, 58, .13, .9, .32, -10.5),
+ 'peek': ('gse-9-barrett_m82_a1_s', .05, 1.7, .92, 46, .17, .7, .46, -8.5),
+ 'kadala': ('gse-28-fn_m249_minimi_s', .01, .5, .94, 66, .06, .5, .24, -11.5),
+ 'ginikeli': ('gse-78-rpg_s', .05, 1.35, .95, 44, .16, .7, .30, -9.5),
+ 'kukula': ('gse-175-M79_s', .105, .32, .84, 58, .13, .9, .40, -10.5),
 }
 def shot(a, k, f, d, g, wet, db, end=.35):
     a = eq(pitch(a, k), 38, 17000); a = fade(a, min(end, len(a) / R * .6)); a = a / np.abs(a).max(); a = a + punch(len(a), f, d, g); return fade(loud(eq(space(a, wet), 32), db), .5)
@@ -52,10 +52,11 @@ for n, k, hz, sec in (('light', 1.14, 120, .4), ('rifle', 1.0, 85, .5), ('heavy'
 # ---- hands: magazine out, magazine in, bolt. Three sets
 def hand(f, a, b, db=-17, k=1): x = load(f'{SRC}/{f}.mp3')[int(a * R):int(b * R)]; x = pitch(x, k); x[:200] *= np.linspace(0, 1, 200); return loud(space(fade(eq(x, 120), .05), .12), db)
 for n, a in {
- 'out_pistol': hand('reloading-weapon-2', .22, .42), 'in_pistol': hand('reloading-weapon-2', .45, .66), 'rack_pistol': hand('gunreload', .74, 1.03, k=1.1),
- 'out_rifle': hand('uzi-reload', .06, .3), 'in_rifle': hand('uzi-reload', 1.66, 2.0, k=.95), 'rack_rifle': hand('uzi-reload', 2.62, 3.08),
+ 'out_pistol': hand('gse-21-desert_r', .3, .5), 'in_pistol': hand('gse-21-desert_r', .62, .93), 'rack_pistol': hand('gunreload', .74, 1.03, k=1.1),
+ 'out_rifle': hand('gse-68-mp5_r', .1, .5), 'in_rifle': hand('gse-68-mp5_r', 1.0, 1.45), 'rack_rifle': hand('gse-68-mp5_r', 1.74, 2.2),
  'out_heavy': hand('reloading-weapon1', .24, .56, k=.9), 'in_heavy': hand('reloading-weapon1', .7, 1.05, k=.86), 'rack_heavy': hand('winchester-rifle-loading', .5, .95, k=.94),
- 'rack_pump': hand('shotgun-pumping', .03, .54, -15), 'empty': hand('gun-reload', .36, .47, -21),
+ 'out_tube': hand('gse-78-rpg_r', .14, .42), 'in_tube': hand('gse-78-rpg_r', .58, 1.2),
+ 'rack_pump': hand('shotgun-pumping', .03, .54, -15), 'empty': hand('gse-68-mp5_e', .03, .2, -20),
 }.items(): save(n, a, 80)
 
 # ---- explosions

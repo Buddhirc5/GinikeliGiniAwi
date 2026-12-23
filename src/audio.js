@@ -57,7 +57,7 @@ const SOUNDS = {
 const VOL = { hit:.4, head:.5, kill:.4, drone:.18, laser:.4, tap:.3, back:.3, beep:.35, shell:.12, empty:.6, out:.7, in:.75, rack:.75, cluck:.5, crow:.6, bounce:.5, throw:.5, wave:.85, respawn:.6, streak:.6, dead:.9, win:.95, lose:.95, go:.9, intro:.95, firework:.9 };
 const CUES = ['boom', 'firework', 'empty', 'wave', 'win', 'lose', 'dead', 'streak', 'respawn', 'go'];
 /** Hands: which magazine and bolt each kind of gun has, and how fast the recording runs. */
-const HANDS = { Pistol:['pistol', 'pistol', 1], SMG:['rifle', 'pistol', 1.12], Revolver:['pistol', 'pistol', .88], Assault:['rifle', 'rifle', 1], Burst:['rifle', 'rifle', 1.07], Shotgun:['heavy', 'pump', 1], Sniper:['heavy', 'heavy', 1], LMG:['heavy', 'rifle', .86], Fireworks:['heavy', 'pump', .86], Chicken:['heavy', 'pump', .94] };
+const HANDS = { Pistol:['pistol', 'pistol', 1], SMG:['rifle', 'pistol', 1.12], Revolver:['pistol', 'pistol', .88], Assault:['rifle', 'rifle', 1], Burst:['rifle', 'rifle', 1.07], Shotgun:['heavy', 'pump', 1], Sniper:['heavy', 'heavy', 1], LMG:['heavy', 'rifle', .86], Fireworks:['tube', 'heavy', .92], Chicken:['tube', 'pump', 1.06] };
 /** With a silencer: which recording, and its speed. */
 const QUIET = { podi9:['light', 1], loku50:['rifle', .92], bambara:['light', 1.1], klb56:['rifle', 1], thunpara:['rifle', 1.09], mama12:['heavy', .96], peek:['heavy', 1.06], kadala:['rifle', .88], ginikeli:['heavy', .86], kukula:['heavy', .9] };
 /** Guns you work by hand after each shot: seconds until the pump or bolt. */
@@ -75,7 +75,7 @@ export function createAudio() {
     const d = fn(); b = ctx.createBuffer(1, d.length, R); b.copyToChannel(d, 0); bufs.set(key, b); return b;
   };
   /** Downloads one recording once. b.lead is the silence mp3 puts in front, which we skip so shots are instant. */
-  const load = (name, path = `/snd/${name}.mp3`, key = `f:${name}`) => {
+  const load = (name, path = `/snd/${name}.mp3?v=2`, key = `f:${name}`) => {
     if (!ctx) return Promise.resolve(); if (asked.has(key)) return asked.get(key);
     const p = (async () => {
       try {
@@ -132,7 +132,7 @@ export function createAudio() {
     async lanka(v) {
       lanka = !!v; if (!lanka) { api.hush(); return; } if (!ctx) return;
       await Promise.all([...new Set(Object.values(CLIPS).flat())].map(async n => {
-        await load(n, `/lanka/${n}.mp3`, `c:${n}`);
+        await load(n, `/lanka/${n}.mp3?v=2`, `c:${n}`);
       }));
     },
     hush() { if (clip) { const c = clip; clip = null; try { c.g.gain.setTargetAtTime(0, ctx.currentTime, .04); c.s.stop(ctx.currentTime + .2); } catch {} duck(1); } },
