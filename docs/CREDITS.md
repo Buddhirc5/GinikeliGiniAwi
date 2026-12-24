@@ -13,6 +13,7 @@
 | Garage of Mandiraya: cars, bikes, jets, helicopter, yacht, speedboat | "Mid-Engine Supercar", "V12 Grand Tourer", "Electric Luxury Fastback", "Modern Sports Roadster", "Modern Luxury Convertible", "Riviera Boat-Tail Speedster", "Grand Fin Convertible", "Sixties Grand Tourer Convertible", "Flagship Luxury Saloon", "Luxury Seven-Seat SUV", "Desert Performance Pickup", "Dune Raider Super Buggy", "Race Sport Bike", "Long Low Chopper", "Canard Delta Fighter", "Light Business Jet", "Light Turbine Helicopter", "Luxury Motor Yacht" and "Sport Speedboat" by vinish.dev, https://vinish.dev/free-3d-models/. Changed: fewer triangles, new colours | CC BY 4.0, https://creativecommons.org/licenses/by/4.0/ |
 | Elephant bodies, town, forest, ruins, animations, missions | Made for this game | - |
 | Shopfronts, posters, painted walls, bus, lorry, three-wheeler, the portraits of Uncle, Aunty, Kasun and Red Sarong, player guns | The owner's own generated art (docs/ASSET_PROMPTS.md, docs/ASSET_PROMPTS_3.md) | - |
+| Tree branches, plants, market goods, garden plants, birds, butterflies, road marks, explosion, fire and smoke, new shop fronts, towers, skies, ground, wall and roof pictures | The owner's own generated art (docs/MASTER_PROMPT_NATURE.md and the small things prompt) | - |
 | Sinhala, Tamil letters on signs | Noto fonts | SIL OFL 1.1 |
 
 Sounds: see SOUNDS.md.

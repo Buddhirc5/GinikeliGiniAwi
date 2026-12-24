@@ -1,6 +1,7 @@
 // Shops with real depth. Every front starts as a photo; its parts (shop room, windows, balcony, pillars, goods) are moved in or out,
 // so you can look into a room, a balcony throws a shadow, and nothing is a flat picture.
 import { seeded } from './wind.js';
+import { puff } from './goods.js';
 const KERB = .12;
 
 /* ---------- which part of each photo stands where: [left, top, right, bottom, metres out (+) or in (-)], later ones win ---------- */
@@ -22,6 +23,13 @@ const RELIEF = [
   [[0, 0, 1, .065, .5], [0, .065, 1, .085, .12], ...win([[.14, .18, .26, .46], [.335, .18, .455, .46], [.54, .18, .66, .46], [.745, .18, .865, .46]], -.2), [.14, .38, .26, .46, .06], [.335, .38, .455, .46, .06], [.54, .38, .66, .46, .06], [.745, .38, .865, .46, .06], [0, .09, .09, 1, .1], [.91, .09, 1, 1, .1], [0, .49, 1, .53, .16], [.1, .56, .895, .975, -.14], [.135, .625, .35, .86, -.4], [.645, .625, .87, .86, -.4], [.39, .67, .615, .965, -.55], [.36, .57, .39, .97, .04], [.615, .57, .645, .97, .04], [.35, .975, .65, 1, .3]],
   [[0, 0, 1, .055, .22], ...win([[.145, .165, .41, .4], [.59, .165, .855, .4]]), [.465, .1, .54, .45, .1], [0, .1, .04, .5, .1], [.94, .1, 1, .5, .1], [.07, .62, .94, 1, -2.4], [.445, .6, .545, .8, 0], [.03, .695, .16, .765, .1, 2], [.475, .69, .65, .765, .1, 2], [.78, .69, .97, .765, .1, 2], [0, .79, .24, 1, .38], [.325, .84, .5, 1, .1], [.51, .845, .645, 1, .16], [.595, .9, .67, 1, .34], [.775, .8, 1, 1, .38]],
   [[0, 0, 1, .07, .16], [.06, .115, .94, .275, -1.1], [.345, .115, .38, .275, 0], [.635, .115, .67, .275, 0], [.06, .275, .94, .345, .04], [0, .345, 1, .368, .2], [.06, .395, .94, .56, -1.1], [.345, .395, .38, .56, 0], [.635, .395, .67, .56, 0], [.06, .56, .94, .63, .04], [0, .63, 1, .66, .2], [.115, .7, .325, .78, .18], [.67, .69, .91, .775, .18], [.095, .782, .345, .98, -.22], [.38, .77, .625, .98, -.22], [.66, .782, .905, .98, -.22]],
+  // six more buildings, each cut from a picture without its roof: c is the part cut off at the top
+  ...[[.05, [0, .05, 1, .078, .35], ...win([[.14, .22, .275, .425], [.43, .22, .57, .425], [.73, .22, .865, .425]], -.25), [0, .425, 1, .54, .7], [0, .535, 1, .57, .85], [0, .63, .09, .955, .06], [.315, .63, .385, .955, .25], [.615, .63, .68, .955, .25], [.91, .63, 1, .955, .06], [.1, .635, .315, .955, -.3], [.385, .635, .615, .955, -.3], [.68, .635, .905, .955, -.3], [0, .955, 1, 1, .14]],
+    [.03, [0, .03, 1, .09, .3], [.115, .155, .27, .31, -.18], [.72, .155, .88, .31, -.18], [.355, .15, .475, .265, -.06], [.505, .17, .64, .37, -.9], AC(.03, .3, .1, .355), AC(.67, .3, .75, .355), [.07, .19, .925, .213, .7], [0, .372, 1, .402, .25], [.165, .435, .48, .585, -.18], [.67, .435, .83, .585, -.18], [.505, .45, .64, .66, -.9], [.09, .476, .9, .496, .7], [.505, .3, .64, .36, -.02, 2], [.505, .59, .64, .66, -.02, 2], [0, .675, 1, .722, .9], [.06, .745, .33, .975, -.3, 1], [.36, .745, .64, .975, -.5, 1], [.67, .745, .945, .975, -.3, 1]],
+    [.06, [0, .06, 1, .155, .45], [.17, .275, .295, .51, -.35], [.44, .275, .565, .51, -.35], [.71, .275, .83, .51, -.35], [0, .3, .025, .51, -.35], [.975, .3, 1, .51, -.35], [.07, .155, .12, .5, .12], [.335, .155, .385, .5, .12], [.61, .155, .66, .5, .12], [.88, .155, .93, .5, .12], [0, .507, 1, .592, .2], [0, .59, 1, .615, .32], [.15, .735, .32, .99, -1.5], [.415, .735, .585, .99, -1.5], [.68, .735, .85, .99, -1.5], [0, .76, .055, .99, -1.5], [.945, .76, 1, .99, -1.5]],
+    [.16, [.1, .17, .49, .46, -1.15], [.51, .17, .89, .46, -1.15], [.92, .17, 1, .46, -1.15], [.1, .46, .91, .5, .05], [.49, .17, .51, .5, .1], [.89, .17, .92, .5, .1], [0, .5, 1, .55, .16], [.1, .65, .49, .9, -1.15], [.51, .65, .9, .9, -1.15], [.92, .56, 1, .9, -1.15], [.075, .55, .1, .95, .08], [.49, .55, .51, .95, .08], [.89, .55, .93, .95, .08], [0, .9, .58, 1, .35], [.85, .9, 1, 1, .35], [.56, .9, .86, .95, .25], [.56, .95, .86, 1, .5]],
+    [.175, [.06, .4, .27, .75, .1], [.73, .4, .945, .75, .1], [.28, .41, .725, .74, -1.2], [.25, .385, .75, .412, .35], [.29, .53, .45, .74, -.4], [.62, .6, .715, .74, -.5], [.24, .74, .76, .775, .42]],
+    [.36, [.255, .36, .285, 1, .12], [.715, .36, .755, 1, .12], [.285, .36, .715, .415, .22], [0, .36, .255, .45, .22], [.755, .36, 1, .415, .22], [.38, .565, .62, .755, -1.1], [.05, .565, .15, .755, -1.1], [.86, .565, .96, .755, -1.1], [.36, .525, .64, .56, .45], [.31, .76, .7, .785, .42]]].map(([c, ...l]) => l.map(([a, t, b, u, ...m]) => [a, Math.max(0, (t - c) / (1 - c)), b, (u - c) / (1 - c), ...m])),
 ];
 const CELL = [
   { sign:[.09, .47, .90, .615], aw:[0, .612, .99, .69, 1.1], side:[.83, .68, .36] }, { aw:[.045, .552, .975, .70, 1.5], side:[.62, .77, .5] }, { sign:[.07, .485, .935, .635], side:[.62, .63, .64] },
@@ -29,13 +37,14 @@ const CELL = [
   // eight old-town shops; their names are painted on the boards already
   { own:1, sign:[.176, .508, .722, .608], side:[.8, .74, .6] }, { own:1, tile:1, sign:[.206, .497, .772, .602], side:[.68, .76, .68] }, { own:1, tile:1, sign:[.383, .58, .607, .64], side:[.8, .74, .6] }, { own:1, sign:[.333, .415, .661, .495], side:[.84, .76, .56] },
   { own:1, sign:[.247, .497, .747, .562], side:[.8, .74, .58] }, { own:1, tile:1, sign:[.25, .428, .745, .546], side:[.84, .77, .62] }, { own:1, sign:[.255, .43, .745, .55], aw:[0, .553, 1, .597, 1.3], side:[.82, .78, .66] }, { own:1, flat:1, side:[.8, .74, .6] },
+  { own:1, h:7.6, one:1, side:[.86, .76, .55] }, { h:9.6, one:1, flat:1, sign:[.1, .668, .9, .712], side:[.8, .78, .72] }, { own:1, h:8.6, one:1, flat:1, side:[.95, .95, .93] },
 ];
-const WORDS = { 0:[0, 8, 6], 2:[4, 7], 3:[3], 4:[2], 5:[1, 8], 6:[5] };   // which name fits which shop
+const WORDS = { 0:[0, 8, 6], 2:[4, 7], 3:[3], 4:[2], 5:[1, 8], 6:[5], 17:[0, 3, 5, 8] };   // which name fits which shop
 /** Windows for plain walls: [cell, left, top, right, bottom], cut from the photos. */
 export const WINDOWS = [[0, .135, .148, .322, .418], [5, .128, .14, .328, .345], [8, .14, .155, .312, .47], [9, .205, .15, .415, .39], [6, .11, .11, .315, .33], [11, .165, .165, .295, .43], [1, .13, .15, .325, .39]];
 
 export const at = (cell, a, t, b, q) => { const u0 = cell % 4 / 4 + .002, v1 = 1 - (cell % 8 >> 2) / 2 - .003; return [u0 + a * .246, v1 - q * .494, u0 + b * .246, v1 - t * .494]; };
-const mat = c => c > 7 ? 'shopb' : 'shop';
+const mat = c => c > 15 ? 'shopc' : c > 7 ? 'shopb' : 'shop';
 const DEEP = -1.25;
 
 /** A photo with depth. P(l, y, o): point l metres right, y up, o out. t0..t1: the rows of the photo to use. */
@@ -97,15 +106,18 @@ export function sideWall(B, k, Q, w, y0, y1, col, r, windows = true) {
     if (r() < .3) { const o = .4, X = x + ww / 2 + .75, Y = y + .3; if (X < w / 2 - .5) { B.quad('shop' + k, Q(X - .45, Y, o), Q(X + .45, Y, o), Q(X + .45, Y + .62, o), Q(X - .45, Y + .62, o), at(0, .045, .273, .176, .385)); slabBox(B, k, Q, X, Y, o); } }
   }
   const x = (r() < .5 ? -1 : 1) * (w / 2 - .35); B.tube('metal' + k, Q(x, y0, .12), Q(x, y1 - .1, .12), .055, .055, { n:6, col:[2.3, 2.25, 2.1] }); for (let y = y0 + 1; y < y1 - .5; y += 3.2) B.tube('metal' + k, Q(x - .1, y, .1), Q(x + .1, y, .1), .075, .075, { n:5, col:[1.5, 1.45, 1.4] });
+  // what hangs on a wall: the light meter, a tap, a lamp, a dish, a camera
+  const A = Q(0, 0, 0), Z = Q(0, 0, 1), yaw = Math.atan2(Z[0] - A[0], Z[2] - A[2]), on = (n, l, y, s, o = .02, deep = .7) => puff(B, k, n, ...Q(l, y, o), s, yaw, { deep, back:false }), L = l => (l - .5) * (w - 1.4);
+  if (y0 < .3) { if (r() < .6) on('meter', L(.06), 1.25, .62); if (r() < .4) on('tap', L(.94), .15, .8); if (r() < .45) on('box', L(.2), 1.5, .42); if (r() < .5) on('walllamp', L(r()), 2.5, .55, .04, 1); if (r() < .35) on('camera', L(.02), 3, .3, .05, 1.2); } else if (r() < .4) on('dish', L(r()), y1 - 1.1, .85, .25, .5);
 }
 function slabBox(B, k, Q, x, y, o) { const g = [1.02, 1.02, .98]; for (const [a, b] of [[-1, 0], [1, 1]]) { const X = x + a * .45; B.quad('wall' + k, Q(X, y, b ? o : 0), Q(X, y, b ? 0 : o), Q(X, y + .62, b ? 0 : o), Q(X, y + .62, b ? o : 0), undefined, g); } B.quad('wall' + k, Q(x - .45, y + .62, o), Q(x + .45, y + .62, o), Q(x + .45, y + .62, 0), Q(x - .45, y + .62, 0), undefined, [.9, .9, .87]); }
 
 /* ---------- one shop ---------- */
 export function shop(B, box, rnd, cell, x, z, ox, oz, w, depth, name, end = 0, sx = '', open = 0) {
-  const rx = oz, rz = -ox, h = 7, c = CELL[cell], face = mat(cell), a = w / 2, k = sx || `|${x < -50 ? 0 : x < 0 ? 1 : x < 50 ? 2 : 3}|${z < 24 ? 0 : 1}`, r = seeded(Math.abs(x * 131 + z * 977 | 0) + cell * 7 + 1);
+  const rx = oz, rz = -ox, c = CELL[cell], h = c.h ?? 7, face = mat(cell), a = w / 2, k = sx || `|${x < -50 ? 0 : x < 0 ? 1 : x < 50 ? 2 : 3}|${z < 24 ? 0 : 1}`, r = seeded(Math.abs(x * 131 + z * 977 | 0) + cell * 7 + 1);
   const P = (l, y, o) => [x + rx * l + ox * o, KERB + y, z + rz * l + oz * o], uv = (a, t, b, q) => at(cell, a, t, b, q), warm = r() * .1 - .05, g = .96 + r() * .1, tint = [g + warm, g, g - warm], side = c.side.map((v, i) => Math.min(1.25, (v + (v - .74) * .5) * 1.12) * (i ? 1 : 1 + warm));
   relief(B, k, P, cell, w, h, tint);
-  let H = h; const more = !c.tile && !c.flat && rnd() < .42; if (more) { relief(B, k, (l, y, o) => P(l, y + h, o), 7, w, 3.5, side.map(v => .5 + v * .55), 0, .5); H += 3.5; }
+  let H = h; const more = !c.tile && !c.flat && !c.one && rnd() < .42; if (more) { relief(B, k, (l, y, o) => P(l, y + h, o), 7, w, 3.5, side.map(v => .5 + v * .55), 0, .5); H += 3.5; }
   // walls: [right end of the wall seen from outside, ...]
   const R = (l, y, o) => P(a + o, y, -depth / 2 - l), Lf = (l, y, o) => P(-a - o, y, -depth / 2 + l), K = (l, y, o) => P(-l, y, -depth - o), room = n => { rnd(); return n; };
   if (end > 0) { const e = rnd() < .5 ? 7 : 3; relief(B, k, R, e, depth, h, [.97, .96, .94]); if (H > h) sideWall(B, k, R, depth, h, H, side, r); } else { room(); sideWall(B, k, R, depth, 0, H, side, r, open > 0 || H > h); }
@@ -128,13 +140,29 @@ export function shop(B, box, rnd, cell, x, z, ox, oz, w, depth, name, end = 0, s
   }
   let tiled = false; if (c.tile || (!more && !c.flat && rnd() < .3)) { tiled = true; tileRoof(B, k, sx, P, w, H - .3, 2.35, 0, -depth, side); }
   else {
-    const y = H - .35, C = side.map(v => v * .95); B.quad('old' + k, P(-a, y, 0), P(a, y, 0), P(a, y, -depth), P(-a, y, -depth), [0, 0, 2, 2], [.62, .61, .58]);
+    const y = H - .35, C = side.map(v => v * .95); B.quad('conc' + k, P(-a, y, 0), P(a, y, 0), P(a, y, -depth), P(-a, y, -depth), [0, 0, 2, 2], [.62, .61, .58]);
     // parapet with a top stone, and what lives on a roof: tank, dish, door to the stairs, washing
     for (const [p, q, s, t] of [[-a, 0, a, 0], [a, 0, a, -depth], [a, -depth, -a, -depth], [-a, -depth, -a, 0]]) { const X = (p + s) / 2, Z = (q + t) / 2, lx = Math.abs(s - p), lz = Math.abs(t - q), e = P(X, 0, Z), al = Math.abs(rx) > .5; B.box('stucco' + k, e[0], KERB + y, e[2], al ? lx + .16 : lz + .16, .44, al ? lz + .16 : lx + .16, { s:6, col:C, low:.8 }); }
     if (rnd() < .5) { const l = (rnd() - .5) * w * .5, o = -2 - rnd() * 3; for (const [p, q] of [[-.55, -.55], [.55, -.55], [.55, .55], [-.55, .55]]) B.tube('metal' + k, P(l + p, y, o + q), P(l + p, y + 1.05, o + q), .05, .05, { n:4, col:[1.4, 1.2, 1] }); for (const q of [-.55, .55]) B.tube('metal' + k, P(l - .6, y + 1.05, o + q), P(l + .6, y + 1.05, o + q), .05, .05, { n:4, col:[1.4, 1.2, 1] }); const T = [[0, .62], [.12, .66], [.3, .62], [.42, .66], [.6, .62], [.72, .66], [.9, .62], [1.02, .6], [1.16, .42], [1.24, .2], [1.32, .2]], blk = [.42, .44, .47]; for (let i = 1; i < T.length; i++) B.tube('metal' + k, P(l, y + 1.08 + T[i - 1][0], o), P(l, y + 1.08 + T[i][0], o), T[i - 1][1], T[i][1], { n:14, col:blk, low:.9 }); B.tube('metal' + k, P(l + .5, y + 1.15, o), P(l + .5, y, o + .8), .03, .03, { n:4, col:[2.2, 2.2, 2.2] }); }
-    if (r() < .45) { const l = (r() < .5 ? -1 : 1) * (a - 1.5), e = P(l, 0, -depth + 1.9), al = Math.abs(rx) > .5; B.box('stucco' + k, e[0], KERB + y, e[2], al ? 2.2 : 2.6, 2.3, al ? 2.6 : 2.2, { s:6, col:C, low:.8, top:false }); B.box('old' + k, e[0], KERB + y + 2.3, e[2], al ? 2.6 : 3, .14, al ? 3 : 2.6, { s:3, col:[.7, .69, .66] }); B.quad('shop' + k, P(l - .45, y, -depth + 3.22), P(l + .45, y, -depth + 3.22), P(l + .45, y + 1.95, -depth + 3.22), P(l - .45, y + 1.95, -depth + 3.22), at(3, .44, .69, .59, .985)); }
+    if (r() < .45) { const l = (r() < .5 ? -1 : 1) * (a - 1.5), e = P(l, 0, -depth + 1.9), al = Math.abs(rx) > .5; B.box('stucco' + k, e[0], KERB + y, e[2], al ? 2.2 : 2.6, 2.3, al ? 2.6 : 2.2, { s:6, col:C, low:.8, top:false }); B.box('conc' + k, e[0], KERB + y + 2.3, e[2], al ? 2.6 : 3, .14, al ? 3 : 2.6, { s:3, col:[.7, .69, .66] }); B.quad('shop' + k, P(l - .45, y, -depth + 3.22), P(l + .45, y, -depth + 3.22), P(l + .45, y + 1.95, -depth + 3.22), P(l - .45, y + 1.95, -depth + 3.22), at(3, .44, .69, .59, .985)); }
     if (r() < .5) { const l = (r() - .5) * w * .6; B.tube('metal' + k, P(l, y, -.8), P(l, y + 2.1, -.8), .025, .02, { n:4, col:[2, 2, 2] }); for (let i = 0; i < 4; i++) { const q = .55 - i * .06; B.tube('metal' + k, P(l - q, y + 1.9, -1.2 + i * .16), P(l + q, y + 1.9, -1.2 + i * .16), .01, .01, { n:3, col:[2.4, 2.4, 2.4] }); } B.tube('metal' + k, P(l, y + 1.9, -1.25), P(l, y + 1.9, -.3), .012, .012, { n:3, col:[2.4, 2.4, 2.4] }); }
     if (r() < .5) { const z0 = -depth * .55, C5 = [[.85, .2, .2], [.95, .95, .92], [.2, .4, .75], [.95, .75, .2], [.3, .6, .4]]; for (const s of [-1, 1]) B.tube('metal' + k, P(s * a * .8, y, z0), P(s * a * .8, y + 1.9, z0), .03, .03, { n:4, col:[1.6, 1.6, 1.5] }); B.tube('metal' + k, P(-a * .8, y + 1.85, z0), P(a * .8, y + 1.85, z0), .01, .01, { n:3, col:[2, 2, 2] }); for (let q = -a * .7; q < a * .6; q += .75 + r() * .3) { if (r() < .25) continue; const ww = .35 + r() * .25, hh = .6 + r() * .5, m = C5[r() * 5 | 0]; B.quad('flag', P(q, y + 1.85 - hh, z0), P(q + ww, y + 1.85 - hh, z0), P(q + ww, y + 1.85, z0), P(q, y + 1.85, z0), undefined, m, null, [.6, .6, 0, 0]); } }
   }
   const e = P(0, 0, -depth / 2), hw = Math.abs(rx) * a + Math.abs(ox) * depth / 2, hd = Math.abs(rz) * a + Math.abs(oz) * depth / 2, top = tiled ? H + 1 : KERB + H - .35; box(e[0] - hw, e[0] + hw, e[2] - hd, e[2] + hd, top); box.roofs.push({ x0:e[0] - hw, x1:e[0] + hw, z0:e[2] - hd, z1:e[2] + hd, h:top, flat:!tiled });
+}
+
+/** Small houses that stand alone: the village shop, the beach hut under palm thatch, the big villa. yaw: a quarter turn at a time. */
+export function hut(B, box, kind, x, y, z, yaw, k = '') {
+  const C = Math.round(Math.cos(yaw)), S = Math.round(Math.sin(yaw)), [cell, w, h, d] = { kade:[20, 4.6, 3.1, 4], wadiya:[21, 5.6, 2.5, 4.4], villa:[19, 12, 6.4, 10] }[kind], r = seeded(Math.abs(x * 71 + z * 13 | 0) + 3), a = w / 2, P = (l, u, o) => [x + l * C + o * S, y + u, z - l * S + o * C];
+  relief(B, k, P, cell, w, h); const R = (l, u, o) => P(a + o, u, -d / 2 - l), L = (l, u, o) => P(-a - o, u, -d / 2 + l), K = (l, u, o) => P(-l, u, -d - o), side = kind === 'villa' ? [1.08, 1.07, 1.03] : [.98, .88, .68];
+  if (kind === 'wadiya') { for (const [Q, W] of [[R, d], [L, d], [K, w]]) B.quad('plank' + k, Q(-W / 2, 0, 0), Q(W / 2, 0, 0), Q(W / 2, h, 0), Q(-W / 2, h, 0), [0, 0, W / 1.6, h / 1.6], [.72, .54, .4], null, undefined, .8); }
+  else for (const [Q, W] of [[R, d], [L, d], [K, w]]) sideWall(B, k, Q, W, 0, h, side, r, kind === 'villa');
+  if (kind === 'villa') tileRoof(B, k, k, P, w, h, 2.7, 0, -d, side);
+  else {   // two slopes in rows; thatch hangs over the edge in uneven tips
+    const tin = kind === 'kade', key = (tin ? 'iron' : 'cadjan') + k, m = -d / 2, rise = tin ? 1 : 1.9, A = a + (tin ? .35 : .6), n = tin ? 1 : 7; for (const s of [1, -1]) { const e = s > 0 ? (tin ? .75 : .95) : -d - .6, q = s > 0 ? 1 : -1, y0 = h - (tin ? .12 : .2);
+      for (let i = 0; i < n; i++) { const p = i / n, t = (i + 1) / n, za = e + (m - e) * p, zb = e + (m - e) * t, up = tin ? .02 : .13, ya = y0 + (rise + .2) * p + up, yb = y0 + (rise + .2) * t + .02, g = tin ? 1 : .8 + (i % 3) * .1, c = [g, g, g]; B.quad(key, P(-A * q, ya, za), P(A * q, ya, za), P(A * q, yb, zb), P(-A * q, yb, zb), tin ? [0, 0, w / 1.8, .9] : [i * .17, 0, i * .17 + w / 1.5, .5], c); B.quad(key, P(A * q, ya - .06, za), P(-A * q, ya - .06, za), P(-A * q, yb - .06, zb), P(A * q, yb - .06, zb), [0, 0, w / 1.5, .5], [.4, .37, .34]);
+        if (!tin) for (let l = -A; l < A - .01; l += .28) { const b = .1 + r() * .16, f = Math.min(A, l + .28), T = [P(l * q, ya - b, za + s * .03), P(f * q, ya - b * .5, za + s * .03), P(f * q, ya, za), P(l * q, ya, za)]; B.quad(key, ...T, [l, .3, l + .2, .42], [g * .92, g * .9, g * .85]); } } }
+    B.tube(key, P(-A, h + rise + .06, m), P(A, h + rise + .06, m), tin ? .06 : .16, tin ? .06 : .16, { n:7 }); const gy = h + rise - .05; for (const s of [-1, 1]) { const X = s * a, G = [P(X, h, 0), P(X, h, -d), P(X, gy, m), P(X, gy, m)], uv = [0, 0, d / 1.8, rise / 1.8]; B.quad((tin ? 'plank' : 'cadjan') + k, ...(s > 0 ? G : [G[1], G[0], G[2], G[3]]), uv, [.75, .66, .55]); } for (const s of [-1, 1]) B.tube('bark' + k, P(s * (A - .2), 0, tin ? .6 : .8), P(s * (A - .2), h - .1, tin ? .6 : .8), .06, .05, { n:6, col:[.9, .68, .45] });
+  }
+  const e = P(0, 0, -d / 2), hw = Math.abs(C) * a + Math.abs(S) * d / 2, hd = Math.abs(S) * a + Math.abs(C) * d / 2, top = y + h + (kind === 'villa' ? 1.4 : .5); box(e[0] - hw, e[0] + hw, e[2] - hd, e[2] + hd, top, y - 1); box.roofs?.push({ x0:e[0] - hw, x1:e[0] + hw, z0:e[2] - hd, z1:e[2] + hd, h:top, flat:false });
 }

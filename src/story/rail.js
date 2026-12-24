@@ -107,7 +107,7 @@ export function buildRail(kit) {
   /* ---------- the main street of the two new cities ---------- */
   const flat = (k, x0, x1, z0, z1, y, s, col) => { for (let x = x0; x < x1 - .01; x += 24) for (let z = z0; z < z1 - .01; z += 24) { const a = Math.min(x + 24, x1), b = Math.min(z + 24, z1); B.quad(k, [x, y, b], [a, y, b], [a, y, z], [x, y, z], [x / s, -b / s, a / s, -z / s], col); } };
   const solidTree = (f, x, z, h, ...a) => { f(B, 'x', rnd, x, 0, z, h, ...a); };  void solidTree;
-  const LIST = { '|v':[[10, 14, 0, 5, 11, 2, 9, 12], [13, 8, 15, 3, 10, 6, 14, 11]], '|e':[[9, 12, 3, 13, 10, 7, 11, 14], [12, 3, 8, 11, 1, 13, 9, 10]] };
+  const LIST = { '|v':[[10, 18, 0, 16, 11, 2, 9, 17], [18, 8, 15, 3, 16, 6, 14, 11]], '|e':[[9, 16, 3, 13, 18, 7, 11, 14], [12, 3, 17, 11, 1, 18, 9, 16]] };
   for (const c of [WEST, EAST]) {
     const { x:cx, z:cz, key:q } = c, a = cz + STREET[0], b = cz + STREET[1], w = 9;
     flat('pave' + q, cx - 24, cx + 24, cz + 8.2, a, .03, 2.6, [1.05, 1, .92]); flat('road' + q, cx - 4, cx + 4, a, b, .02, 5); for (const s of [-1, 1]) { flat('pave' + q, Math.min(cx + s * 4, cx + s * 16.6), Math.max(cx + s * 4, cx + s * 16.6), a, b, .12, 2.4); B.quad('wall' + q, ...(s > 0 ? [[cx + 4, 0, b], [cx + 4, 0, a], [cx + 4, .12, a], [cx + 4, .12, b]].reverse().map((_, i, l) => l[3 - i]) : [[cx - 4, 0, a], [cx - 4, 0, b], [cx - 4, .12, b], [cx - 4, .12, a]]), undefined, [.8, .8, .78]); }

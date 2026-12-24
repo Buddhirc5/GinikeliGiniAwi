@@ -3,6 +3,8 @@ import * as THREE from 'three';
 export const wind = { uWind:{ value:new THREE.Vector4(.8, .6, .5, 0) } };       // x,z direction, strength, time
 /** How wet the ground is, and how much harder the wind blows: set by the weather. */
 export const wet = { value:0 }, gale = { value:0 };
+/** 0 day, 1 night: lamps and windows burn. */
+export const moon = { value:0 };
 let t = 0;
 export function blow(dt) {
   t += dt; const g = .42 + .22 * Math.sin(t * .31) + .2 * Math.max(0, Math.sin(t * .83 + Math.sin(t * .27) * 2)), a = .6 + Math.sin(t * .07) * .5;

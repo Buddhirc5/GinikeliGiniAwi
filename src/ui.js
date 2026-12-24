@@ -234,7 +234,7 @@ export function createUI(handlers = {}) {
     sound() { soundOn = !soundOn; mem.set('sound', soundOn); call('sound', soundOn); paintToggles(); }, sound2:() => go.sound(),
     settings() { $('.settings').hidden = false; }, closeset() { $('.settings').hidden = true; },
     async getapp() { if (await ask()) return; paint($('#getsteps')); $('.settings').hidden = true; $('.getapp').hidden = false; }, closeget() { $('.getapp').hidden = true; },
-    weather() { const l = ['auto', 'sunny', 'golden', 'misty', 'cloudy', 'windy', 'rain', 'storm'], w = l[(l.indexOf(mem.get('weather') || 'auto') + 1) % l.length]; mem.set('weather', w); call('weather', w); paintToggles(); },
+    weather() { const l = ['auto', 'sunny', 'golden', 'night', 'misty', 'cloudy', 'windy', 'rain', 'storm'], w = l[(l.indexOf(mem.get('weather') || 'auto') + 1) % l.length]; mem.set('weather', w); call('weather', w); paintToggles(); },
     lanka() { lankaOn = !lankaOn; mem.set('lanka', lankaOn); call('lanka', lankaOn); paintToggles(); },
     lefty() { const on = !P.classList.contains('lefty'); P.classList.toggle('lefty', on); mem.set('lefty', on); paintToggles(); },
     scan() { $('.scan').hidden = false; call('scan', $('.scan video')); }, closescan() { closeScan(); },

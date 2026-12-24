@@ -34,24 +34,30 @@ function makeAtlas() {
   return atlas;
 }
 
+/** Photographed fire, smoke, flashes and water, 8 x 6. Until it has come, the painted ones are used. Numbers go on after the painted ones. */
+const BLAST = 16, BLAZE = 25, CLOUD = 34, BURST = 43, WATER = 52, photo = { value:null }; let asked = false;
+function film() { if (asked) return; asked = true; new THREE.TextureLoader().load(`${import.meta.env?.BASE_URL || '/'}tex/fx1.webp`, t => { t.colorSpace = THREE.NoColorSpace; t.anisotropy = 2; t.premultiplyAlpha = false; photo.value = t; }, undefined, () => { asked = false; }); }
+const cloud = () => photo.value ? CLOUD + (Math.random() * 9 | 0) : F.puff;
+
 /** Ring buffer of GPU particles. add() writes 20 floats, the shader does the rest. */
 export class Particles {
   constructor(cap, floor = -1e3) {
-    this.cap = cap; this.i = 0; this.time = 0; this.until = 0; this.lo = cap; this.hi = -1;
+    film(); this.cap = cap; this.i = 0; this.time = 0; this.until = 0; this.lo = cap; this.hi = -1;
     const g = this.geo = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
     this.d = new Float32Array(cap * 20).fill(-99); this.buf = new THREE.InstancedInterleavedBuffer(this.d, 20, 1); this.buf.setUsage(THREE.DynamicDrawUsage);
     ['aPos', 'aVel', 'aCol', 'aSize', 'aMisc'].forEach((n, i) => g.setAttribute(n, new THREE.InterleavedBufferAttribute(this.buf, 4, i * 4)));
     g.instanceCount = cap;
     this.mat = new THREE.ShaderMaterial({
-      uniforms: { uTime:{ value:0 }, uMap:{ value:makeAtlas() }, uLight:{ value:1 }, uFloor:{ value:floor }, uThin:{ value:.0072 }, uOver:{ value:.32 } },
+      uniforms: { uTime:{ value:0 }, uMap:{ value:makeAtlas() }, uFilm:photo, uLight:{ value:1 }, uFloor:{ value:floor }, uThin:{ value:.0072 }, uOver:{ value:.32 } },
       transparent:true, depthWrite:false, side:THREE.DoubleSide, blending:THREE.CustomBlending, blendSrc:THREE.OneFactor, blendDst:THREE.OneMinusSrcAlphaFactor, blendSrcAlpha:THREE.OneFactor, blendDstAlpha:THREE.OneMinusSrcAlphaFactor,
       vertexShader:`
-attribute vec4 aPos,aVel,aCol,aSize,aMisc; uniform float uTime,uLight,uFloor,uThin,uOver; varying vec2 vUv; varying vec4 vC; varying float vA;
+attribute vec4 aPos,aVel,aCol,aSize,aMisc; uniform float uTime,uLight,uFloor,uThin,uOver; varying vec2 vUv; varying vec3 vF; varying vec4 vC; varying float vA;
+vec2 shot(float c, vec2 q){ return vec2((mod(c,8.)+q.x*.49+.5)/8., 1.-(floor(c/8.)-q.y*.49+.5)/6.); }
 void main(){
   float t=uTime-aPos.w, life=aVel.w, k=t/life;
   if(t<0.||k>=1.){ gl_Position=vec4(2.,2.,2.,1.); return; }
-  float mode=floor(aMisc.x/16.), fr=aMisc.x-mode*16., dr=aMisc.y, gr=aMisc.z;
+  float mode=floor(aMisc.x/128.), fr=aMisc.x-mode*128., dr=aMisc.y, gr=aMisc.z;
   float ex=exp(-dr*t), e=dr>.001?(1.-ex)/dr:t;
   vec3 p=aPos.xyz+aVel.xyz*e, v=aVel.xyz*ex;
   if(dr>.001&&gr>0.){ float vt=gr/dr; p.y-=vt*(t-e); v.y-=vt*(1.-ex); } else { p.y-=.5*gr*t*t; v.y-=gr*t; }
@@ -68,11 +74,12 @@ void main(){
     float c=cos(rot), n=sin(rot); m=viewMatrix*vec4(p,1.); m.xy+=mat2(c,n,-n,c)*q*s;
   }
   gl_Position=projectionMatrix*m;
-  vUv=(vec2(mod(fr,4.),floor(fr/4.))+vec2(position.x,-position.y)*.48+.5)/4.; vUv.y=1.-vUv.y;
+  vUv=(vec2(mod(fr,4.),floor(fr/4.))+vec2(position.x,-position.y)*.48+.5)/4.; vUv.y=1.-vUv.y; vF=vec3(0.);
+  if(fr>15.5){ float c=fr-16., at=c<.5?k*8.:c>8.5&&c<9.5?3.+abs(mod(t*9.+aSize.z*3.,10.)-5.):0., f=floor(at); vUv=shot(c+f,position.xy); vF=vec3(shot(c+min(8.,f+1.),position.xy),1.+(at-f)); }
   vC=vec4(aCol.rgb*(mode==1.?1.:uLight),aCol.a*a); vA=mode==1.?uOver:1.;
 }`,
-      fragmentShader:`uniform sampler2D uMap; varying vec2 vUv; varying vec4 vC; varying float vA;
-void main(){ vec4 t=texture2D(uMap,vUv); float a=t.a*vC.a; if(a<.004) discard; gl_FragColor=vec4(t.rgb*vC.rgb*a,a*vA); }`,
+      fragmentShader:`uniform sampler2D uMap; uniform sampler2D uFilm; varying vec3 vF; varying vec2 vUv; varying vec4 vC; varying float vA;
+void main(){ vec4 t; if(vF.z>.5){ vec4 a1=texture2D(uFilm,vUv),a2=texture2D(uFilm,vF.xy); float m=vF.z-1.; t=mix(a1,a2,m); t.rgb=(a1.rgb*a1.a*(1.-m)+a2.rgb*a2.a*m)/max(.001,t.a); } else t=texture2D(uMap,vUv); float a=t.a*vC.a; if(a<.004) discard; gl_FragColor=vec4(t.rgb*vC.rgb*a,a*vA); }`,
     });
     this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 20; this.mesh.visible = false;
   }
@@ -80,7 +87,7 @@ void main(){ vec4 t=texture2D(uMap,vUv); float a=t.a*vC.a; if(a<.004) discard; g
     const i = this.i, d = this.d, o = i * 20; this.i = (i + 1) % this.cap;
     d[o] = x; d[o+1] = y; d[o+2] = z; d[o+3] = this.time + delay; d[o+4] = vx; d[o+5] = vy; d[o+6] = vz; d[o+7] = life;
     d[o+8] = (hex >> 16 & 255) / 255; d[o+9] = (hex >> 8 & 255) / 255; d[o+10] = (hex & 255) / 255; d[o+11] = alpha;
-    d[o+12] = s0; d[o+13] = s1; d[o+14] = stretch ? 0 : Math.random() * 6.283; d[o+15] = spin; d[o+16] = frame + mode * 16; d[o+17] = drag; d[o+18] = grav; d[o+19] = stretch;
+    d[o+12] = s0; d[o+13] = s1; d[o+14] = stretch ? 0 : Math.random() * 6.283; d[o+15] = spin; d[o+16] = frame + mode * 128; d[o+17] = drag; d[o+18] = grav; d[o+19] = stretch;
     if (i < this.lo) this.lo = i; if (i > this.hi) this.hi = i;
     this.until = Math.max(this.until, this.time + delay + life);
   }
@@ -90,7 +97,7 @@ void main(){ vec4 t=texture2D(uMap,vUv); float a=t.a*vC.a; if(a<.004) discard; g
   }
   clear() { this.d.fill(-99); this.lo = 0; this.hi = this.cap - 1; this.until = 0; }
 }
-Particles.F = F; Particles.SMOKE = SMOKE; Particles.ADD = ADD; Particles.SOLID = SOLID; Particles.TUMBLE = TUMBLE;
+Particles.F = F; Particles.photo = photo; Particles.cloud = cloud; Particles.P = { BLAST, BLAZE, CLOUD, BURST, WATER }; Particles.SMOKE = SMOKE; Particles.ADD = ADD; Particles.SOLID = SOLID; Particles.TUMBLE = TUMBLE;
 
 const PARTY = [0xff3b5c, 0xffc21f, 0x2fd6c3, 0x8a5bff, 0xff7a1a, 0x5fe05a, 0xffffff];
 const _v = new THREE.Vector3(), _n = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _s = new THREE.Vector3(), _e = new THREE.Euler(), _c = new THREE.Color();
@@ -145,22 +152,29 @@ export function createFx({ scene, camera }) {
         for (let i = 0; i < 5; i++) P.add(F.puff, SMOKE, x, y, z, n.x + rs(.7), rnd(0, .9), n.z + rs(.7), rnd(.3, .55), .05 * k, .2 * k, 0xe01230, .85, 2.5, 1, 0, rs(3));
         for (let i = 0; i < 12; i++) P.add(F.cross, SOLID, x, y, z, n.x * 1.5 + rs(1.8), rnd(-.2, 2.6), n.z * 1.5 + rs(1.8), rnd(.35, .7), .02 * k, .006 * k, 0xd01028, 1, .5, 9, .02);
       } else {
-        for (let i = 0; i < 7; i++) P.add(F.puff, SMOKE, x, y, z, n.x * rnd(.3, 1.4) + rs(.5), rnd(.1, 1.2), n.z * rnd(.3, 1.4) + rs(.5), rnd(.5, 1.1), .06 * k, rnd(.24, .46) * k, i % 2 ? 0xb8a78c : 0x8f8374, .6, 2.6, -.15, 0, rs(1.5));
+        for (let i = 0; i < 7; i++) P.add(cloud(), SMOKE, x, y, z, n.x * rnd(.3, 1.4) + rs(.5), rnd(.1, 1.2), n.z * rnd(.3, 1.4) + rs(.5), rnd(.5, 1.1), .06 * k, rnd(.24, .46) * k, i % 2 ? 0xb8a78c : 0x8f8374, .6, 2.6, -.15, 0, rs(1.5));
         for (let i = 0; i < 9; i++) P.add(F.chip, SOLID, x, y, z, n.x * 1.6 + rs(1.5), rnd(.4, 3), n.z * 1.6 + rs(1.5), rnd(.4, .9), .018 * k, .012 * k, i % 2 ? 0x8a7d6a : 0x5d554a, 1, .4, 9.8, 0, rs(14));
         P.add(F.star, ADD, x, y, z, 0, 0, 0, .05, .1 * k, .14 * k, 0xffd9a0, .8);
       }
     },
     /** Somebody else's gun goes off. */
-    bang(p, size = 1) { P.add(F.star, ADD, p.x, p.y, p.z, 0, 0, 0, .06, .2 * size, .3 * size, 0xffd890, 1); P.add(F.glow, ADD, p.x, p.y, p.z, 0, 0, 0, .09, .5 * size, .2 * size, 0xff9a30, .8); },
+    bang(p, size = 1) { if (photo.value) P.add(BURST + [0, 3, 4, 7][Math.random() * 4 | 0], ADD, p.x, p.y, p.z, 0, 0, 0, .07, .3 * size, .42 * size, 0xffffff, 1); P.add(F.star, ADD, p.x, p.y, p.z, 0, 0, 0, .06, .2 * size, .3 * size, 0xffd890, 1); P.add(F.glow, ADD, p.x, p.y, p.z, 0, 0, 0, .09, .5 * size, .2 * size, 0xff9a30, .8); },
     /** Dust under feet and wheels. */
-    dust(x, y, z, size = 1, hex = 0xb09a80, a = .22) { P.add(F.puff, SMOKE, x + rs(.1), y + .06, z + rs(.1), rs(.3), rnd(.1, .4), rs(.3), rnd(.5, 1), .1 * size, .55 * size, hex, a, 1.4, -.05, rnd(0, 6), rs(1)); },
+    dust(x, y, z, size = 1, hex = 0xb09a80, a = .22) { P.add(cloud(), SMOKE, x + rs(.1), y + .06, z + rs(.1), rs(.3), rnd(.1, .4), rs(.3), rnd(.5, 1), .1 * size, .55 * size, hex, a, 1.4, -.05, rnd(0, 6), rs(1)); },
+    /** Water thrown up by a bullet, feet or a boat. */
+    splash(x, y, z, size = 1) { if (photo.value) for (let i = 0; i < 2; i++) { P.add(WATER + [0, 1, 3, 5, 6, 7][Math.random() * 6 | 0], SMOKE, x, y + .3 * size, z, 0, .25 * size, 0, .55, .25 * size, .6 * size, 0xf4faff, .95, 1, .6); P.d[(P.i + P.cap - 1) % P.cap * 20 + 14] = 0; } for (let i = 0; i < 8; i++) P.add(F.streak, SOLID, x, y + .05, z, rs(1.3) * size, rnd(1.2, 3.4) * size, rs(1.3) * size, rnd(.35, .7), .018 * size, .008 * size, 0xdfeef4, .8, .3, 9.8, .03); },
+    /** A flame that goes on burning for a while. */
+    blaze(x, y, z, size = 1, life = 1) { if (photo.value) { P.add(BLAZE, SOLID, x, y + size * .8, z, 0, 0, 0, life, size, size, 0xffffff, 1); P.d[(P.i + P.cap - 1) % P.cap * 20 + 14] = 0; } else P.add(F.fire, ADD, x, y + size * .5, z, 0, .8, 0, .6, size * .5, size * .2, 0xff7a1e, .8); },
+    /** The lamp you carry at night: 0 off. */
+    torch:0,
     explosion(p, size = 1) {
       const s = size, x = p.x, y = p.y, z = p.z;
       P.add(F.glow, ADD, x, y, z, 0, 0, 0, .22, 2.6 * s, 1.2 * s, 0xffd9a0, 1);
       P.add(F.star, ADD, x, y, z, 0, 0, 0, .12, 1.5 * s, 2 * s, 0xfff4d8, 1);
       P.add(F.ring, ADD, x, y, z, 0, 0, 0, .34, .3 * s, 2.6 * s, 0xffa860, .55);
-      for (let i = 0; i < 13; i++) P.add(F.puff, SMOKE, x + rs(.3) * s, y + rs(.2) * s, z + rs(.3) * s, rs(1.7) * s, rnd(.3, 2) * s, rs(1.7) * s, rnd(1.4, 2.8), .6 * s, rnd(1.4, 2.4) * s, i % 3 ? 0x4a4440 : 0x857a70, .8, 1.7, -.5, 0, rs(1), .06);
-      for (let i = 0; i < 20; i++) P.add(F.fire, ADD, x + rs(.2) * s, y + rs(.2) * s, z + rs(.2) * s, rs(4.6) * s, rnd(-.8, 5) * s, rs(4.6) * s, rnd(.35, .85), .5 * s, rnd(.9, 1.5) * s, i % 3 ? 0xff7a1e : 0xffc050, .75, 3.4, -.8, 0, rs(3));
+      const film = photo.value; if (film) { P.add(BLAST, SOLID, x, y + .75 * s, z, 0, .9 * s, 0, .95, 2 * s, 3.1 * s, 0xffffff, 1, 1); P.d[(P.i + P.cap - 1) % P.cap * 20 + 14] = 0; for (let i = 0; i < 4; i++) P.add(BURST + [4, 7, 8, 4][i], ADD, x + rs(.7) * s, y + rnd(0, .8) * s, z + rs(.7) * s, rs(1.4) * s, rnd(.2, 1.6) * s, rs(1.4) * s, rnd(.22, .42), .8 * s, rnd(1.6, 2.2) * s, 0xffe0b0, .95, 2, 0, 0, rs(1), i * .05); }
+      for (let i = 0; i < 13; i++) P.add(cloud(), SMOKE, x + rs(.3) * s, y + rs(.2) * s, z + rs(.3) * s, rs(1.7) * s, rnd(.3, 2) * s, rs(1.7) * s, rnd(1.4, 2.8), .6 * s, rnd(1.4, 2.4) * s, i % 3 ? 0x4a4440 : 0x857a70, .8, 1.7, -.5, 0, rs(1), .06);
+      for (let i = 0; i < (film ? 9 : 20); i++) P.add(F.fire, ADD, x + rs(.2) * s, y + rs(.2) * s, z + rs(.2) * s, rs(4.6) * s, rnd(-.8, 5) * s, rs(4.6) * s, rnd(.35, .85), .5 * s, rnd(.9, 1.5) * s, i % 3 ? 0xff7a1e : 0xffc050, .75, 3.4, -.8, 0, rs(3));
       for (let i = 0; i < 30; i++) P.add(F.streak, ADD, x, y, z, rs(10) * s, rnd(0, 10) * s, rs(10) * s, rnd(.5, 1.3), .05 * s, .02 * s, i % 2 ? 0xffb03a : 0xffe9b0, 1, 1, 9, .04);
       for (let i = 0; i < 14; i++) P.add(F.chip, SOLID, x, y, z, rs(4.5) * s, rnd(1, 6) * s, rs(4.5) * s, rnd(1, 1.9), .05 * s, .04 * s, i % 2 ? 0x2c2826 : 0x57493c, 1, .3, 9.8, 0, rs(12));
       flash(p, 0xff9440, 60 * s); fx.shake(.55 * s * Math.min(1, 5 / Math.max(1, p.distanceTo(camera.position))));
@@ -198,7 +212,7 @@ export function createFx({ scene, camera }) {
     clear() { P.clear(); trauma = 0; glow = 0; for (const o of sh) o.t = 9; },
     update(dt) {
       P.update(dt);
-      glow = glow < .02 ? 0 : glow * Math.exp(-dt * 16); light.intensity = glow;
+      glow = glow < .02 ? 0 : glow * Math.exp(-dt * 16); light.intensity = glow; if (glow < 1 && fx.torch > .02) { _v.set(.2, .1, -2.2).applyQuaternion(camera.quaternion).add(camera.position); light.position.copy(_v); light.color.set(0xffe2b8); light.intensity = 9 * fx.torch; }
       live = 0;
       for (let i = 0; i < N; i++) {
         const o = sh[i]; if (!o.on) continue; o.t += dt; live++;

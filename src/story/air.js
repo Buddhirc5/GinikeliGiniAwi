@@ -20,7 +20,7 @@ export function createAir(k) {
   function home(t) { const HOME = t.home || (P.x > FAR && city.city ? city.city.green : HOME0); Object.assign(t, { yaw:HOME[2], pitch:0, roll:0, v:0, vy:0, thr:0, fly:false, lost:false, gone:0, steer:0 }); t.g.position.set(HOME[0], 0, HOME[1]); t.g.rotation.set(0, HOME[2], 0); t.g.visible = true; if (t.blur) { t.blur.visible = false; t.prop.visible = true; } if (t.gear) t.gear.visible = true; }
   /** The end of a plane: fire, smoke, and a new one on the strip a little later. */
   function wreck(t) { const p = t.g.position, mine = S.drive === t; t.g.visible = false; t.gone = 14; t.lost = t.fly = false; t.v = t.thr = 0; explode(p.clone().setY(p.y + 1), 9); fx.explosion(a.copy(p).add(b.set(2, 1.5, 1)), 1.6); if (mine) { P.set(p.x, Math.max(p.y, floor(p.x, p.z, p.y + 1)), p.z); k.lose('The plane is broken. Pull up earlier next time.'); } }
-  function ditch(t) { const p = t.g.position; sound('splash', p, 1.6, .7); ring(p.x, p.z, 5); ring(p.x + 1, p.z, 3); if (S.drive === t) { k.leave(); P.set(p.x, water(p.x, p.z) - 1.2, p.z); onEvent({ type:'note', text:'The plane is in the water. Swim!' }); } t.g.visible = false; t.gone = 14; t.lost = t.fly = false; }
+  function ditch(t) { const p = t.g.position; sound('splash', p, 1.6, .7); fx.splash(p.x, water(p.x, p.z), p.z, 5); ring(p.x, p.z, 5); ring(p.x + 1, p.z, 3); if (S.drive === t) { k.leave(); P.set(p.x, water(p.x, p.z) - 1.2, p.z); onEvent({ type:'note', text:'The plane is in the water. Swim!' }); } t.g.visible = false; t.gone = 14; t.lost = t.fly = false; }
 
   /* ---------- planes ---------- */
   function fly(t, dt, mine) {
@@ -104,7 +104,7 @@ export function createAir(k) {
   }
   function touch(s) {
     P.y = Math.max(floor(P.x, P.z, P.y + 1), wet(P.x, P.z, P.y + 1) ? water(P.x, P.z) - 1.15 : -99); const inWater = wet(P.x, P.z, P.y + 1); S.air = null; S.rush = 0; k.stage.wide = 0; S.vx = s.vx * .5; S.vz = s.vz * .5; S.vy = 0; S.ground = true; S.dip = .1; me.root.visible = false; pack.visible = false; hud.drive(false); hud.fly(false); if (!S.dead) k.stage.gun.show(true); onEvent({ type:'drive', on:false }); motion.face(s.yaw - PI, -.02);
-    if (inWater) { sound('splash', P, 1.3); ring(P.x, P.z, 3); } else { audio.play('land'); fx.dust(P.x, P.y, P.z, 1.6, 0xb9a98a, .35); if (s.vy < -13) hurt(Math.round((-s.vy - 11) * 7)); }
+    if (inWater) { sound('splash', P, 1.3); fx.splash(P.x, water(P.x, P.z), P.z, 2); ring(P.x, P.z, 3); } else { audio.play('land'); fx.dust(P.x, P.y, P.z, 1.6, 0xb9a98a, .35); if (s.vy < -13) hurt(Math.round((-s.vy - 11) * 7)); }
     if (s.mode === 'chute') { old = 5; chute.mesh.position.x -= Math.sin(s.yaw) * 1.5; chute.mesh.position.z -= Math.cos(s.yaw) * 1.5; chute.lines.visible = chute.straps.visible = false; } else chute.mesh.visible = false; onEvent({ type:'touch' }); k.landed?.();
   }
 

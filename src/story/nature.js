@@ -1,6 +1,7 @@
 // Nature: trees, long grass, rocks and mountains, made from real scans. Trees near you are full models, far ones are pictures of the same tree.
 import * as THREE from 'three';
 import { wind, seeded } from './wind.js';
+import { FLORA, PLANTS, BEDS, grown, farFlora, bush, COCONUT, KITHUL, BAMBOO } from './flora.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, k) => a + (b - a) * k, smooth = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
 const NEAR = ['w_banyan', 'w_fig', 'w_mara', 'w_pineA'], ROCKS = ['w_rockA', 'w_rockB', 'w_rockC', 'w_cliff', 'w_log'], R0 = 33, R1 = 40;
@@ -27,19 +28,22 @@ class Copies {
 /** Materials for the real trees. solo: no change to a picture far away. */
 export function treeSkins(T) {
   const fade = m => { const old = m.onBeforeCompile; m.onBeforeCompile = s => { old?.(s); s.fragmentShader = s.fragmentShader.replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\n if (grain(gl_FragCoord.xy) < vNear) discard;'); }; return m; };
-  const leaf = solo => { const m = new THREE.MeshLambertMaterial({ map:T.crowns, color:0xeef4de, vertexColors:true, alphaTest:.36, side:THREE.DoubleSide }); m.onBeforeCompile = s => {
+  const leaf = (solo, map = T.crowns, tone = 0xeef4de, a = R0, b = R1) => { const m = new THREE.MeshLambertMaterial({ map, color:tone, vertexColors:true, alphaTest:.36, side:THREE.DoubleSide }); m.onBeforeCompile = s => {
     uni(s); s.vertexShader = HEAD + s.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n float free = color.a; vColor.a = 1.;').replace('#include <begin_vertex>', `#include <begin_vertex>
       { mat3 im = mat3(instanceMatrix); float sc = length(im[1]); vec3 wp = (instanceMatrix * vec4(position, 1.)).xyz; float k = free * uWind.z, ph = dot(instanceMatrix[3].xz, vec2(.35, .27)), t = uWind.w; float slow = sin(t * 1.3 + ph) + .5 * sin(t * 2.7 + ph * 2.1), fast = sin(t * 6.5 + wp.x * 2.3 + wp.y * 1.7 + wp.z * 1.9);
-        vec3 d = vec3(uWind.x * k * (.3 + .28 * slow) + fast * .05 * k, k * (.05 * fast - .06 * slow), uWind.y * k * (.3 + .28 * slow) - fast * .05 * k); transformed += (d * im) / (sc * sc); vAway = wp - uEye; vNear = ${solo ? '0.' : `smoothstep(${R0}., ${R1}., distance(instanceMatrix[3].xz, uEye.xz))`}; }`);
-    s.fragmentShader = FHEAD + s.fragmentShader.replace('#include <lights_fragment_begin>', 'normal *= faceDirection;\n#include <lights_fragment_begin>').replace('#include <opaque_fragment>', GLOW); }; m.customProgramCacheKey = () => 'crown' + solo; return solo ? m : fade(m); };
-  const wood = (map, solo) => { const m = new THREE.MeshLambertMaterial({ map, color:0xf2dcc0 }); if (solo) return m; m.onBeforeCompile = s => { uni(s); s.vertexShader = HEAD + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n vAway = vec3(0.); vNear = smoothstep(${R0}., ${R1}., distance(instanceMatrix[3].xz, uEye.xz));`); s.fragmentShader = FHEAD + s.fragmentShader; }; m.customProgramCacheKey = () => 'wood'; return fade(m); };
+        vec3 d = vec3(uWind.x * k * (.3 + .28 * slow) + fast * .05 * k, k * (.05 * fast - .06 * slow), uWind.y * k * (.3 + .28 * slow) - fast * .05 * k); transformed += (d * im) / (sc * sc); vAway = wp - uEye; vNear = ${solo ? '0.' : `smoothstep(${a.toFixed(1)}, ${b.toFixed(1)}, distance(instanceMatrix[3].xz, uEye.xz))`}; }`);
+    s.fragmentShader = FHEAD + s.fragmentShader.replace('#include <lights_fragment_begin>', 'normal *= faceDirection;\n#include <lights_fragment_begin>').replace('#include <opaque_fragment>', GLOW); }; m.customProgramCacheKey = () => 'crown' + solo + a; return solo ? m : fade(m); };
+  const wood = (map, solo, tone = 0xf2dcc0) => { const m = new THREE.MeshLambertMaterial({ map, color:tone }); if (solo) return m; m.onBeforeCompile = s => { uni(s); s.vertexShader = HEAD + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n vAway = vec3(0.); vNear = smoothstep(${R0}., ${R1}., distance(instanceMatrix[3].xz, uEye.xz));`); s.fragmentShader = FHEAD + s.fragmentShader; }; m.customProgramCacheKey = () => 'wood'; return fade(m); };
   /** Pictures of whole trees: two crossed ones, and the crown from above for when you fly. */
-  const far = near => { const m = new THREE.MeshLambertMaterial({ map:T.groves, color:0x9da38e, alphaTest:.4, side:THREE.DoubleSide }); m.onBeforeCompile = s => {
+  const far = (near, map = T.groves, tone = 0x9da38e) => { const m = new THREE.MeshLambertMaterial({ map, color:tone, alphaTest:.4, side:THREE.DoubleSide }); m.onBeforeCompile = s => {
     uni(s); s.vertexShader = 'attribute float aUp;\n' + HEAD + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       { vec3 at = instanceMatrix[3].xyz, to = uEye - at; float d = length(to.xz), up = to.y / max(1., length(to)); if (aUp > .5) transformed.xz *= smoothstep(.12, .42, up); vAway = (instanceMatrix * vec4(position, 1.)).xyz - uEye; vNear = ${near ? `1. - smoothstep(${near[0]}., ${near[1]}., d)` : '0.'}; }`);
     s.fragmentShader = FHEAD + s.fragmentShader.replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\n if (vNear > 0. && 1. - grain(gl_FragCoord.xy) <= vNear) discard;').replace('#include <lights_fragment_begin>', 'normal *= faceDirection;\n#include <lights_fragment_begin>').replace('#include <opaque_fragment>', GLOW); }; m.customProgramCacheKey = () => 'grove' + near; return m; };
   return { leaf, wood, far };
 }
+/** Close shapes with their skins for the trees made from photographs. */
+export const floraParts = (kind, S, T, solo) => { const [w, l] = grown(kind), palm = kind === COCONUT || kind === KITHUL; return [[w, S.wood(palm ? T.palmbark : kind === BAMBOO ? null : T.bark3, solo, palm ? 0xe6ddcc : kind === BAMBOO ? 0x93a04c : 0xd8cfc0)], [l, S.leaf(solo, T.boughs, 0xe4ead6)]]; };
+export const floraFar = (kind, S, T, near) => [farFlora(kind), S.far(near, T.flora, 0xb9bfa8)];
 /** Card shape for a kind of tree seen from far, 1 m high. */
 export function farShape(kind) {
   const [w, o0, o1] = WIDE[kind], p = [], n = [], u = [], a = [], ix = [], uv = i => { const c = i % 4, r = i >> 2, e = .004; return [c / 4 + e, 1 - (r + 1) / 3 + e, (c + 1) / 4 - e, 1 - r / 3 - e]; };
@@ -109,11 +113,13 @@ function meadow(T, kind, N, S, inner = 0) {
  * kit: T pictures, load(name), group, fog, toSun, trees [x, y, z, height, kind, yaw], height, water, solid, colour(x, z, out) of the painted ground,
  * wild(x, z): 0 nothing grows, 1 open country, 2 forest, 3 short grass only. shore: list of [x, z] by the water.
  */
-export async function createNature({ T, load, group, fog, trees, height, net = height, water, solid, colour, wild, shore, few = false }) {
+export async function createNature({ T, load, group, fog, trees, height, net = height, water, solid, colour, wild, shore, plants = [], few = false }) {
   const root = new THREE.Group(), S = treeSkins(T), files = await Promise.all([...NEAR, ...ROCKS].map(load)), r = seeded(20261), rocks = [], c3 = [0, 0, 0]; group.add(root);
   /* trees */
-  const near = NEAR.map((_, i) => new Copies(treeParts(files[i], S, false), few ? 30 : 44, root)), farM = S.far([R0, R1]), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), UP = V(0, 1, 0), farT = [];
-  for (let k = 0; k < WIDE.length; k++) { const l = trees.filter(t => t[4] === k); if (!l.length) continue; const im = new THREE.InstancedMesh(farShape(k), farM, l.length); l.forEach((t, i) => im.setMatrixAt(i, m4.compose(V(t[0], t[1], t[2]), q.setFromAxisAngle(UP, t[5]), V(t[3], t[3], t[3])))); im.frustumCulled = false; im.receiveShadow = false; im.matrixAutoUpdate = false; root.add(im); farT.push(im); }
+  const near = NEAR.map((_, i) => new Copies(treeParts(files[i], S, false), few ? 30 : 44, root)), farM = S.far([R0, R1]), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), UP = V(0, 1, 0), farT = [], kinds = [...new Set(trees.map(t => t[4]))], farF = S.far([R0, R1], T.flora, 0xb9bfa8); for (const k of kinds) if (k > 4) near[k] = new Copies(floraParts(k, S, T, false), few ? 26 : 40, root);
+  for (let k = 0; k < FLORA.length; k++) { const l = trees.filter(t => t[4] === k); if (!l.length) continue; const im = new THREE.InstancedMesh(k > 4 ? farFlora(k) : farShape(k), k > 4 ? farF : farM, l.length); l.forEach((t, i) => im.setMatrixAt(i, m4.compose(V(t[0], t[1], t[2]), q.setFromAxisAngle(UP, t[5]), V(t[3], t[3], t[3])))); im.frustumCulled = false; im.receiveShadow = false; im.matrixAutoUpdate = false; root.add(im); farT.push(im); }
+  /* bushes, ferns, reeds, flowers: only those near you */
+  const GR = few ? 46 : 68, G2 = (GR + 3) ** 2, green = PLANTS.map(n => new Copies([[bush(n, n === 'vines' ? 2 : 3), S.leaf(false, T.flora, 0xd6dcc6, GR - 9, GR)]], few ? 60 : 130, root, !few)); { const bed = S.leaf(false, T.garden, 0xd2d2c8, GR - 9, GR); for (const n of BEDS) green.push(new Copies([[bush(n, 3), bed]], few ? 30 : 60, root, !few)); }
   /* rocks: on the shores, in the forest, over the country */
   const stone = (x, z, k, s, sink = .16) => { const y = height(x, z); if (solid.at(x, y + .4, z, s * .3)) return; rocks.push([x, y - sink * s, z, k, s, r() * 6.28, (r() - .5) * .24]); if (s > 1.1 && k < 4) solid.add(x - s * .32, x + s * .32, z - s * .32, z + s * .32, y + s * (k === 2 ? .12 : .24), y - 1); };
   for (const [x, z, big = 1] of shore) { const n = 1 + (r() * 3 | 0); for (let i = 0; i < n; i++) stone(x + (r() - .5) * 3, z + (r() - .5) * 3, r() * 3 | 0, (i ? .35 + r() * .6 : .8 + r() * 1.5) * big, .22); }
@@ -124,7 +130,7 @@ export async function createNature({ T, load, group, fog, trees, height, net = h
   /* grass */
   const grow = (x, z, a, b, out) => {
     const w = wild(x, z); if (!w) return false; const y = net(x, z); if (water(x, z) > y - .06) return false; let green = 1, tint = 1;
-    if (w !== 2) { colour(x, z, c3); const m = Math.max(c3[0], c3[2]); green = smooth(-.03, .09, (c3[1] - m) / (c3[1] + 1)); if (a > green + .02) return false; tint = .72 + (c3[0] + c3[1]) / 460 * .5; } else if (a > .34 + .5 * value(x * .13, z * .13)) return false;
+    if (w !== 2) { colour(x, z, c3); const m = Math.max(c3[0], c3[2]); green = smooth(-.03, .09, (c3[1] - m) / (c3[1] + 1)); if (x > 199 && x < 253 && z > 63 && z < 171 && y > -10.5) green = .9; if (a > green + .02) return false; tint = .72 + (c3[0] + c3[1]) / 460 * .5; } else if (a > .34 + .5 * value(x * .13, z * .13)) return false;
     if (solid.at(x, y + .3, z, .25)) return false; const n = value(x * .06 + 4, z * .06), f = value(x * .085 - 30, z * .085 + 11); let k = SHORT, s = .26 + b * .3;
     if (w === 3) s = .16 + b * .14; else if (w === 2) { k = b < .16 ? WEED : b < .24 ? SUN : SHORT; s = k === WEED ? .5 + a : k === SUN ? .4 : .34 + b * .3; tint = .8; }
     else if (n > .5) { k = f > .56 ? BLOOM : LONG; s = (.45 + (n - .5) * 1.7) * (.75 + b * .5); if (b < .05) k = WEED; } else if (f > .6) { k = b < .3 ? GOLD : b < .62 ? SUN : SHORT; if (k !== SHORT) s = .32 + a * .2; } else if (b < .07) { k = WEED; s = .5 + a * .35; }
@@ -133,13 +139,14 @@ export async function createNature({ T, load, group, fog, trees, height, net = h
   const g1 = few ? meadow(T, grow, 50, .82) : meadow(T, grow, 62, .74), clump = (x, z, a, b, out) => { if (!grow(x, z, a, b, out)) return false; if (out[0] === SHORT || out[0] > WEED - 1) out[0] = LONG; else if (out[0] > SHORT) return false; out[2] = Math.min(1.1, out[2] * 1.35 + .12); return true; }, g2 = meadow(T, clump, few ? 44 : 58, few ? 2.1 : 1.9, g1.reach); for (const g of [g1, g2]) root.add(g.mesh);
   let lx = 1e9, lz = 1e9;
   return {
-    root, hills, rocks, trees, models:files.slice(0, 4),
+    root, hills, rocks, trees, models:files.slice(0, 4), skins:S,
     /** Light of the hour. sun: its direction. thru: light through leaves. */
     light(sun, col, power, thru, sky, low, haze) { sunDir.value.copy(sun); sunCol.value.copy(col).multiplyScalar(power); through.value = thru; const u = hills.userData.u; u.uSky.value.copy(sky); u.uLow.value = low; u.uHaze.value = haze; },
     update(p, cam, city, inside) {
       eye.value.copy(cam); root.visible = hills.visible = !city; if (city) return; for (const g of [g1, g2]) if (g.mesh.visible = p.y < 30 && !inside) g.update(p.x, p.z);
       if ((p.x - lx) ** 2 + (p.z - lz) ** 2 < 9) return; lx = p.x; lz = p.z; const D = (R1 + 3) ** 2;
-      for (const c of near) c.start(); for (const t of trees) { if (t[4] > 3) continue; const d = (t[0] - p.x) ** 2 + (t[2] - p.z) ** 2; if (d < D) near[t[4]].put(t[0], t[1], t[2], t[5], t[3]); } for (const c of near) c.end();
+      for (const c of near) c?.start(); for (const t of trees) { if (!near[t[4]]) continue; const d = (t[0] - p.x) ** 2 + (t[2] - p.z) ** 2; if (d < D) near[t[4]].put(t[0], t[1], t[2], t[5], t[3]); } for (const c of near) c?.end();
+      for (const c of green) c.start(); for (const b of plants) { const d = (b[1] - p.x) ** 2 + (b[3] - p.z) ** 2; if (d < G2) green[b[0]].put(b[1], b[2], b[3], b[5], b[4]); } for (const c of green) c.end();
       for (const c of rock) c.start(); for (const s of rocks) { const d = (s[0] - p.x) ** 2 + (s[2] - p.z) ** 2, m = 40 + s[4] * 45; if (d < m * m) rock[s[3]].put(s[0], s[1], s[2], s[5], s[4], s[4], s[6]); } for (const c of rock) c.end();
     },
   };
