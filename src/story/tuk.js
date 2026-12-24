@@ -15,12 +15,14 @@ export function streetPhoto(renderer, scene, at, hide) {
   const pm = new THREE.PMREMGenerator(renderer), env = pm.fromCubemap(rt.texture); pm.dispose(); rt.dispose(); return env;
 }
 
-export function tukPaint(from, hex) {
+/** many: the light model, drawn many times with a colour each. */
+export function tukPaint(from, hex, many) {
   const m = from.clone(); m.color.set(0xffffff); m.envMapIntensity = 1; const paint = new THREE.Color(hex);
   m.onBeforeCompile = s => {
     s.uniforms.uPaint = { value:paint };
     // Model space: +x is the front, y up. The file keeps positions at twice the size.
-    s.vertexShader = 'varying vec3 vTp, vTn;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vTp = position * .49985; vTn = normalMatrix * vec3(.97, .26 + (vTp.y - .127) * 1.3, vTp.z * .9);');
+    let fit = '.49985', turn = ''; if (many) { many.updateMatrixWorld(true); many.traverse(o => { if (o.isMesh) fit = o.matrixWorld.elements[0].toFixed(6); }); turn = ' mat3(instanceMatrix) *'; }
+    s.vertexShader = 'varying vec3 vTp, vTn;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n vTp = position * ${fit}; vTn = normalMatrix *${turn} vec3(.97, .26 + (vTp.y - .127) * 1.3, vTp.z * .9);`);
     s.fragmentShader = 'varying vec3 vTn;\n' + HEAD + '\n' + s.fragmentShader
       .replace('#include <map_fragment>', `#include <map_fragment>
         vec3 tA = diffuseColor.rgb; float tL = dot(tA, vec3(.3, .5, .2)), tS = max(tA.r, max(tA.g, tA.b)) - min(tA.r, min(tA.g, tA.b));
@@ -33,7 +35,7 @@ export function tukPaint(from, hex) {
         float wheel = max(step(.366, vTp.x) * step(vTp.y, -.115) * step(az, .062), step(vTp.x, -.2) * step(vTp.y, -.165) * smoothstep(.3, .1, length(vec2(vTp.x + .32, vTp.y + .245)) * 2.4));
         float seat = step(-.43, vTp.x) * step(vTp.x, -.12) * step(az, .165) * step(-.16, vTp.y);
         float body = (1. - max(max(max(glass, mirror), max(ring, plate)), max(wheel, seat))) * smoothstep(.02, .10, tL) * (1. - smoothstep(.12, .25, tS));
-        diffuseColor.rgb = mix(tA, tA * uPaint * 1.25, body);`)
+        diffuseColor.rgb = mix(tA, tA * ${many ? 'vColor.rgb' : 'uPaint'} * 1.25, body);`).replace('#include <color_fragment>', many ? '' : '#include <color_fragment>')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         vec3 tV = normalize(vViewPosition); float shiny = max(glass, mirror);
         if (glass > .01) { vec3 gn = normalize(vTn); if (dot(gn, tV) < 0.) gn = -gn; normal = normalize(mix(normal, gn, glass)); } else if (mirror > .5 || lamp > .01) normal = nonPerturbedNormal;
@@ -43,5 +45,5 @@ export function tukPaint(from, hex) {
         float chrome = ring * (1. - lamp); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.75), chrome); metalnessFactor = mix(metalnessFactor, 1., chrome); roughnessFactor = mix(roughnessFactor, .2, chrome);
         roughnessFactor = mix(roughnessFactor, min(roughnessFactor, .34), body); metalnessFactor *= 1. - body * .8;`);
   };
-  m.customProgramCacheKey = () => 'tuk'; return m;
+  m.customProgramCacheKey = () => many ? 'tuks' : 'tuk'; return m;
 }

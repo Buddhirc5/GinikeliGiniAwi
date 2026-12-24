@@ -149,7 +149,7 @@ function detail(g, b, kind) {
 
 /* ---------- the city ---------- */
 export async function createColombo({ stage, land, group, report = () => {} }) {
-  const load = n => new THREE.ImageLoader().loadAsync(`/story/${n}.webp`), [buf, facade2, facade2_n, facade3, facade3_n, cars2] = await Promise.all([fetch('/story/colombo1.bin').then(r => { if (!r.ok) throw new Error('map ' + r.status); return r.arrayBuffer(); }), load('facade2'), load('facade2_n'), load('facade3'), load('facade3_n'), load('cars2')]); report(.2);
+  const load = n => new THREE.ImageLoader().loadAsync(`/story/${n}.webp`), [buf, facade2, facade2_n, facade3, facade3_n] = await Promise.all([fetch('/story/colombo1.bin').then(r => { if (!r.ok) throw new Error('map ' + r.status); return r.arrayBuffer(); }), load('facade2'), load('facade2_n'), load('facade3'), load('facade3_n')]); report(.2);
   const map = read(buf), [X0, X1, Z0, Z1, TILE] = map.j.area; await wait(); const [arr, nor] = await pictures({ facade2, facade2_n, facade3, facade3_n }, land.T); report(.4); await wait();
   const root = new THREE.Group(); root.position.set(CX, 0, 0); root.updateMatrix(); root.matrixAutoUpdate = false; group.add(root); const skin = skinOf(arr, nor), tall = skinOf(arr, nor, { haze:.62 }), lines = skinOf(arr, nor, { polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-6 }), under = skinOf(arr, nor, { polygonOffset:true, polygonOffsetFactor:3, polygonOffsetUnits:12 }), hard = new Hard(), W = tint(0xffffff);
 
@@ -212,9 +212,8 @@ export async function createColombo({ stage, land, group, report = () => {} }) {
     if ((placeAt -= dt) < 0) { placeAt = .7; place = famous.place(x, z, p.y) || road(x, z) || 'Colombo'; }
   }
   const road = (x, z) => { let best = 26, n = ''; for (const e of map.edges) if (e.name) for (let i = 1; i < e.p.length; i++) { const a = e.p[i - 1], b = e.p[i], ex = b[0] - a[0], ez = b[1] - a[1], t = clamp(((x - a[0]) * ex + (z - a[1]) * ez) / (ex * ex + ez * ez || 1), 0, 1), d = Math.hypot(a[0] + ex * t - x, a[1] + ez * t - z); if (d < best) { best = d; n = e.name; } } return n; };
-  const carMap = new THREE.Texture(cars2); carMap.colorSpace = THREE.SRGBColorSpace; carMap.anisotropy = 4; carMap.needsUpdate = true;
   const city = {
-    carMap, root, hard, skin, kind, map:mapC, box:[CX + X0, CX + X1, Z0, Z1], famous, edges:map.edges, spot, next, roadsNear, get place() { return place; },
+    root, hard, skin, kind, map:mapC, box:[CX + X0, CX + X1, Z0, Z1], famous, edges:map.edges, spot, next, roadsNear, get place() { return place; },
     height:(x, z) => { const k = kind(x - CX, z); return k === 9 ? famous.dry(x - CX, z) ? 0 : DEEP : k === 2 ? PAVE : 0; }, water:(x, z) => kind(x - CX, z) === 9 && !famous.dry(x - CX, z) ? WET : -99,
     /** The edge of the world, with some metres to spare. */
     out:(x, z, m = 0) => x < CX + X0 + m || x > CX + X1 - m || z < Z0 + m || z > Z1 - m, free:(x, z) => kind(x - CX, z) !== 9 && !hard.at(x, 1, z, .4), paved:(x, z) => kind(x - CX, z) === 2, look,
@@ -223,6 +222,6 @@ export async function createColombo({ stage, land, group, report = () => {} }) {
     green:[CX - 1068, -20, Math.PI + .06],
     /** Get the close things ready before the first picture. */
     ready(p) { look(p, .01); while (todo.length) look(p, .001); }, show(on) { root.visible = on; },
-    dispose() { root.traverse(o => { o.geometry?.dispose(); o.dispose?.(); }); for (const t of [arr, nor, waves, carMap]) t.dispose(); for (const m of [skin, tall, lines, under, wm, haze.material]) m.dispose(); group.remove(root); far.city = null; },
+    dispose() { root.traverse(o => { o.geometry?.dispose(); o.dispose?.(); }); for (const t of [arr, nor, waves]) t.dispose(); for (const m of [skin, tall, lines, under, wm, haze.material]) m.dispose(); group.remove(root); far.city = null; },
   }; report(1); return far.city = city;
 }

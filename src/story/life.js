@@ -1,33 +1,76 @@
-// Life in Colombo: cars that keep left and follow the real roads, people on the pavements, and the way shown on the small map.
+// Life in Colombo: traffic that keeps left, queues at the lights and stops for people, parked vehicles, crowds, and the way shown on the small map.
 import * as THREE from 'three';
-import { photoCar } from './photocar.js';
+import { KINDS, paintOf, crewOf } from './mass.js';
+import { Kit } from './machines.js';
 import { CX } from './far.js';
 
 const PI = Math.PI, clamp = (v, a, b) => v < a ? a : v > b ? b : v, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), ease = (r, dt) => 1 - Math.exp(-dt * r), rnd = (a, b) => a + Math.random() * (b - a);
-export function createLife({ city, group, land, P, S, crowd, cars, tukAt, sound, hurt, inView, time, noise, onEvent }) {
-  const list = [], q = {}, add = (o, big) => { o.way = true; o.big = big; o.v = 0; o.pace = rnd(7, 11) * (big ? .8 : 1); o.g.visible = false; list.push(o); cars.push(o); };
-  const wrapUp = m => { const g = new THREE.Group(); g.add(m.mesh); group.add(g); return { g, b:m.mesh, yaw:0, roll:0, steer:0, driver:null, hl:m.hl, hw:m.hw, h:m.h, city:true }; }, coat = new THREE.MeshStandardMaterial({ map:city.carMap, vertexColors:true, roughness:.34, metalness:.12, envMapIntensity:1 }), paint = (coat.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'vec4 pic = texture2D(map, vMapUv);').replace('#include <color_fragment>', 'diffuseColor.rgb *= pic.rgb * mix(vec3(1.), vColor.rgb, clamp((pic.a - .4)/.55, 0., 1.));'); }, land.lit(new THREE.Mesh(undefined, coat)).material), models = [['car', 0xffffff], ['van', 0xffffff], ['car', 0xd8564e], ['car', 0x6f8fc4], ['van', 0xb9c2c8], ['car', 0x55585c], ['car', 0xffeed0]].map(([k, c]) => photoCar(k, c, paint));
-  for (const m of models) add(wrapUp(m), false); for (const i of [0, 2, 4]) { const m = models[i], c = m.mesh.clone(); add(wrapUp({ ...m, mesh:c }), false); }
-  { const m = photoCar('bus', 0xffffff, paint); add(wrapUp(m), true); add(wrapUp({ ...m, mesh:m.mesh.clone() }), true); } for (const k of ['bus', 'lorry']) { const m = land.car(k); land.lit(m.mesh); add(wrapUp(m), true); } for (const hex of [0xc4312a, 0x2b8f4e, 0x2a5fb4, 0xe0a91c]) { const t = tukAt(CX, 0, 0, hex); t.city = true; add(t, false); }
-  const spawn = (o, first) => { const l = city.roadsNear(P.x, P.z, first ? 15 : 95, first ? 200 : 230, o.big ? 8 : 5); if (!l.length) return; for (let i = 0; i < 6; i++) { const e = l[Math.random() * l.length | 0], d = Math.random() < .5 ? 1 : -1; o.e = e; o.d = d; o.s = rnd(3, e.l - 6); city.spot(e, d, o.s, lane(o), q); if (Math.hypot(q.x - P.x, q.z - P.z) < 14 || list.some(b => b !== o && b.e && Math.hypot(b.g.position.x - q.x, b.g.position.z - q.z) < 11)) { o.e = null; continue; } o.g.position.set(q.x, 0, q.z); o.yaw = q.yaw; o.v = o.pace * .6; o.g.visible = true; return; } };
-  const lane = o => o.e.w > 11 ? o.e.w * .25 : Math.max(1.3, o.e.w * .24);
+const hash = (a, b) => { let h = Math.imul(a + 1, 374761393) ^ Math.imul(b + 7, 668265263); h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
+/** One vehicle of the fleet, without a picture of its own. */
+export const vehicle = (kind, R = Math.random) => ({ kind, ...KINDS[kind], g:new THREE.Object3D(), yaw:0, v:0, roll:0, steer:0, driver:null, honk:0, hex:paintOf(kind, R()), crew:crewOf(kind, R) });
+const FLOW = { tuk:32, moto:20, car:23, van:8, bus:5, bus2:6, lorry:3 }, CYCLE = 27;
+export function createLife({ city, group, land, P, S, cars, fleet, folk, sound, seen, time, noise, weak }) {
+  const list = [], parked = [], q = { x:0, z:0, yaw:0 }, q2 = { x:0, z:0, yaw:0 };
+  for (const k in FLOW) for (let i = 0; i < FLOW[k]; i++) { const o = vehicle(k); Object.assign(o, { way:true, city:true, i:list.length, lane:Math.random(), pace:rnd(7.5, 11.5) * (o.big ? .8 : k === 'moto' ? 1.1 : 1) }); o.g.visible = false; list.push(o); cars.push(o); } list.sort((a, b) => hash(a.i, 3) - hash(b.i, 3));
+  for (let i = 0; i < 40; i++) { const o = vehicle('car'); o.g.visible = false; o.parked = true; parked.push(o); cars.push(o); }
+
+  /* ---------- every road as points in squares, to find one near you quickly ---------- */
+  const SQ = 40, squares = new Map(), key = (x, z) => Math.floor(x / SQ) * 4096 + Math.floor(z / SQ) + 2048; city.edges.forEach((e, n) => { e.n = n; if (e.l > 12 && e.w >= 5) for (let s = 4; s < e.l - 3; s += 7) { city.spot(e, 1, s, 0, q); const k = key(q.x, q.z); (squares.get(k) || squares.set(k, []).get(k)).push({ e, s, x:q.x, z:q.z }); } });
+  const near = (r, min = 5) => { for (let i = 0; i < 24; i++) { const l = squares.get(key(P.x + rnd(-r, r), P.z + rnd(-r, r))); if (!l) continue; const p = l[Math.random() * l.length | 0]; if (p.e.w >= min && Math.hypot(p.x - P.x, p.z - P.z) < r) return p; } return null; };
+
+  /* ---------- traffic lights ---------- */
+  const ends = new Map(), first2 = new Map(), J = []; for (const e of city.edges) { first2.set(e.a, e.p[0]); first2.set(e.b, e.p[e.p.length - 1]); if (e.w > 8) for (const n of [e.a, e.b]) (ends.get(n) || ends.set(n, []).get(n)).push(e); }
+  for (const [n, l] of ends) { if (l.length < 3 || l.some(e => /roundabout|circus/i.test(e.name || ''))) continue; const [x, z] = first2.get(n); let j = J.find(o => Math.hypot(o.x - x, o.z - z) < 34); if (!j) J.push(j = { x, z, n:[], off:hash(n, 9) * CYCLE, axis:null, arms:[] }); j.n.push(n); for (const e of l) if (e.l > 28) { const d = e.b === n ? 1 : -1, wide = Math.max(...l.filter(o => o !== e).map(o => o.w)), stop = e.l - wide / 2 - 3.2; if (stop < 12) continue; city.spot(e, d, stop, 0, q); j.axis ??= q.yaw; const arm = { j, e, d, stop, set:Math.abs(Math.cos(q.yaw - j.axis)) > .7 ? 0 : 1 }; (e.stop ||= {})[d] = arm; city.spot(e, d, stop + .8, e.w / 2 + .75, q); arm.x = q.x; arm.z = q.z; arm.yaw = q.yaw; j.arms.push(arm); } }
+  /** 0 green, 1 amber, 2 red */
+  const light = a => { const t = (time() + a.j.off + (a.set ? CYCLE / 2 : 0)) % CYCLE; return t < CYCLE / 2 - 3.2 ? 0 : t < CYCLE / 2 - 1.4 ? 1 : 2; };
+  const SIG = 44, sig = new THREE.Group(), poles = [], lampAt = [3.62, 3.3, 2.98]; let bulbs; {
+    const k = new Kit(), dark = 0x1b1d1f; k.rod([0, 0, 0], [0, 3.9, 0], .065, 0x70767a); k.box(0, 3.3, -.12, .34, 1.06, .2, dark, { r:.04 }); k.rod([0, 3.86, 0], [-2.9, 4.75, 0], .045, 0x70767a); k.box(-2.9, 4.6, -.1, .34, 1.06, .2, dark, { r:.04 }); for (const [x, y] of [[0, 3.3], [-2.9, 4.6]]) for (const o of [.32, 0, -.32]) k.box(x, y + o + .13, -.27, .24, .025, .14, dark, { r:0 });
+    const g = k.mesh(new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.6, metalness:.2 })), pole = new THREE.InstancedMesh(g.geometry, g.material, SIG); pole.castShadow = true; bulbs = new THREE.InstancedMesh(new THREE.CircleGeometry(.115, 14).rotateY(PI), new THREE.MeshBasicMaterial({ toneMapped:false }), SIG * 6); for (const m of [pole, bulbs]) { m.frustumCulled = false; m.count = 0; sig.add(m); } const c = new THREE.Color(); for (let i = 0; i < SIG * 6; i++) bulbs.setColorAt(i, c.setHex(0x222222)); poles.push(pole); land.lit(sig); group.add(sig);
+  }
+  const m4 = new THREE.Matrix4(), v1 = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), qa = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), col = new THREE.Color(), LIT = [[0x3a0a08, 0x3a2606, 0x25ff7a], [0x3a0a08, 0xffb020, 0x08301a], [0xff2a1c, 0x3a2606, 0x08301a]]; let shown = [], sx = 1e9, sz = 1e9;
+  function signals() {
+    if (Math.hypot(P.x - sx, P.z - sz) > 14) { sx = P.x; sz = P.z; shown = J.filter(j => Math.hypot(j.x + CX - P.x, j.z - P.z) < 170).flatMap(j => j.arms).filter(a => city.free(a.x, a.z)).slice(0, SIG); shown.forEach((a, i) => { qa.setFromAxisAngle(UP, a.yaw); m4.compose(v1.set(a.x, city.height(a.x, a.z), a.z), qa, one); poles[0].setMatrixAt(i, m4); const s = Math.sin(a.yaw), c = Math.cos(a.yaw), y = v1.y; for (let k = 0; k < 6; k++) { const x = k < 3 ? 0 : -2.9, h = lampAt[k % 3] + (k < 3 ? 0 : 1.3); m4.compose(v1.set(a.x + c * x - s * .23, y + h, a.z - s * x - c * .23), qa, one); bulbs.setMatrixAt(i * 6 + k, m4); } a.was = -1; }); poles[0].count = shown.length; bulbs.count = shown.length * 6; poles[0].instanceMatrix.needsUpdate = bulbs.instanceMatrix.needsUpdate = true; }
+    let hit = false; shown.forEach((a, i) => { const l = light(a); if (l === a.was) return; a.was = l; hit = true; for (let k = 0; k < 6; k++) bulbs.setColorAt(i * 6 + k, col.setHex(LIT[l][k % 3])); }); if (hit) bulbs.instanceColor.needsUpdate = true;
+  }
+
+  /* ---------- traffic ---------- */
+  const side = o => { const w = o.e.w, two = w > 11 && !o.halt; let x = o.halt ? w / 2 - o.hw - .25 : two ? w * (o.lane < .5 ? .145 : .35) : Math.max(1.35, w * .21); if (o.kind === 'moto') x = two ? w * (.09 + .31 * o.lane) : Math.max(.8, x - .7 + o.lane * 1.5); return Math.min(x, w / 2 - o.hw - .15); };
+  const spawn = (o, start) => { for (let i = 0; i < 5; i++) { const p = near(start ? 120 : 145, o.big || Math.random() < .5 ? 8.5 : 5); if (!p) return; const d = Math.random() < .5 ? 1 : -1, s = d > 0 ? p.s : p.e.l - p.s; o.e = p.e; o.d = d; o.halt = 0; city.spot(p.e, d, s, side(o), q); const far = Math.hypot(q.x - P.x, q.z - P.z); if (far < 12 || !start && far < 105 && seen(q.x, q.z, 4) || !start && far < 45) { o.e = null; continue; } let bad = false; for (const b of cars) if (b !== o && b.g.visible) { const x = b.g.position.x - q.x, z = b.g.position.z - q.z; if (x * x + z * z < (o.hl + b.hl + 2.5) ** 2) { bad = true; break; } } if (bad) { o.e = null; continue; } o.s = s; o.g.position.set(q.x, 0, q.z); o.yaw = q.yaw; o.v = o.pace * .5; o.wait = 0; o.g.visible = true; return; } };
+  const away = o => { o.g.visible = false; o.e = null; o.wait = 0; };
+  let nextHorn = 3;
   function drive(o, dt) {
-    if (!o.e) { spawn(o); return; } const p = o.g.position, far = Math.hypot(p.x - P.x, p.z - P.z); if (far > 260) { o.g.visible = false; o.e = null; return; }
-    // a point runs ahead on the lane and the car steers to it
-    const ahead = o.big ? 8 : 5.2; for (let k = 0; k < 4; k++) { city.spot(o.e, o.d, o.s, lane(o), q); if (Math.hypot(q.x - p.x, q.z - p.z) > ahead) break; o.s += 1.2; if (o.s > o.e.l) { o.s -= o.e.l; [o.e, o.d] = city.next(o.e, o.d, o.big); } }
-    const a = wrap(Math.atan2(q.x - p.x, q.z - p.z) - o.yaw), sn = Math.sin(o.yaw), cs = Math.cos(o.yaw); let want = o.pace * (1 - Math.min(.72, Math.abs(a) * .9)); const see = (x, z, room) => { const dx = x - p.x, dz = z - p.z, f = dx * sn + dz * cs, r = Math.abs(dx * cs - dz * sn); if (f > 0 && f < room + o.v * 1.1 && r < o.hw + 1) want = Math.min(want, Math.max(0, (f - room) * 1.1)); };
-    for (const b of cars) if (b !== o && (b.g.visible) && Math.abs(b.g.position.x - p.x) < 24) { if (Math.abs(wrap(b.yaw - o.yaw)) < 2 || Math.abs(b.v) < .5 && !b.city) see(b.g.position.x, b.g.position.z, o.hl + b.hl + 1.2); } if (P.y < 3) see(P.x, P.z, o.hl + 1.8); if (time() - noise() < 2 && far < 60) want = o.pace * 1.35;
-    o.wait = o.v < .4 ? (o.wait || 0) + dt : 0; if (o.wait > 2.5 && far < 30 && Math.random() < dt * .5) sound('horn', p, .35, o.big ? .7 : 1.1); if (o.wait > 9 && far > 30) { o.g.visible = false; o.e = null; o.wait = 0; return; }
-    o.v += clamp(want - o.v, -9 * dt, 3 * dt); const turn = clamp(a * 2.4, -1.4, 1.4) * Math.min(1, o.v / 3) * dt; o.yaw += turn; p.x += Math.sin(o.yaw) * o.v * dt; p.z += Math.cos(o.yaw) * o.v * dt; p.y += (city.height(p.x, p.z) - p.y) * ease(12, dt); o.roll += (-turn / dt * o.v * .006 - o.roll) * ease(5, dt); o.g.rotation.set(0, o.yaw, o.roll); o.g.visible = far < 220; if (o.driver) o.driver.root.visible = false;
+    if (!o.e) { spawn(o); return; } const p = o.g.position, far = Math.hypot(p.x - P.x, p.z - P.z); if (far > 185) return away(o);
+    // a point runs ahead on the lane and the car steers to it; at a red light the point waits on the stop line
+    const ahead = o.big ? 8 : o.kind === 'moto' ? 3.6 : 5.2, arm = o.e.stop?.[o.d], stop = arm ? arm.stop + o.hl : 1e9, red = arm && o.s <= stop && light(arm) > (o.v > 6 ? 1 : 0); let held = false, lane = side(o); for (let k = 0; k < 4; k++) { city.spot(o.e, o.d, o.s, lane, q); if (Math.hypot(q.x - p.x, q.z - p.z) > ahead) break; if (red && o.s + 1.2 > stop) { held = true; break; } o.s += 1.2; if (o.s > o.e.l) { o.s -= o.e.l; [o.e, o.d] = city.next(o.e, o.d, o.big); lane = side(o); if (Math.random() < .3) o.lane = Math.random(); break; } }
+    const gap = Math.hypot(q.x - p.x, q.z - p.z), a = wrap(Math.atan2(q.x - p.x, q.z - p.z) - o.yaw), sn = Math.sin(o.yaw), cs = Math.cos(o.yaw), hurry = time() - noise() < 2 && far < 60; let want = o.pace * (hurry ? 1.35 : 1) * (1 - Math.min(.74, Math.abs(a) * .9)), who = null; if (held) want = Math.min(want, Math.max(0, gap - o.hl - .4) * 1.1);
+    const stuck = o.wait > 5 && !held, see = (x, z, hl, hw, by) => { const dx = x - p.x, dz = z - p.z, f = dx * sn + dz * cs; if (f <= 0) return; const room = o.hl + hl; if (f > room + 1 + o.v * 1.15) return; const r = Math.abs(dx * cs - dz * sn); if (r < o.hw + hw + (o.kind === 'moto' ? .12 : .28)) { const w = Math.max(0, f - room - (o.kind === 'moto' ? .5 : .9)) * 1.15; if (w < want) { want = w; who = by; } } };
+    for (const b of cars) { if (b === o || !b.g.visible) continue; const bp = b.g.position; if (Math.abs(bp.x - p.x) > 22 || Math.abs(bp.z - p.z) > 22) continue; const c = Math.cos(b.yaw - o.yaw); if (b.city && (c < -.4 || stuck && c < .75)) continue; const k = Math.abs(c); see(bp.x, bp.z, b.hl * k + b.hw * (1 - k), b.hw * k + b.hl * (1 - k), b); }
+    if (P.y < 3) see(P.x, P.z, 1.2, .55, P); for (const w of folk.crossing) see(w.x, w.z, .9, .5, w);
+    // buses stop for people
+    if (o.halt > 0) { o.halt -= dt; if (o.halt < 6) want = 0; if (o.halt <= 0) o.halt = 0; } else if (/^bus/.test(o.kind) && !held && o.s > 15 && o.s < o.e.l - 45 && Math.random() < dt * .03) o.halt = rnd(9, 13);
+    const idle = o.v < .4; o.wait = idle && !held && !o.halt ? (o.wait || 0) + dt : 0; if (o.wait > 2.2 && far < 45 && time() > nextHorn && Math.random() < dt * (who === P ? 2 : .6)) { nextHorn = time() + rnd(.7, 2.5); sound('horn', p, who === P ? .8 : .4, o.big ? .62 : o.kind === 'moto' ? 1.35 : rnd(.95, 1.2)); } if (o.wait > 13 && (far > 35 && !seen(p.x, p.z, 4) || far > 110)) return away(o);
+    o.v += clamp(want - o.v, -10 * dt, (o.kind === 'moto' ? 4 : o.big ? 2 : 3) * dt); if (o.v < .02) o.v = 0; const turn = clamp(a * 2.4, -1.4, 1.4) * Math.min(1, o.v / 3) * dt; o.yaw += turn; p.x += sn * o.v * dt; p.z += cs * o.v * dt; if ((o.i + tick) % 3 === 0) o.gy = city.height(p.x, p.z); p.y += ((o.gy || 0) - p.y) * ease(12, dt); o.roll += ((o.kind === 'moto' ? turn * .055 : -turn * .006) / dt * o.v - o.roll) * ease(5, dt);
   }
-  // people
-  const place = (c, first) => { const l = city.roadsNear(P.x, P.z, 0, 90, 5); for (let i = 0; i < 12 && l.length; i++) { const e = l[Math.random() * l.length | 0], side = Math.random() < .5 ? 1 : -1, s = rnd(1, e.l - 1); city.spot(e, 1, s, side * (e.w / 2 + 1.25), q); const d = Math.hypot(q.x - P.x, q.z - P.z); if (d < 5 || d > 62 || !first && d < 26 && inView(q, 1) || !city.paved(q.x, q.z) || !city.free(q.x, q.z)) continue; c.e = e; c.o = side * (e.w / 2 + 1.25); c.s = s; c.d = Math.random() < .5 ? 1 : -1; c.h.reset(); c.h.place(q.x, .13, q.z, q.yaw); c.yaw = q.yaw; c.fear = c.stop = c.dead = 0; c.city = 'colombo'; return; } c.e = null; c.h.root.visible = false; };
-  const t = new THREE.Vector3();
-  function walk(c, dt) {
-    if (c.city !== 'colombo') { c.e = null; place(c, true); } if (!c.e) { if (Math.random() < dt * 2) place(c); return; } const h = c.h, p = h.root.position, d = Math.hypot(p.x - P.x, p.z - P.z), see = inView(p, 1.5); if (d > 85) return place(c); if (c.dead) { h.update(dt, 0, { skip:!see || d > 80 }); if (time() - c.dead > 14 && !see) place(c); return; }
-    let speed = c.pace; if (time() - noise() < .3 && d < 45) c.fear = Math.max(c.fear, rnd(5, 9)); if (c.fear > 0) { c.fear -= dt; speed = d < 12 ? 0 : 4.3; } else if (c.stop > 0) { c.stop -= dt; speed = 0; } else if (Math.random() < dt * .04) c.stop = rnd(2, 6); const scared = c.fear > 0 && !speed; h.want.duck = h.want.cover = scared ? 1 : 0; h.want.talk = c.stop > 0 && d < 12 ? .6 : 0;
-    c.speed += (speed - c.speed) * ease(5, dt); c.s += c.d * c.speed * dt; if (c.s < 0 || c.s > c.e.l) { c.d *= -1; c.s = clamp(c.s, 0, c.e.l); } city.spot(c.e, 1, clamp(c.s + c.d * 1.2, 0, c.e.l), c.o, q); const dx = q.x - p.x, dz = q.z - p.z, m = Math.hypot(dx, dz) || 1; if (c.speed > .05) { p.x += dx / m * c.speed * dt; p.z += dz / m * c.speed * dt; } t.copy(p); if (land.solid.push(p, .3, p.y, .52) && Math.hypot(p.x - t.x, p.z - t.z) > .2) { c.d *= -1; } const face = c.stop > 0 && d < 6 ? Math.atan2(P.x - p.x, P.z - p.z) : Math.atan2(dx, dz); c.yaw += clamp(wrap(face - c.yaw), -dt * 4, dt * 4); p.y += (land.ground(p.x, p.z, p.y) - p.y) * ease(10, dt); h.root.rotation.y = c.yaw; h.update(dt, c.speed, { far:d > 14, skip:!see || d > 70 });
+  let tick = 0, px = 1e9, pz = 1e9;
+  /** The same vehicles stand at the same kerbs every time you come by. */
+  function park() {
+    px = P.x; pz = P.z; let n = 0; const all = []; for (let x = -110; x <= 110; x += SQ) for (let z = -110; z <= 110; z += SQ) for (const p of squares.get(key(P.x + x, P.z + z)) || []) { const r = hash(p.e.n, p.s | 0); if (r > .34 || p.s < 14 || p.s > p.e.l - 16) continue; all.push([Math.hypot(p.x - P.x, p.z - P.z), p, r / .34]); } all.sort((a, b) => a[0] - b[0]);
+    for (const [, p, r] of all) { if (n >= parked.length) break; const big = p.e.w >= 9, R = hash(p.e.n + 5000, p.s | 0), kind = big ? R < .4 ? 'car' : R < .55 ? 'van' : R < .85 ? 'tuk' : 'moto' : R < .7 ? 'tuk' : 'moto', K = KINDS[kind], d = r < .5 ? 1 : -1; city.spot(p.e, d, d > 0 ? p.s : p.e.l - p.s, big ? p.e.w / 2 - K.hw - .12 : p.e.w / 2 + .1, q); if (!city.free(q.x, q.z) || !city.free(q.x + Math.sin(q.yaw) * 2, q.z + Math.cos(q.yaw) * 2) || p.e.stop && Object.values(p.e.stop).some(a => Math.hypot(a.x - q.x, a.z - q.z) < 14)) continue; let bad = false; for (const b of cars) if (b.g.visible && (b.parked ? parked.indexOf(b) < n : !b.city) && Math.hypot(b.g.position.x - q.x, b.g.position.z - q.z) < b.hl + K.hl + .6) { bad = true; break; } if (bad) continue; const o = parked[n++]; if (o.kind !== kind) Object.assign(o, KINDS[kind], { kind, big:false }); o.hex = paintOf(kind, hash(p.s | 0, p.e.n)); o.yaw = q.yaw + (R - .5) * .06; o.g.position.set(q.x, city.height(q.x, q.z), q.z); o.g.visible = true; o.crew = null; o.roll = kind === 'moto' ? -.13 : 0; }
+    for (; n < parked.length; n++) parked[n].g.visible = false;
   }
+  const show = o => { const p = o.g.position, d = Math.hypot(p.x - P.x, p.z - P.z); if (d < 235 && (d < 12 || seen(p.x, p.z, o.hl + 1))) fleet.add(o, d < 75, d < 28); };
+
+  /* ---------- people ---------- */
+  const open = (x, z) => { const k = city.kind(x - CX, z); return k !== 3 && k !== 9 && city.free(x, z); };
+  const region = {
+    count:150, reach:64, top:1.4, spot:city.spot, free:(x, z) => city.free(x, z) && city.kind(x - CX, z) !== 9,
+    /** Most walk along the roads, some across the open places. */
+    walk() {
+      if (Math.random() < .3) { const r = rnd(6, 58), a = rnd(0, 6.28), x = P.x + Math.sin(a) * r, z = P.z + Math.cos(a) * r, b = rnd(0, 6.28), l = rnd(9, 26); for (let t = 0; t <= 1; t += .2) if (!open(x + Math.sin(b) * l * t, z + Math.cos(b) * l * t)) return null; return { x, z, x2:x + Math.sin(b) * l, z2:z + Math.cos(b) * l, l }; }
+      const p = near(64); if (!p) return null; const o = (Math.random() < .5 ? 1 : -1) * (p.e.w / 2 + 1.25); city.spot(p.e, 1, p.s, o, q2); if (!city.paved(q2.x, q2.z)) return null; return { e:p.e, l:p.e.l, s:p.s, o, cross:p.e.w < 17 };
+    },
+    clear:a => !list.some(o => o.g.visible && o.v > 3 && Math.hypot(o.g.position.x - a.x, o.g.position.z - a.z) < 17),
+  };
   // the way to the goal, along the roads
   const nodes = new Map(); for (const e of city.edges) for (const [n, m] of [[e.a, e.b], [e.b, e.a]]) (nodes.get(n) || nodes.set(n, []).get(n)).push([m, e]); const at = new Map(); for (const e of city.edges) { at.set(e.a, e.p[0]); at.set(e.b, e.p[e.p.length - 1]); }
   /** The road next to a point: { e, i, x, z, s } with s the way along it from its start. */
@@ -44,6 +87,13 @@ export function createLife({ city, group, land, P, S, crowd, cars, tukAt, sound,
     if (n === null) return [...tail, here]; const out = [...tail, ...part(B, n === B.e.b)]; while (from.has(n)) { const [m, e] = from.get(n), p = e.b === n ? [...e.p].reverse() : e.p; for (const [x, z] of p) out.push([x + CX, z]); n = m; }
     return [...out, ...part(A, n === A.e.b).reverse(), here];
   }
-  let first = true;
-  return { list, route, step(dt) { if (first) { first = false; for (const o of list) spawn(o, true); } for (const o of list) drive(o, dt); for (const c of crowd) walk(c, dt); void hurt; void onEvent; void S; }, fresh() { first = true; for (const o of list) { o.e = null; o.g.visible = false; } }, hide() { for (const o of list) { o.g.visible = false; o.e = null; } first = true; } };
+  let first = true; const hide = () => { for (const o of [...list, ...parked]) { o.g.visible = false; o.e = null; } first = true; px = 1e9; sig.visible = false; };
+  return {
+    list, parked, region, route, J, light,
+    step(dt) {
+      tick++; if (first) { first = false; sig.visible = true; park(); for (const o of list) spawn(o, true); } if (Math.hypot(P.x - px, P.z - pz) > 16) park(); const n = weak() ? list.length * .6 | 0 : list.length;
+      for (let i = 0; i < list.length; i++) { const o = list[i]; if (i < n) drive(o, dt); else if (o.e) away(o); if (o.g.visible) show(o); } for (const o of parked) if (o.g.visible) show(o); signals(); void S;
+      if (time() > nextHorn) { nextHorn = time() + rnd(2, 6); const o = list[Math.random() * list.length | 0]; if (o.g.visible) sound('horn', o.g.position, .5, o.big ? .62 : o.kind === 'moto' ? 1.35 : rnd(.92, 1.25)); }
+    }, fresh:hide, hide,
+  };
 }

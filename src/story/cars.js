@@ -23,7 +23,7 @@ function bus(S) {
   // half the outline from the front: [half width, height, how far the nose leans back]
   const prof = [[541, 1560, 0], [541, 1390, 0], [541, 962, 0], [524, 950, .01], [514, 570, .07], [525, 548, .08], [514, 490, .08], [482, 440, .08], [425, 412, .09], [250, 393, .1], [0, 385, .1]].map(([x, y, b]) => [x * m, (1700 - y) * m, b]), nose = Z(2412), tail = Z(166);
   for (const s of [1, -1]) {
-    const ring = z => prof.map(([x, y, b]) => { const q = z > 0 ? nose - b : tail; return [x * s, y, q, side(q), Math.max(5, up(y))]; }), mid = [ring(-1), ring(1)]; S.skin(mid, s < 0);
+    const ring = z => prof.map(([x, y, b]) => { const q = z > 0 ? nose - b : tail; return [x * s, y, q, side(q), Math.max(26, up(y))]; }), mid = [ring(-1), ring(1)]; S.skin(mid, s < 0);
     const cap = (front) => prof.map(([x, y, b]) => { const z = front ? nose - b : tail; return [[0, y, z, front ? 1654 : 1484, front ? up(y) / 418 * 600 : 610 + up(y) / 418 * 360], [x * s, y, z, front ? 1654 + x * s / (1096 * m) * 500 : 1484 - x * s / (1096 * m) * 300, front ? up(y) / 418 * 600 : 610 + up(y) / 418 * 360]]; });
     S.skin(cap(true), s < 0); S.skin(cap(false), s > 0);
     for (const x of [800, 2040]) S.wheel(s * 541 * m + s * .012, 115 * m, Z(x), 114 * m, .3, [1976, 68, 66]);

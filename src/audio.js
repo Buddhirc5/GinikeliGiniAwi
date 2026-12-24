@@ -197,15 +197,20 @@ export function createAudio() {
       }
       const [low, more, cut, loud] = { tuk:[24, 46, 420, .1], scooter:[38, 78, 620, .075], jeep:[19, 40, 300, .13], bus:[13, 24, 210, .15], plane:[36, 40, 380, .15], train:[9, 17, 170, .24] }[kind] || [24, 46, 420, .1], r = low + speed * more; motor.a.frequency.setTargetAtTime(r * 2, t, .08); motor.b.frequency.setTargetAtTime(r, t, .08); motor.f.frequency.setTargetAtTime(cut + speed * cut * 3.5, t, .1); motor.g.gain.setTargetAtTime(loud * (1 + speed), t, .1);
     },
-    /** Air around you: wind always, birds and insects in the trees. wild 0..1, wind 0..1. null stops it. */
-    air(wild, wind = .4) {
-      if (!ready() || wild == null) { if (air) { const m = air, t = ctx.currentTime; air = null; m.g.gain.setTargetAtTime(0, t, .2); m.n.stop(t + 1.2); m.i.stop(t + 1.2); } return; }
+    /** Air around you: wind always, birds and insects in the trees, far engines and voices in town. wild, wind, busy 0..1. null stops it. */
+    air(wild, wind = .4, busy = 0) {
+      if (!ready() || wild == null) { if (air) { const m = air, t = ctx.currentTime; air = null; m.g.gain.setTargetAtTime(0, t, .2); m.n.stop(t + 1.2); m.i.stop(t + 1.2); m.h.stop(t + 1.2); m.c.stop(t + 1.2); } return; }
       const t = ctx.currentTime; if (!air) {
         const n = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), w = ctx.createGain(), i = ctx.createBufferSource(), ig = ctx.createGain(); n.buffer = buffer('noise', () => make(1.5, () => rnd())); n.loop = true; n.playbackRate.value = .6; f.type = 'lowpass'; f.frequency.value = 380; g.gain.value = 1; w.gain.value = 0; ig.gain.value = 0;
         i.buffer = buffer('insects', () => { const o = tone(4350), p = tone(4720); return make(2.4, t => (o(t) * Math.max(0, Math.sin(t * 6.2832 * 27.5)) + p(t) * .7 * Math.max(0, Math.sin(t * 6.2832 * 35))) * (.55 + .45 * Math.sin(t * 6.2832 / 2.4 * 2)), .5); }); i.loop = true;
-        n.connect(f); f.connect(w); w.connect(g); i.connect(ig); ig.connect(g); g.connect(sfx); n.start(); i.start(); air = { n, i, f, w, ig, g, next:t + 1 };
+        n.connect(f); f.connect(w); w.connect(g); i.connect(ig); ig.connect(g); g.connect(sfx); n.start(); i.start();
+        // the hum of many engines, and a crowd: a few low voices that come and go
+        const h = ctx.createBufferSource(), hg = ctx.createGain(), c = ctx.createBufferSource(), cg = ctx.createGain(); hg.gain.value = cg.gain.value = 0;
+        h.buffer = buffer('hum', () => { const l = low(), m = low(); return make(3, t => { let s = 0; for (const [q, a] of [[54, 1], [81, .7], [67.2, .8], [108.4, .4]]) s += a * Math.sin(6.2832 * (q * t + .6 * Math.sin(6.2832 * .2 * t * (q > 60 ? 2 : 1)))) * (.6 + .4 * Math.sin(6.2832 * t * .4 + q)); return s * .3 + l(m(rnd(), .09), .09) * 2.6; }, .5); }); h.loop = true;
+        c.buffer = buffer('voices', () => { const v = Array.from({ length:6 }, (_, k) => ({ p:104 + k * 17.4, o:k * 2.1, f:380 + k * 130, l:low(), r:3 + k % 4 })); return make(3, t => { let s = 0; for (const q of v) { const on = Math.max(0, Math.sin(6.2832 * t * q.r / 6 * 3 + q.o)) * Math.max(0, Math.sin(6.2832 * t * (1 + q.r % 3) / 6 + q.o * 1.7)), x = (t * q.p * (1 + .03 * Math.sin(6.2832 * t * q.r / 3)) + q.o) % 1; s += q.l((x < .3 ? 1 - x * 3 : 0) * Math.sin(6.2832 * q.f * t), .25) * on; } return s; }, .5); }); c.loop = true;
+        h.connect(hg); hg.connect(g); c.connect(cg); cg.connect(g); h.start(); c.start(); air = { n, i, f, w, ig, g, h, hg, c, cg, next:t + 1 };
       }
-      air.w.gain.setTargetAtTime(.05 + wind * .1, t, .5); air.f.frequency.setTargetAtTime(260 + wind * 420, t, .6); air.ig.gain.setTargetAtTime(.022 * wild, t, 1);
+      air.w.gain.setTargetAtTime(.05 + wind * .1, t, .5); air.f.frequency.setTargetAtTime(260 + wind * 420, t, .6); air.ig.gain.setTargetAtTime(.022 * wild, t, 1); air.hg.gain.setTargetAtTime(.13 * busy, t, .8); air.cg.gain.setTargetAtTime(.055 * busy, t, .8);
       if (t > air.next) { air.next = t + 1.2 + Math.random() * (6 - 4 * wild); const k = Math.random() * 3 | 0; emit(buffer(`bird${k}`, () => { const o = tone(1); return make(.7, t => { const n = [4, 2, 6][k], u = t / .7 * n, s = u % 1; return s < .62 ? o(t, [2900, 1750, 3600][k] + [900, 420, -700][k] * Math.sin(s * 5) + (Math.floor(u) % 2) * 180) * Math.sin(s / .62 * Math.PI) : 0; }, .5); }), { volume:.05 + .07 * wild, pan:Math.random() * 1.6 - .8, rate:.9 + Math.random() * .25 }); }
     },
     get on() { return on; },
