@@ -12,39 +12,56 @@ export const HOME0 = [-26, 176, PI / 2];
 export function createAir(k) {
   const { P, S, land, camera, motion, audio, hud, fx, sound, hurt, explode, group, onEvent, me, look } = k, solid = land.solid, a = V(), b = V(), e = V(), q = new THREE.Quaternion(), m4 = new THREE.Matrix4();
   const made = makePlane(), g = new THREE.Group(); g.rotation.order = 'YXZ'; g.add(land.lit(made.mesh)); group.add(g);
-  const plane = { ...made, kind:'plane', label:'Fly', g, yaw:0, pitch:0, roll:0, v:0, vy:0, thr:0, spin:0, fly:false, lost:false, gone:0, driver:me, steer:0, seat:[-.1, .66, .27], best:0 };
+  const plane = { ...made, kind:'plane', label:'Fly', g, yaw:0, pitch:0, roll:0, v:0, vy:0, thr:0, spin:0, fly:false, lost:false, gone:0, driver:me, steer:0, seat:[-.1, .66, .27], best:0, q:{ push:7.2, brake:5, lift:16.5, slow:15, pull:9, drag:.0078, agile:1.45, eye:1.9, far:9.6, hit:[[2.2, 0, .8, .1], [-3, 0, .5, .9], [.4, 4.6, .4, 2], [.4, -4.6, .4, 2]], tips:[[0, 1.3, 2.6], [0, 1.4, -3.4], [4.9, 2.3, .4], [-4.9, 2.3, .4], [0, 1, 0]] } }, all = [plane];
   const chute = makeChute(); group.add(land.lit(chute.mesh)); chute.mesh.rotation.order = 'YXZ'; const pack = land.lit(makePack()); group.add(pack); pack.visible = false; let old = 0, told = 0;
   const floor = (x, z, y) => Math.max(land.height(x, z), solid.top(x, z, y)), wet = (x, z, y) => water(x, z) > Math.max(land.height(x, z), y === undefined ? -99 : solid.top(x, z, y)) + .15;
 
-  function home() { const HOME = P.x > FAR && city.city ? city.city.green : HOME0; Object.assign(plane, { yaw:HOME[2], pitch:0, roll:0, v:0, vy:0, thr:0, fly:false, lost:false, gone:0, steer:0 }); g.position.set(HOME[0], 0, HOME[1]); g.rotation.set(0, HOME[2], 0); g.visible = true; made.blur.visible = false; made.prop.visible = true; }
-  /** The end of the plane: fire, smoke, and a new one on the strip a little later. */
-  function wreck() { const p = g.position, mine = S.drive === plane; g.visible = false; plane.gone = 14; plane.lost = plane.fly = false; plane.v = plane.thr = 0; explode(p.clone().setY(p.y + 1), 9); fx.explosion(a.copy(p).add(b.set(2, 1.5, 1)), 1.6); if (mine) { P.set(p.x, Math.max(p.y, floor(p.x, p.z, p.y + 1)), p.z); k.lose('The plane is broken. Pull up earlier next time.'); } }
-  function ditch() { const p = g.position; sound('splash', p, 1.6, .7); ring(p.x, p.z, 5); ring(p.x + 1, p.z, 3); if (S.drive === plane) { k.leave(); P.set(p.x, water(p.x, p.z) - 1.2, p.z); onEvent({ type:'note', text:'The plane is in the water. Swim!' }); } g.visible = false; plane.gone = 14; plane.lost = plane.fly = false; }
+  function home(t) { const HOME = t.home || (P.x > FAR && city.city ? city.city.green : HOME0); Object.assign(t, { yaw:HOME[2], pitch:0, roll:0, v:0, vy:0, thr:0, fly:false, lost:false, gone:0, steer:0 }); t.g.position.set(HOME[0], 0, HOME[1]); t.g.rotation.set(0, HOME[2], 0); t.g.visible = true; if (t.blur) { t.blur.visible = false; t.prop.visible = true; } if (t.gear) t.gear.visible = true; }
+  /** The end of a plane: fire, smoke, and a new one on the strip a little later. */
+  function wreck(t) { const p = t.g.position, mine = S.drive === t; t.g.visible = false; t.gone = 14; t.lost = t.fly = false; t.v = t.thr = 0; explode(p.clone().setY(p.y + 1), 9); fx.explosion(a.copy(p).add(b.set(2, 1.5, 1)), 1.6); if (mine) { P.set(p.x, Math.max(p.y, floor(p.x, p.z, p.y + 1)), p.z); k.lose('The plane is broken. Pull up earlier next time.'); } }
+  function ditch(t) { const p = t.g.position; sound('splash', p, 1.6, .7); ring(p.x, p.z, 5); ring(p.x + 1, p.z, 3); if (S.drive === t) { k.leave(); P.set(p.x, water(p.x, p.z) - 1.2, p.z); onEvent({ type:'note', text:'The plane is in the water. Swim!' }); } t.g.visible = false; t.gone = 14; t.lost = t.fly = false; }
 
-  /* ---------- the plane ---------- */
+  /* ---------- planes ---------- */
   function fly(t, dt, mine) {
-    const p = g.position, mx = mine ? S.mx : plane.lost ? .22 : 0, my = mine ? S.my : plane.lost ? -.25 : 0, up = mine && S.up, dn = mine && S.dn, s0 = plane.yaw;
-    if (!plane.fly) {                                                 // wheels on the ground
-      const gas = up || my > .3, stop = dn || my < -.3; plane.thr = clamp(plane.thr + (gas ? .75 : stop ? -2 : mine ? 0 : -1) * dt, 0, 1); const v = plane.v; plane.v = Math.max(0, v + (plane.thr * 7.2 - .11 * v - (plane.thr < .06 ? 3.6 : .2) - (stop ? 5 : 0)) * dt);
-      plane.steer += (mx - plane.steer) * ease(5, dt); plane.yaw -= plane.steer * Math.min(1, v / 3) * 1.15 / (1 + v * .055) * dt; const sx = Math.sin(plane.yaw), cz = Math.cos(plane.yaw); p.x += sx * plane.v * dt; p.z += cz * plane.v * dt; let bump = 0;
-      for (const [f, side, r, y] of [[2.2, 0, .8, .1], [-3, 0, .5, .9], [.4, 4.6, .4, 2], [.4, -4.6, .4, 2]]) { a.set(p.x + sx * f + cz * side, p.y, p.z + cz * f - sx * side); const x = a.x, z = a.z; if (solid.push(a, r, p.y + y)) { p.x += a.x - x; p.z += a.z - z; bump = 1; } }
-      if (bump) { if (v > 9) return wreck(); if (v > 3) sound('crash', p, .6); plane.v *= .4; }
-      const f0 = floor(p.x + sx * 2.4, p.z + cz * 2.4, p.y + .3), f1 = floor(p.x, p.z, p.y + .3), y = Math.max(f1, (f0 + f1) / 2); if (p.y - y > .6 && plane.v > 6) { plane.fly = true; plane.vy = 0; } else p.y += (y - p.y) * ease(10, dt);
-      if (wet(p.x, p.z) && p.y < water(p.x, p.z) - .3) return ditch(); plane.pitch += (Math.atan2(f0 - f1, 2.4) * .8 + (my > .2 && v > 12 ? .09 : 0) - plane.pitch) * ease(4, dt); plane.roll += (plane.steer * v * .004 - plane.roll) * ease(6, dt); g.rotation.set(-plane.pitch + Math.sin(k.T * 31) * .002 * Math.min(1, v / 5), plane.yaw, plane.roll + Math.sin(k.T * 27) * .0025 * Math.min(1, v / 5));
-      if (plane.v > 16.5 && (my > .25 || up || plane.v > 23)) { plane.fly = true; plane.vy = 1.5; plane.pitch = Math.max(plane.pitch, .1); if (mine) onEvent({ type:'fly' }); }
+    if (t.craft === 'heli') return hover(t, dt, mine); const K = t.q;
+    const p = t.g.position, mx = mine ? S.mx : t.lost ? .22 : 0, my = mine ? S.my : t.lost ? -.25 : 0, up = mine && S.up, dn = mine && S.dn, s0 = t.yaw;
+    if (!t.fly) {                                                 // wheels on the ground
+      const gas = up || my > .3, stop = dn || my < -.3; t.thr = clamp(t.thr + (gas ? .75 : stop ? -2 : mine ? 0 : -1) * dt, 0, 1); const v = t.v; t.v = Math.max(0, v + (t.thr * K.push - .11 * v - (t.thr < .06 ? 3.6 : .2) - (stop ? K.brake : 0)) * dt);
+      t.steer += (mx - t.steer) * ease(5, dt); t.yaw -= t.steer * Math.min(1, v / 3) * 1.15 / (1 + v * .055) * dt; const sx = Math.sin(t.yaw), cz = Math.cos(t.yaw); p.x += sx * t.v * dt; p.z += cz * t.v * dt; let bump = 0;
+      for (const [f, side, r, y] of K.hit) { a.set(p.x + sx * f + cz * side, p.y, p.z + cz * f - sx * side); const x = a.x, z = a.z; if (solid.push(a, r, p.y + y)) { p.x += a.x - x; p.z += a.z - z; bump = 1; } }
+      if (bump) { if (v > 9) return wreck(t); if (v > 3) sound('crash', p, .6); t.v *= .4; }
+      const f0 = floor(p.x + sx * 2.4, p.z + cz * 2.4, p.y + .3), f1 = floor(p.x, p.z, p.y + .3), y = Math.max(f1, (f0 + f1) / 2); if (p.y - y > .6 && t.v > 6) { t.fly = true; t.vy = 0; } else p.y += (y - p.y) * ease(10, dt);
+      if (wet(p.x, p.z) && p.y < water(p.x, p.z) - .3) return ditch(t); t.pitch += (Math.atan2(f0 - f1, 2.4) * .8 + (my > .2 && v > 12 ? .09 : 0) - t.pitch) * ease(4, dt); t.roll += (t.steer * v * .004 - t.roll) * ease(6, dt); t.g.rotation.set(-t.pitch + Math.sin(k.T * 31) * .002 * Math.min(1, v / 5), t.yaw, t.roll + Math.sin(k.T * 27) * .0025 * Math.min(1, v / 5));
+      if (t.v > K.lift && (my > .25 || up || t.v > K.lift * 1.4)) { t.fly = true; t.vy = 1.5; t.pitch = Math.max(t.pitch, .1); if (mine) onEvent({ type:'fly' }); }
     } else {
-      plane.thr = clamp(plane.thr + (up ? .6 : dn ? -.6 : 0) * dt, plane.lost ? 0 : .12, 1); if (plane.lost) plane.thr = .35; const v = plane.v, inCity = p.x > FAR, out = outside(p.x, p.z, inCity ? 140 : 60); let rx = mx * .95, py = my * .5;
-      if (out) { const w = wrap(Math.atan2((inCity ? CX : 0) - p.x, (inCity ? 0 : 60) - p.z) - plane.yaw); rx = clamp(-w * 1.4, -.9, .9); if (mine && k.T > told) { told = k.T + 9; onEvent({ type:'note', text:inCity ? 'Turning back to the city' : 'Turning back to the town' }); } }
-      if (v < 15) py -= (15 - v) * .085; { const top = inCity ? 330 : 135; if (p.y > top) py = Math.min(py, (top + 20 - p.y) * .02); }
-      plane.pitch += (py - plane.pitch) * ease(2.7, dt); plane.roll += (rx - plane.roll) * ease(3, dt); plane.v = Math.max(5, v + (plane.thr * 9 - .0078 * v * v - 9.8 * Math.sin(plane.pitch) * .5) * dt); plane.yaw -= Math.tan(plane.roll) * 9.8 / Math.max(plane.v, 14) * 1.45 * dt;
-      const c = Math.cos(plane.pitch), sx = Math.sin(plane.yaw), cz = Math.cos(plane.yaw); plane.vy += (plane.v * Math.sin(plane.pitch) - Math.max(0, 15 - plane.v) * .6 - plane.vy) * ease(5, dt); p.x += sx * c * plane.v * dt; p.z += cz * c * plane.v * dt; p.y += plane.vy * dt; const shake = Math.sin(k.T * 2.3) * .006 + Math.sin(k.T * 5.1) * .003; g.rotation.set(-plane.pitch + shake, plane.yaw, plane.roll + shake * 1.3); g.updateMatrixWorld();
-      for (const [x, y, z] of [[0, 1.3, 2.6], [0, 1.4, -3.4], [4.9, 2.3, .4], [-4.9, 2.3, .4], [0, 1, 0]]) { a.set(x, y, z).applyMatrix4(g.matrixWorld); if (solid.at(a.x, a.y, a.z, .15) || a.y < land.height(a.x, a.z) - .1 && y > 1.05) return wreck(); }
-      const f = floor(p.x, p.z, p.y + 1); if (wet(p.x, p.z, p.y + 1)) { if (p.y < water(p.x, p.z) - .2) return ditch(); } else if (p.y <= f) { if (plane.lost || plane.vy < -6 || Math.abs(plane.roll) > .55 || plane.pitch < -.32) return wreck(); p.y = f; plane.fly = false; plane.thr = 0; sound('land', p, 1.2, .8); fx.dust(p.x, p.y, p.z, 2.4, 0xb9b0a0, .4); if (mine) onEvent({ type:'landed', v:plane.v }); }
+      t.thr = clamp(t.thr + (up ? .6 : dn ? -.6 : 0) * dt, t.lost ? 0 : .12, 1); if (t.lost) t.thr = .35; const v = t.v, inCity = p.x > FAR, out = outside(p.x, p.z, inCity ? 140 : 60); let rx = mx * .95, py = my * .5;
+      if (out) { const w = wrap(Math.atan2((inCity ? CX : 0) - p.x, (inCity ? 0 : 60) - p.z) - t.yaw); rx = clamp(-w * 1.4, -.9, .9); if (mine && k.T > told) { told = k.T + 9; onEvent({ type:'note', text:inCity ? 'Turning back to the city' : 'Turning back to the town' }); } }
+      if (v < K.slow) py -= (K.slow - v) * .085; { const top = inCity ? 330 : 135; if (p.y > top) py = Math.min(py, (top + 20 - p.y) * .02); }
+      t.pitch += (py - t.pitch) * ease(2.7, dt); t.roll += (rx - t.roll) * ease(3, dt); t.v = Math.max(5, v + (t.thr * K.pull - K.drag * v * v - 9.8 * Math.sin(t.pitch) * .5) * dt); t.yaw -= Math.tan(t.roll) * 9.8 / Math.max(t.v, 14) * K.agile * dt;
+      const c = Math.cos(t.pitch), sx = Math.sin(t.yaw), cz = Math.cos(t.yaw); t.vy += (t.v * Math.sin(t.pitch) - Math.max(0, K.slow - t.v) * .6 - t.vy) * ease(5, dt); p.x += sx * c * t.v * dt; p.z += cz * c * t.v * dt; p.y += t.vy * dt; const shake = Math.sin(k.T * 2.3) * .006 + Math.sin(k.T * 5.1) * .003; t.g.rotation.set(-t.pitch + shake, t.yaw, t.roll + shake * 1.3); t.g.updateMatrixWorld();
+      for (const [x, y, z] of K.tips) { a.set(x, y, z).applyMatrix4(t.g.matrixWorld); if (solid.at(a.x, a.y, a.z, .15) || a.y < land.height(a.x, a.z) - .1 && y > 1.05) return wreck(t); }
+      const f = floor(p.x, p.z, p.y + 1); if (wet(p.x, p.z, p.y + 1)) { if (p.y < water(p.x, p.z) - .2) return ditch(t); } else if (p.y <= f) { if (t.lost || t.vy < -6 || Math.abs(t.roll) > .55 || t.pitch < -.32) return wreck(t); p.y = f; t.fly = false; t.thr = 0; sound('land', p, 1.2, .8); fx.dust(p.x, p.y, p.z, 2.4, 0xb9b0a0, .4); if (mine) onEvent({ type:'landed', v:t.v }); }
     }
-    plane.spin += dt * (plane.thr * 46 + (mine ? 13 : 0)); made.prop.rotation.z = plane.spin; const fast = plane.thr > .12 || plane.fly; made.blur.visible = fast; made.prop.children[0].visible = true; made.prop.rotation.z = plane.spin;
-    if (!mine) return; P.copy(p); S.speed = plane.v; const turn = wrap(plane.yaw - s0); motion.nudge(turn, 0); audio.engine(.12 + plane.thr * .75 + clamp(plane.v / 90, 0, .3), 'plane');
-    pose(plane, dt); camAt(e.set(p.x, p.y + 1.9 + Math.min(1, plane.v / 20) * .5, p.z), 9.6 + plane.v * .05, dt, plane.yaw, plane.pitch * .55 - (plane.fly ? .15 : .2), plane.v > 2 ? 1.1 : 9);
-    hud.gauge(plane.v * 3.6, p.y - Math.max(land.height(p.x, p.z), water(p.x, p.z)), plane.thr);
+    if (t.prop) { t.spin += dt * (t.thr * 46 + (mine ? 13 : 0)); t.prop.rotation.z = t.spin; t.blur.visible = t.thr > .12 || t.fly; } if (t.gear) t.gear.visible = !t.fly || p.y - land.height(p.x, p.z) < 11; if (t.flame) { t.flame.visible = t.thr > .25; t.flame.scale.set(1, 1, t.thr * (.85 + .15 * Math.sin(k.T * 61))); }
+    if (!mine) return; P.copy(p); S.speed = t.v; const turn = wrap(t.yaw - s0); motion.nudge(turn, 0); audio.engine(.12 + t.thr * .75 + clamp(t.v / 90, 0, .3), t.snd || 'plane');
+    if (t.seat) pose(t, dt); else me.root.visible = false; camAt(e.set(p.x, p.y + K.eye + Math.min(1, t.v / 20) * .5, p.z), K.far + t.v * .05, dt, t.yaw, t.pitch * .55 - (t.fly ? .15 : .2), t.v > 2 ? 1.1 : 9);
+    hud.gauge(t.v * 3.6, p.y - Math.max(land.height(p.x, p.z), water(p.x, p.z)), t.thr);
+  }
+  /** The helicopter: arrows go up and down, the stick leans it, it stands still in the air when you let go. */
+  function hover(t, dt, mine) {
+    const p = t.g.position, mx = mine ? S.mx : t.lost ? 1 : 0, my = mine ? S.my : 0, up = mine && S.up, dn = mine && S.dn, s0 = t.yaw, inCity = p.x > FAR; t.thr = clamp(t.thr + (mine ? .55 : t.fly ? -.25 : -.3) * dt, 0, 1);
+    if (!t.fly) { if (Math.abs(t.v) < .02) t.v = 0; const f = floor(p.x, p.z, p.y + .5); p.y += (f - p.y) * ease(10, dt); t.v *= Math.exp(-dt * 4); t.pitch *= Math.exp(-dt * 5); t.roll *= Math.exp(-dt * 5); if (up && t.thr > .8) { t.fly = true; t.vy = 1; if (mine) onEvent({ type:'fly' }); } }
+    else {
+      const top = inCity ? 330 : 135, out = outside(p.x, p.z, inCity ? 110 : 40), f = floor(p.x, p.z, p.y + 1), alt = p.y - f, low = clamp(alt / 5, .15, 1), want = t.lost ? -14 : up ? 8.5 : dn ? -Math.min(8, 1.6 + alt * .5) : 0; t.vy += (want - t.vy) * ease(t.lost ? .8 : 2.2, dt); if (p.y > top) t.vy = Math.min(t.vy, (top - p.y) * .4);
+      let go = my * (my > 0 ? 34 : 12) * low, rx = mx; if (out) { const w = wrap(Math.atan2((inCity ? CX : 0) - p.x, (inCity ? 0 : 60) - p.z) - t.yaw); rx = clamp(-w * 1.4, -1, 1); go = Math.abs(w) > 1 ? 5 : 16; if (mine && k.T > told) { told = k.T + 9; onEvent({ type:'note', text:inCity ? 'Turning back to the city' : 'Turning back to the town' }); } }
+      const a0 = (go - t.v) * ease(.9, dt); t.v += a0; t.steer += (rx - t.steer) * ease(3.2, dt); t.yaw -= t.steer * (t.lost ? 4 : 1.25) * dt; t.pitch += (-clamp(a0 / dt * .035 + t.v * .0045, -.34, .34) - t.pitch) * ease(3, dt); t.roll += (t.steer * (.06 + Math.abs(t.v) * .013) - t.roll) * ease(3, dt);
+      const sx = Math.sin(t.yaw), cz = Math.cos(t.yaw), sp = Math.hypot(t.v, t.vy); p.x += sx * t.v * dt; p.z += cz * t.v * dt; p.y += t.vy * dt;
+      for (const [f1, side, r, y] of t.q.hit) { a.set(p.x + sx * f1 + cz * side, p.y, p.z + cz * f1 - sx * side); const x = a.x, z = a.z; if (solid.push(a, r, p.y + y)) { if (Math.abs(t.v) > 11 || t.lost) return wreck(t); p.x += a.x - x; p.z += a.z - z; if (sp > 3) sound('crash', p, .4); t.v *= -.3; } }
+      if (wet(p.x, p.z, p.y + 1)) { if (p.y < water(p.x, p.z) - .1) return ditch(t); } else { const g1 = floor(p.x, p.z, p.y + 1); if (p.y <= g1) { if (t.vy < -10 || Math.abs(t.v) > 17) return wreck(t); p.y = g1; t.fly = false; t.vy = 0; sound('land', p, 1, .8); if (mine) onEvent({ type:'landed', v:t.v }); } else if (alt < 9 && Math.random() < dt * 14 * t.thr) { const r = Math.random() * 6.28; fx.dust(p.x + Math.sin(r) * 5, g1 + .2, p.z + Math.cos(r) * 5, 2.2, 0xb9a98a, .22); } }
+    }
+    t.g.rotation.set(-t.pitch + Math.sin(k.T * 33) * .002 * t.thr, t.yaw, t.roll + Math.sin(k.T * 29) * .002 * t.thr); t.spin += dt * t.thr * 34; if (t.rotor) { t.rotor.rotation.y = t.spin; t.tail.rotation.x = t.spin * 2.3; t.disc.visible = t.thr > .55; }
+    if (!mine) return; P.copy(p); S.speed = Math.abs(t.v); motion.nudge(wrap(t.yaw - s0), 0); audio.engine(t.thr * (.55 + clamp((Math.abs(t.v) + Math.abs(t.vy)) / 60, 0, .45)), 'heli'); if (t.seat) pose(t, dt); else me.root.visible = false;
+    camAt(e.set(p.x, p.y + t.q.eye, p.z), t.q.far + Math.abs(t.v) * .08, dt, t.yaw, -.2, t.v > 3 ? 1.3 : 9); hud.gauge(Math.abs(t.v) * 3.6, p.y - Math.max(land.height(p.x, p.z), water(p.x, p.z)), t.thr);
   }
   /** Puts the driver on the seat, whatever way the machine leans. */
   function pose(t, dt) { const h = me, r = h.root; h.want.sit = h.want.wheel = 1; h.want.fall = h.want.hang = 0; r.rotation.order = 'YXZ'; r.rotation.copy(t.g.rotation); r.position.set(t.seat[2], t.seat[1], t.seat[0]).applyEuler(t.g.rotation).add(t.g.position); h.update(dt, 0, { far:false, skip:false }); }
@@ -84,17 +101,31 @@ export function createAir(k) {
   const RN = 14, rings = new THREE.InstancedMesh(new THREE.RingGeometry(.86, 1, 28).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color:0xdfeaf0, transparent:true, opacity:.34, depthWrite:false }), RN), rs = [...Array(RN)].map(() => ({ t:9, x:0, z:0, s:1, y:0 })); rings.frustumCulled = false; rings.renderOrder = 4; group.add(rings); let ri = 0;
   function ring(x, z, s = 1) { const r = rs[ri++ % RN], y = water(x, z); if (y < -50) return; r.t = 0; r.x = x; r.z = z; r.s = s; r.y = y + .03; }
 
-  home();
+  /* ---------- rockets of the fighter ---------- */
+  const shell = new THREE.CylinderGeometry(.05, .09, 1.5, 8).rotateX(PI / 2), steel = new THREE.MeshStandardMaterial({ color:0xd9dcd8, metalness:.5, roughness:.4 }), shots = [...Array(6)].map(() => { const m = new THREE.Mesh(shell, steel); m.visible = false; group.add(m); return { m, v:V(), t:0 }; }); let wing = 1, again = 0;
+  function rocket() {
+    const t = S.drive; if (!t?.rockets || !t.fly || k.T < again || S.dead) return false; const s = shots.find(o => o.t <= 0); if (!s) return false; again = k.T + .38; wing *= -1;
+    s.t = 3.2; s.v.set(0, -.035, 1).applyEuler(t.g.rotation).multiplyScalar(t.v + 105); s.m.position.set(wing * 2.7, 1.5, 1.5).applyEuler(t.g.rotation).add(t.g.position); s.m.rotation.copy(t.g.rotation); s.m.visible = true; audio.play('throw', { volume:.9, rate:.7 }); audio.play('boom', { volume:.22, rate:2.1 }); return true;
+  }
+  function rocketStep(dt) {
+    for (const s of shots) if (s.t > 0) { const p = s.m.position, l = s.v.length() * dt; s.t -= dt; a.copy(s.v).normalize(); const r = solid.ray(p, a, l + .3), hit = r < l + .25; p.addScaledVector(a, hit ? Math.max(0, r - .4) : l); if (Math.random() < dt * 50) fx.dust(p.x, p.y, p.z, 1.1, 0xe8e4dc, .3); const sea = water(p.x, p.z), f = Math.max(land.height(p.x, p.z), sea); if (hit || p.y < f || s.t <= 0) { s.t = 0; s.m.visible = false; if (p.y < f) p.y = f + .3; if (k.quiet(p.x, p.z)) continue; if (sea > land.height(p.x, p.z) && p.y < sea + 1) { ring(p.x, p.z, 7); sound('splash', p, 1.8, .6); } explode(p, 8); } }
+  }
+
+  home(plane);
   return {
-    plane, chute, home, fly, drift, fall, pull, pose, camAt, ring, floor, wet, wreck,
+    plane, all, chute, home, fly, rocket,
+    /** One more machine that flies. */
+    add(t) { t.g.rotation.order = 'YXZ'; Object.assign(t, { kind:'plane', yaw:0, pitch:0, roll:0, v:0, vy:0, thr:0, spin:0, fly:false, lost:false, gone:0, driver:me, steer:0, best:0 }); all.push(t); home(t); return t; },
+    drift, fall, pull, pose, camAt, ring, floor, wet, wreck,
     /** Every frame, whoever flies. */
     update(dt) {
-      if (plane.gone > 0 && (plane.gone -= dt) <= 0) home(); else if (!plane.gone && S.drive !== plane && (plane.fly || plane.v > 0)) fly(plane, dt, false);
+      rocketStep(dt);
+      for (const t of all) if (t.gone > 0) { if ((t.gone -= dt) <= 0) home(t); } else if (S.drive !== t && (t.fly || t.v > 0 || t.thr > 0)) fly(t, dt, false);
       if (old > 0) { old -= dt; const m = chute.mesh, t = clamp((5 - old) / 1.1, 0, 1), f = floor(m.position.x, m.position.z, m.position.y); m.position.y += (Math.max(f, water(m.position.x, m.position.z)) + .25 - m.position.y) * ease(2.6, dt); chute.top.scale.y = lerp(1, .12, t); m.rotation.x += (-.12 - m.rotation.x) * ease(2, dt); if (old <= 0) m.visible = false; else if (old < .6) m.scale.setScalar(old / .6); }
       let on = false; for (let i = 0; i < RN; i++) { const r = rs[i]; r.t += dt; const u = r.t / 1.5; if (u < 1) { on = true; const s = r.s * (.15 + u * .9); m4.makeScale(s, 1, s); m4.setPosition(r.x, r.y - (u > .7 ? (u - .7) * .12 : 0), r.z); } else m4.makeScale(0, 0, 0); rings.setMatrixAt(i, m4); } rings.visible = on; rings.instanceMatrix.needsUpdate = on;
     },
     /** You were shot in the air. */
     drop() { S.air = null; S.rush = 0; me.root.visible = pack.visible = chute.mesh.visible = false; hud.fly(false); },
-    clear() { old = 0; chute.mesh.visible = pack.visible = false; S.air = null; S.rush = 0; home(); hud.fly(false); },
+    clear() { old = 0; chute.mesh.visible = pack.visible = false; S.air = null; S.rush = 0; all.forEach(home); for (const s of shots) { s.t = 0; s.m.visible = false; } hud.fly(false); },
   };
 }

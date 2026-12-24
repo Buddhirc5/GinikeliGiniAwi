@@ -41,6 +41,7 @@
 .story .feed{left:auto;right:calc(var(--sr) + 14px);top:calc(var(--st) + 56px);text-align:right}
 .story .ban{top:20%}
 .driving .fire,.driving .ads,.driving .bomb,.driving .rel,.driving .wpn,.driving .aimpt,.driving .sty .jump,.driving .sty .duck{display:none}
+.armed.flying .fire{display:grid;inset-inline-end:calc(var(--e) + 84px);bottom:calc(var(--b) + 46px)}
 .sty .up,.sty .dn2,.sty .gauge{display:none}
 .flying .sty .up,.flying .sty .dn2{display:grid;width:62px;height:62px;inset-inline-end:calc(var(--e) + 4px)}.sty .up .i,.sty .dn2 .i{width:28px;height:28px}
 .sty .up{bottom:calc(var(--b) + 78px)}.sty .dn2{bottom:var(--b)}

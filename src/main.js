@@ -322,7 +322,7 @@ const handlers = {
   inspectDrag:dx => stage.gun.inspectDrag(dx),
   grant,
   fire(down) {
-    if (!live || live.paused || live.placing || live.driving) return; if (down && !live.trigger) { live.clicked = false; live.pulled = true; } live.trigger = down;
+    if (live?.driving && down && !live.paused) solo?.rocket?.(); if (!live || live.paused || live.placing || live.driving) return; if (down && !live.trigger) { live.clicked = false; live.pulled = true; } live.trigger = down;
   },
   ads:on => { if (!live?.paused) aim(on && !live?.placing && !live?.driving); }, reload:() => { if (!live?.placing && !live?.driving) startReload(); },
   swap:() => { if (live && !live.dead && !live.paused && !live.placing && !live.driving) hold(1 - slot); },
