@@ -186,8 +186,8 @@ class Way {
 /* ---------- the whole place ---------- */
 export async function createLand(stage, report = () => {}) {
   const { scene, renderer } = stage, group = new THREE.Group(), town = new THREE.Group(), woods = new THREE.Group(); group.add(town, woods); scene.add(group);
-  const T = {}, names = ['asphalt', 'pave', 'plaster', 'oldwall', 'tiles', 'iron', 'leaves', 'mud', 'dirt', 'bark', 'stone', 'plants', 'signs', 'shops2', 'posters', 'vehicles', 'elephants', 'boards', 'shed', 'market', 'mural', 'sky', 'grass', 'rockface']; let got = 0;
-  await Promise.all([...names.map(n => pic(n, !['plants', 'signs', 'shops2', 'posters', 'vehicles', 'sky'].includes(n)).then(t => { T[n] = t; report(++got / 35); })), ...['asphalt', 'pave', 'tiles', 'dirt', 'stone', 'rockface'].map(n => pic(n + '_n', true, false).then(t => { T[n + 'N'] = t; report(++got / 35); })), pic('facades', false, true, 'tex').then(t => { T.shop = t; })]);
+  const T = {}, names = ['asphalt', 'pave', 'plaster', 'oldwall', 'tiles', 'iron', 'leaves', 'mud', 'dirt', 'bark', 'stone', 'plants', 'signs', 'shops2', 'posters', 'vehicles', 'train1', 'elephants', 'boards', 'shed', 'market', 'mural', 'sky', 'grass', 'rockface']; let got = 0;
+  await Promise.all([...names.map(n => pic(n, !['plants', 'signs', 'shops2', 'posters', 'vehicles', 'train1', 'sky'].includes(n)).then(t => { T[n] = t; report(++got / 36); })), ...['asphalt', 'pave', 'tiles', 'dirt', 'stone', 'rockface'].map(n => pic(n + '_n', true, false).then(t => { T[n + 'N'] = t; report(++got / 36); })), pic('facades', false, true, 'tex').then(t => { T.shop = t; })]);
   T.shop.anisotropy = T.shops2.anisotropy = T.asphalt.anisotropy = 8;
   const rnd = seeded(77), B = new Bake(), solid = new Solid(), put = [], box = (a, b, c, d, h, low) => solid.add(a, b, c, d, h, low), _ = box.roofs = [], prop = (n, x, z, yaw = 0, s = 1, y = null) => put.push([n, x, y ?? height(x, z), z, yaw, s]);
 

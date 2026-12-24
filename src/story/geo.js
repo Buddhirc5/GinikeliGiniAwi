@@ -1,7 +1,8 @@
 // A fast collector of triangles for the city: one skin, many pictures. The picture number rides along with the colour.
 import * as THREE from 'three';
 
-export const L = { roof:16, tiles:17, iron:18, plain:19, shiny:20, road:21, pave:22, grass:23, dirt:24, stone:25, yard:26, shop:15 };
+/** Layers 0-41 are walls from photos (see WALLS); the rest are plain materials. */
+export const FACADES = 42, L = { roof:42, tiles:43, iron:44, plain:45, shiny:46, road:47, pave:48, grass:49, dirt:50, stone:51, yard:52, sign:53, mosque:32, stoneHall:33, whiteHall:34, station:35, triGlass:36, pink:37, ribs:38, greenGlass:39, scales:40, panels:41 };
 const LIN = new Map(), c0 = new THREE.Color();
 /** A colour as three bytes, ready for the light sums. */
 export const tint = hex => { let v = LIN.get(hex); if (!v) { c0.set(hex); LIN.set(hex, v = [c0.r * 255, c0.g * 255, c0.b * 255]); } return v; };
@@ -70,9 +71,9 @@ export function skinOf(arr, nor, o = {}) {
     s.uniforms.uArr = { value:arr }; s.uniforms.uNor = { value:nor };
     s.vertexShader = 'attribute vec4 aC; varying vec3 vT; flat varying float vL; varying vec2 vU;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vT = aC.rgb; vL = floor(aC.a*255.+.5); vU = uv;');
     s.fragmentShader = 'uniform sampler2DArray uArr; uniform sampler2DArray uNor; varying vec3 vT; flat varying float vL; varying vec2 vU;\n' + s.fragmentShader
-      .replace('#include <map_fragment>', 'vec3 nm = vL < 15.5 ? texture(uNor, vec3(vU, vL)).xyz : vec3(.5,.5,0.); float gl = vL < 15.5 ? nm.z : (vL > 19.5 && vL < 20.5 ? .75 : 0.); diffuseColor.rgb *= texture(uArr, vec3(vU, vL)).rgb * vT;')
+      .replace('#include <map_fragment>', 'vec3 nm = vL < 41.5 ? texture(uNor, vec3(vU, vL)).xyz : vec3(.5,.5,0.); float gl = vL < 41.5 ? nm.z : (vL > 45.5 && vL < 46.5 ? .75 : 0.); diffuseColor.rgb *= texture(uArr, vec3(vU, vL)).rgb * vT * (vL < 41.5 ? 1.22 : 1.);')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, .07, gl);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = gl*.55;')
-      .replace('#include <normal_fragment_maps>', 'if (vL < 15.5) { vec3 up = normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz); vec2 q = nm.xy*2.-1.; vec3 tn = cross(up, normal); if (dot(tn,tn) > .1) normal = normalize(normalize(tn)*q.x + up*q.y + normal*sqrt(max(.05, 1.-dot(q,q)))); }')
+      .replace('#include <normal_fragment_maps>', 'if (vL < 41.5) { vec3 up = normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz); vec2 q = nm.xy*2.-1.; vec3 tn = cross(up, normal); if (dot(tn,tn) > .1) normal = normalize(normalize(tn)*q.x + up*q.y + normal*sqrt(max(.05, 1.-dot(q,q)))); }')
       .replace('#include <fog_fragment>', haze === 1 ? '#include <fog_fragment>' : `#ifdef USE_FOG\n float fogFactor = smoothstep(fogNear, fogFar, vFogDepth)*${haze.toFixed(2)}; gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, fogFactor);\n#endif`);
   }; m.customProgramCacheKey = () => 'cityskin' + haze; return m;
 }
