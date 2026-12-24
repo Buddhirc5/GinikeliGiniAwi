@@ -14,7 +14,7 @@ export function wearable(h, woman) {
 const spot = { x:0, z:0, yaw:0 }, v = new THREE.Vector3();
 
 /** crowd: the full bodies [{ look, h }]. seen(x, z, r): on the screen. */
-export function createFolk({ people, crowd, P, S, land, seen, time, noise, calm, danger, max = 130 }) {
+export function createFolk({ people, crowd, P, S, land, seen, time, noise, calm, danger, over, max = 130 }) {
   const list = Array.from({ length:max }, (_, i) => ({ on:false, look:'man', tint:0, s:0, d:1, o:0, to:0, x:0, y:0, z:0, yaw:0, v:0, pace:1.3, phase:0, t:rnd(0, 20), stop:0, fear:0, chat:0, size:1, body:null, i })), crossing = []; let R = null, first = true, tick = 0;
   /** A walk the place allows: R.walk(out) fills { e, o, s } or { x, z, x2, z2 }. */
   function where(a, s) { const w = a.w; if (w.e) return R.spot(w.e, a.d, a.d > 0 ? s : w.e.l - s, a.o * a.d, spot); const t = clamp(s / w.l, 0, 1), dx = (w.x2 - w.x) / w.l, dz = (w.z2 - w.z) / w.l; spot.x = w.x + (w.x2 - w.x) * t + dz * a.o; spot.z = w.z + (w.z2 - w.z) * t - dx * a.o; spot.yaw = Math.atan2(dx * a.d, dz * a.d); return spot; }
@@ -48,7 +48,7 @@ export function createFolk({ people, crowd, P, S, land, seen, time, noise, calm,
           if ((tick + a.i) % (d < 30 ? 2 : 5) === 0) { v.set(a.x, a.y, a.z); if (land.solid.push(v, .3, a.y, .52)) { a.block = (a.block || 0) + 1; a.x = v.x; a.z = v.z; if (a.block > 16) { a.block = 0; a.d *= -1; } } else a.block = 0; a.gy = land.ground(a.x, a.z, a.y); } a.y += ((a.gy ?? a.y) - a.y) * ease(10, dt);
         } if (d < .8 && d > .01 && P.y < a.y + 2) { a.x += dx / d * (.8 - d) * .6; a.z += dz / d * (.8 - d) * .6; }
         if (a.stop > 0 && d < 6) face = Math.atan2(-dx, -dz); if (!talk) a.yaw += clamp(wrap(face - a.yaw), -dt * 5, dt * 5);
-        a.phase += a.v * dt / (.72 + .47 * a.v); const body = a.body; if (body && (d > NEAR + 2.5 || !vis)) { body.h.root.visible = false; free(body); }
+        if (vis && d < 45 && !a.fear) over?.(a.i, a.x, a.y, a.z, a.yaw); a.phase += a.v * dt / (.72 + .47 * a.v); const body = a.body; if (body && (d > NEAR + 2.5 || !vis)) { body.h.root.visible = false; free(body); }
         if (!a.body && vis && d < NEAR) { const c = crowd.find(q => !q.agent && !q.dead && q.look === a.look); if (c) lend(c, a); }
         if (a.body) { const h = a.body.h; h.root.position.set(a.x, a.y, a.z); h.root.rotation.y = a.yaw; h.want.duck = h.want.cover = duck ? 1 : 0; h.want.talk = talk || a.stop > 0 && d < 9 ? .7 : 0; h.look = clamp(wrap(Math.atan2(-dx, -dz) - a.yaw), -.9, .9) * (d < 7 && !talk ? 1 : 0); h.update(dt, a.v, { far:d > 7 }); a.phase = h.phase; }
         else if (vis || d < 9) people.add(a.look, duck ? 'duck' : a.v > 2.4 ? 'run' : a.v > .28 ? 'walk' : talk ? 'talk' : 'idle', a.v > .28 && !duck ? a.phase : a.t, a.x, a.y, a.z, a.yaw, a.size, a.tint, d < 21);

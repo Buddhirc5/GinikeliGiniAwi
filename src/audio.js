@@ -75,7 +75,7 @@ const gunFile = g => g.quiet ? `q_${QUIET[g.id][0]}` : `g_${g.id}`;
 
 export function createAudio() {
   const AC = window.AudioContext || window.webkitAudioContext;
-  let ctx = null, master = null, sfx = null, on = true, music = null, want = 0, motor = null, air = null, lanka = false, clip = null, clipEnd = -99, held = null, side = 1, waiting = false, show = null;
+  let ctx = null, master = null, sfx = null, on = true, music = null, want = 0, motor = null, air = null, pour = null, lanka = false, clip = null, clipEnd = -99, held = null, side = 1, waiting = false, show = null;
   const bufs = new Map(), last = new Map(), asked = new Map(), voices = [];
   const buffer = (key, fn) => {
     let b = bufs.get(key); if (b) return b;
@@ -195,7 +195,7 @@ export function createAudio() {
         const a = ctx.createOscillator(), b = ctx.createOscillator(), n = ctx.createBufferSource(), chop = ctx.createGain(), f = ctx.createBiquadFilter(), g = ctx.createGain(), k = ctx.createGain(); a.type = 'sawtooth'; b.type = 'square'; n.buffer = buffer('noise', () => make(1.5, () => rnd())); n.loop = true; k.gain.value = .35; chop.gain.value = .5; f.type = 'lowpass'; f.Q.value = 1.2; g.gain.value = 0;
         b.connect(chop.gain); a.connect(chop); n.connect(k); k.connect(chop); chop.connect(f); f.connect(g); g.connect(sfx); a.start(); b.start(); n.start(); motor = { a, b, n, f, g };
       }
-      const [low, more, cut, loud] = { tuk:[24, 46, 420, .1], scooter:[38, 78, 620, .075], jeep:[19, 40, 300, .13], bus:[13, 24, 210, .15], plane:[36, 40, 380, .15], train:[9, 17, 170, .24] }[kind] || [24, 46, 420, .1], r = low + speed * more; motor.a.frequency.setTargetAtTime(r * 2, t, .08); motor.b.frequency.setTargetAtTime(r, t, .08); motor.f.frequency.setTargetAtTime(cut + speed * cut * 3.5, t, .1); motor.g.gain.setTargetAtTime(loud * (1 + speed), t, .1);
+      const [low, more, cut, loud] = { tuk:[24, 46, 420, .1], scooter:[38, 78, 620, .075], jeep:[19, 40, 300, .13], boat:[26, 58, 340, .13], bus:[13, 24, 210, .15], plane:[36, 40, 380, .15], train:[9, 17, 170, .24] }[kind] || [24, 46, 420, .1], r = low + speed * more; motor.a.frequency.setTargetAtTime(r * 2, t, .08); motor.b.frequency.setTargetAtTime(r, t, .08); motor.f.frequency.setTargetAtTime(cut + speed * cut * 3.5, t, .1); motor.g.gain.setTargetAtTime(loud * (1 + speed), t, .1);
     },
     /** Air around you: wind always, birds and insects in the trees, far engines and voices in town. wild, wind, busy 0..1. null stops it. */
     air(wild, wind = .4, busy = 0) {
@@ -213,6 +213,17 @@ export function createAudio() {
       air.w.gain.setTargetAtTime(.05 + wind * .1, t, .5); air.f.frequency.setTargetAtTime(260 + wind * 420, t, .6); air.ig.gain.setTargetAtTime(.022 * wild, t, 1); air.hg.gain.setTargetAtTime(.13 * busy, t, .8); air.cg.gain.setTargetAtTime(.055 * busy, t, .8);
       if (t > air.next) { air.next = t + 1.2 + Math.random() * (6 - 4 * wild); const k = Math.random() * 3 | 0; emit(buffer(`bird${k}`, () => { const o = tone(1); return make(.7, t => { const n = [4, 2, 6][k], u = t / .7 * n, s = u % 1; return s < .62 ? o(t, [2900, 1750, 3600][k] + [900, 420, -700][k] * Math.sin(s * 5) + (Math.floor(u) % 2) * 180) * Math.sin(s / .62 * Math.PI) : 0; }, .5); }), { volume:.05 + .07 * wild, pan:Math.random() * 1.6 - .8, rate:.9 + Math.random() * .25 }); }
     },
+    /** Rain on the ground, waves on the shore. All 0..1. */
+    rain(v = 0, roof = 0, sea = 0) {
+      if (!ready() || v < .02 && sea < .02) { if (pour) { const m = pour, t = ctx.currentTime; pour = null; m.g.gain.setTargetAtTime(0, t, .4); for (const k of ['n', 'l', 's', 'o']) m[k].stop(t + 2); } return; }
+      const t = ctx.currentTime; if (!pour) {
+        const n = ctx.createBufferSource(), l = ctx.createBufferSource(), s = ctx.createBufferSource(), h = ctx.createBiquadFilter(), hp = ctx.createBiquadFilter(), f = ctx.createBiquadFilter(), sf = ctx.createBiquadFilter(), a = ctx.createGain(), b = ctx.createGain(), c = ctx.createGain(), g = ctx.createGain(), o = ctx.createOscillator(), og = ctx.createGain(), buf = buffer('hiss', () => make(3, () => rnd()));
+        n.buffer = l.buffer = s.buffer = buf; n.loop = l.loop = s.loop = true; l.playbackRate.value = .37; s.playbackRate.value = .7; hp.type = 'highpass'; hp.frequency.value = 900; h.type = 'lowpass'; h.frequency.value = 6500; f.type = 'bandpass'; f.frequency.value = 420; f.Q.value = .6; sf.type = 'lowpass'; sf.frequency.value = 700; a.gain.value = b.gain.value = c.gain.value = 0; g.gain.value = 1; o.frequency.value = .135; og.gain.value = 0;
+        n.connect(hp); hp.connect(h); h.connect(a); a.connect(g); l.connect(f); f.connect(b); b.connect(g); s.connect(sf); sf.connect(c); c.connect(g); o.connect(og); og.connect(c.gain); g.connect(sfx); n.start(); l.start(t, 1.1); s.start(t, 2); o.start(); pour = { n, l, s, o, og, h, a, b, c, g };
+      }
+      pour.a.gain.setTargetAtTime(.075 * v * (roof ? .45 : 1), t, .5); pour.h.frequency.setTargetAtTime(roof ? 1700 : 6500, t, .4); pour.b.gain.setTargetAtTime(.16 * v * (roof ? 1.7 : .8), t, .5); pour.c.gain.setTargetAtTime(.17 * sea, t, .6); pour.og.gain.setTargetAtTime(.11 * sea, t, .6);
+    },
+    thunder() { if (ready()) emit(buffer('thunder', () => { const l = low(), m = low(), q = low(); return make(4.2, t => { const r = m(l(rnd(), .05), .05), c = q(rnd(), .3); return r * 9 * (Math.exp(-t * .9) * (.6 + .4 * Math.sin(t * 9 + Math.sin(t * 23) * 2)) + .5 * Math.exp(-((t - 1.5) ** 2) * 3)) * Math.min(1, t * 9) + c * .5 * Math.exp(-t * 7); }, .8); }), { volume:.55, pan:Math.random() * 1.2 - .6, rate:.8 + Math.random() * .3 }); },
     get on() { return on; },
     set(v) { on = v; if (!v) { api.hush(); const w = want; api.music(false); want = w; } else if (want) api.music(want); },
     /** For tests. */

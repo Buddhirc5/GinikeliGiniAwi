@@ -194,7 +194,7 @@ export function createUI(handlers = {}) {
   <div class="placer" hidden><p><b>Point at your floor</b><span>Pick an empty spot for the crates and barrels.</span></p><button class="slab hot" data-act="place"><b>Put them here</b></button></div>
   <div class="big" hidden><div class="table"></div></div>
   <div class="dead" hidden><img class="who chicken" src="/art/load_chicken.webp" alt=""><div><h2>Aiyo.</h2><p></p><div class="cnt"><span>Back in</span><b>5</b></div></div></div>
-  <div class="paused" hidden role="dialog" aria-label="Paused"><h2>Tea break</h2><p></p><button class="slab hot" data-act="resume"><b>Keep shooting</b></button><button class="slab" data-act="recenter"><b>Center the view</b></button><button class="slab" data-act="lefty"><b>Fire button</b><span></span></button><button class="slab" data-act="sound2"><b>Sound</b><span></span></button><button class="slab" data-act="lanka"><b>Lanka mode</b><span></span></button><button class="slab quit" data-act="home"><b>Go home</b></button></div>
+  <div class="paused" hidden role="dialog" aria-label="Paused"><h2>Tea break</h2><p></p><button class="slab hot" data-act="resume"><b>Keep shooting</b></button><button class="slab" data-act="recenter"><b>Center the view</b></button><button class="slab" data-act="weather" hidden><b>Weather</b><span></span></button><button class="slab" data-act="lefty"><b>Fire button</b><span></span></button><button class="slab" data-act="sound2"><b>Sound</b><span></span></button><button class="slab" data-act="lanka"><b>Lanka mode</b><span></span></button><button class="slab quit" data-act="home"><b>Go home</b></button></div>
 </section>
 
 <section class="scr results" data-scr="results">${scene('fireworks', 'chicken')}
@@ -232,6 +232,7 @@ export function createUI(handlers = {}) {
     sound() { soundOn = !soundOn; mem.set('sound', soundOn); call('sound', soundOn); paintToggles(); }, sound2:() => go.sound(),
     settings() { $('.settings').hidden = false; }, closeset() { $('.settings').hidden = true; },
     async getapp() { if (await ask()) return; paint($('#getsteps')); $('.settings').hidden = true; $('.getapp').hidden = false; }, closeget() { $('.getapp').hidden = true; },
+    weather() { const l = ['auto', 'sunny', 'cloudy', 'windy', 'rain', 'storm'], w = l[(l.indexOf(mem.get('weather') || 'auto') + 1) % l.length]; mem.set('weather', w); call('weather', w); paintToggles(); },
     lanka() { lankaOn = !lankaOn; mem.set('lanka', lankaOn); call('lanka', lankaOn); paintToggles(); },
     lefty() { const on = !P.classList.contains('lefty'); P.classList.toggle('lefty', on); mem.set('lefty', on); paintToggles(); },
     scan() { $('.scan').hidden = false; call('scan', $('.scan video')); }, closescan() { closeScan(); },
@@ -264,7 +265,7 @@ export function createUI(handlers = {}) {
   function paintStory() { const n = mem.get('story') || 0; $$('[data-chap]').forEach((b, i) => { const free = i === STORY.length - 1; b.disabled = i > n && !free; b.classList.toggle('now', i === n); $('small', b).textContent = i > n && !free ? 'Finish the last mission first' : i < n && !free ? 'Done. Play again' : STORY[i][1]; }); }
   function paintToggles() {
 const say = (act, t) => { for (const x of $$(`[data-act=${act}] span`)) x.textContent = t; };
-    say('sound2', soundOn ? 'On' : 'Off'); say('lanka', lankaOn ? 'On' : 'Off'); say('lefty', P.classList.contains('lefty') ? 'Left hand' : 'Right hand');
+    say('sound2', soundOn ? 'On' : 'Off'); say('lanka', lankaOn ? 'On' : 'Off'); { const w = mem.get('weather') || 'auto'; say('weather', w === 'auto' ? 'Changes' : w[0].toUpperCase() + w.slice(1)); } say('lefty', P.classList.contains('lefty') ? 'Left hand' : 'Right hand');
   }
   if (installed) for (const b of $$('[data-act=getapp]')) b.hidden = true;
   addEventListener('appinstalled', () => { for (const b of $$('[data-act=getapp]')) b.hidden = true; $('.getapp').hidden = true; toast('Installed. Open it from your Home screen'); });
@@ -396,7 +397,7 @@ const say = (act, t) => { for (const x of $$(`[data-act=${act}] span`)) x.textCo
   const aimAgain = ms => setTimeout(() => { if ($('.ads').classList.contains('on') && $('.dead').hidden) call('ads', true); }, ms);   // the finger is still on ADS
   function dropAim() { if (latched) { latched = false; $('.ads').classList.remove('on'); } }
   function release() { for (const [b, h] of [...held]) { held.delete(b); b.classList.remove('dn'); if (b.dataset.hud === 'fire') call('fire', false); } if (latched || $('.ads').classList.contains('on')) { latched = false; adsOn(false); } }
-  function pause(on) { if (on) release(); $('.play .paused').hidden = !on; $('.play .paused p').textContent = hudMode === 'online' ? 'The others did not stop. Hurry.' : hudMode === 'story' ? 'Your last checkpoint is kept.' : 'Everything is frozen. Even the chicken.'; call('pause', on); }
+  function pause(on) { if (on) release(); $('.play .paused').hidden = !on; $('.play [data-act=weather]').hidden = hudMode !== 'story'; if (on) paintToggles(); $('.play .paused p').textContent = hudMode === 'online' ? 'The others did not stop. Hurry.' : hudMode === 'story' ? 'Your last checkpoint is kept.' : 'Everything is frozen. Even the chicken.'; call('pause', on); }
   addEventListener('blur', () => screen === 'play' && release());
   document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'play') { release(); if (hudMode !== 'online' && $('.play .paused').hidden && $('.dead').hidden) pause(true); } });
 

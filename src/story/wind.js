@@ -1,10 +1,12 @@
 // One wind for the whole place: trees, clothes, flags, dust. Shaders share these uniforms.
 import * as THREE from 'three';
 export const wind = { uWind:{ value:new THREE.Vector4(.8, .6, .5, 0) } };       // x,z direction, strength, time
+/** How wet the ground is, and how much harder the wind blows: set by the weather. */
+export const wet = { value:0 }, gale = { value:0 };
 let t = 0;
 export function blow(dt) {
   t += dt; const g = .42 + .22 * Math.sin(t * .31) + .2 * Math.max(0, Math.sin(t * .83 + Math.sin(t * .27) * 2)), a = .6 + Math.sin(t * .07) * .5;
-  wind.uWind.value.set(Math.cos(a), Math.sin(a), g, t); return g;
+  const w = g * (1 + gale.value * .9) + gale.value * .45; wind.uWind.value.set(Math.cos(a), Math.sin(a), w, t); return w;
 }
 /** Leaves and flags: color.a says how freely a point moves (0 fixed, 1 free). */
 export const LEAF = `

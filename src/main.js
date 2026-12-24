@@ -174,7 +174,7 @@ async function buildSolo(world) {
 }
 async function buildStory(report) {
   if (solo && soloKey === 'story') return; dropSolo(); const { createStory } = await mods.story;
-  solo = await createStory({ stage, audio, motion, play:document.querySelector('.scr.play'), onEvent:onStory, report }); soloKey = 'story'; await solo.warm();
+  solo = await createStory({ stage, audio, motion, play:document.querySelector('.scr.play'), onEvent:onStory, report }); soloKey = 'story'; solo.weather(store.get('weather', 'auto')); await solo.warm();
 }
 function dropSolo() { solo?.dispose(); solo = null; soloKey = ''; }
 
@@ -329,6 +329,7 @@ const handlers = {
   home:() => { if (plan?.kind === 'online') net?.leave(); home(); },
   name:t => { profile.name = String(t).trim().slice(0, 14); store.set('name', profile.name); },
   sound:on => { audio.set(on); store.set('sound', on); },
+  weather:w => { if (soloKey === 'story') solo.weather(w); },
   lanka:on => { store.set('lanka', on); audio.unlock(); audio.lanka(on).then(() => { if (on && !live) audio.meme('start'); }); }, recenter() { if (live && plan.kind === 'solo' && !solo.world) { if (solo.move()) placing(true); } else motion.recenter(); },
   place() { if (live?.placing) { solo.drop(); placing(false); hold(slot, true); } }, tap:() => { audio.unlock(); audio.play('tap'); },
 };
