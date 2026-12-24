@@ -147,7 +147,7 @@ async function begin(asked) {
     { label:story ? 'Making the tea' : 'Waking the camera', run:async r => { if (useCam) cam = await openCamera(); r(1); } },
     { label:'Cleaning the guns', run:async r => { fillSlots(); await stage.gun.preload(slots.map(s => s.id)); r(1); } },
     { label:story ? 'Calling the three-wheelers' : 'Teaching the phone what a head is', run:async r => { if (VISION()) await loadVision(r); r(1); } },
-    { label:story ? 'Building the town and the forest' : 'Building the junction', weight:story ? 8 : 1, run:async r => { if (story) await buildStory(r); if (p.kind === 'solo') await buildSolo(cam?.ok ? p.world : true); r(1); } },
+    { label:story ? 'Building the town and the forest' : 'Building the junction', weight:story ? 8 : 1, run:async r => { if (story) { await buildStory(v => r(p.back?.w ? v * .8 : v)); if (p.back?.w) await solo.game.loadCity(p.back.w).catch(e => { console.warn('back', e); p.back.w = ''; p.back.x = 0; p.back.z = 14; }); } if (p.kind === 'solo') await buildSolo(cam?.ok ? p.world : true); r(1); } },
     { label:'Loading the bullets', run:async r => { await Promise.all([audio.warm(slots.map(s => s.gun), r), audio.lanka(store.get('lanka', false))]); r(1); } },
   ] });
   audio.music(.6); document.body.classList.remove('loading');
@@ -188,7 +188,7 @@ function play() {
   if (vision) { VISION() ? vision.start() : vision.stop(); vision.setZoom(1); }
   stage.anchored = !(solid() && solo.world); motion.gyro = plan.kind !== 'story';
   if (plan.kind === 'solo') { stage.setLight(solo.night ? .45 : .75, !!solo.night); stage.camera.quaternion.copy(motion.quaternion); solo.start(); placing(!solo.world); }
-  else if (plan.kind === 'story') { live.score = 0; solo.start(plan.chapter); }
+  else if (plan.kind === 'story') { live.score = 0; const b = plan.back; plan.back = null; solo.start(plan.chapter, b?.cp || 0); if (b && plan.chapter === 9) solo.back(b).catch(e => console.warn('back', e)); }
   else if (plan.kind === 'practice') { live.endsAt = now() + 90000; ui.hud.banner('PRACTICE', '90 seconds. Aim at a friend.'); audio.play('go'); }
   else { needIds(); if (pendingStart) countdown(); if (joined && joined.alive === false) lieDown(); else if (joined?.hp < 100) ui.hud.hp(live.hp = joined.hp); if (room) live.endsAt = now() + room.left; }
 }
@@ -196,7 +196,7 @@ function play() {
 function placing(on) { live.placing = on; live.trigger = live.pulled = false; if (on) aim(false); ui.hud.place(on); stage.gun.show(!on); }
 function lieDown() { live.dead = true; live.trigger = false; aim(false); stage.gun.show(false); ui.hud.hp(0); ui.hud.dead({ text:'You were still on the floor.', seconds:5 }); }
 function stopPlay() {
-  live = null; if (soloKey === 'story') solo.stop(); if (motion) motion.gyro = true; vision?.stop(); stage?.gun.show(false); stage?.setZoom(1); ui.hud.scope(null); ui.hud.dead(null); wake(false); video.style.transform = '';
+  live = null; store.set('run', null); if (soloKey === 'story') solo.stop(); if (motion) motion.gyro = true; vision?.stop(); stage?.gun.show(false); stage?.setZoom(1); ui.hud.scope(null); ui.hud.dead(null); wake(false); video.style.transform = '';
 }
 function home() {
   stopPlay(); dropSolo(); plan = null; room = null; joined = null; pendingStart = 0; camera?.stop?.(); camera = null; audio.music(.7);
@@ -307,6 +307,7 @@ let prev = 'home';
 const handlers = {
   solo:o => { plan = { kind:'solo', ...o }; screen = 'ready'; ui.show('ready'); },
   story:n => { plan = { kind:'story', chapter:n }; screen = 'ready'; grant(); },
+  goback:() => { if (left) { plan = { kind:'story', chapter:left.c, back:left }; left = null; screen = 'ready'; grant(); } },
   practice:() => { plan = { kind:'practice' }; screen = 'ready'; ui.show('ready'); },
   create:o => connect(o), join:code => connect({ code:String(code).trim().toUpperCase() }),
   at:name => { lookAround(name === 'online'); if (name !== 'online') ui?.closeScan(); }, knock:knockOn, letin:(id, ok) => net?.send({ type:'letin', id, ok }),
@@ -385,6 +386,17 @@ function frame(t) {
   stage.render();
 }
 
+/* ---------- when the phone closes the page ---------- */
+// An iPhone short of memory restarts a page without a word. The story writes down where you are, so you can go on from there.
+const DAY = 864e5; let gone = false, left = store.get('run', null);
+if (left && !(Date.now() - left.t < DAY / 24)) left = null;
+if (left && !left.bg) { if (left.light && left.w) { left.w = ''; left.x = 0; left.y = 0; left.z = 14; } store.set('light', Date.now()); }      // it stopped while you played: smaller pictures from now on
+store.set('run', null);
+const light = Date.now() - store.get('light', 0) < 7 * DAY;
+function note() { if (!gone && live && plan?.kind === 'story' && soloKey === 'story' && solo) store.set('run', { ...solo.mark(), t:Date.now(), bg:document.hidden, light }); }
+setInterval(note, 4000); document.addEventListener('visibilitychange', note);
+addEventListener('pagehide', () => { if (!gone) store.set('run', null); }); addEventListener('pageshow', e => { if (e.persisted) note(); });
+
 /* ---------- boot ---------- */
 async function boot() {
   mods = { camera:import('./camera.js'), net:import('./net.js'), marker:import('./marker.js') };
@@ -392,7 +404,7 @@ async function boot() {
   lazy('vision', () => import('./vision.js')); lazy('solo', () => import('./solo.js')); lazy('story', () => import('./story/story.js'));
   screen = 'loading'; const invited = /^[A-Z]{4}$/i.test(params.get('room') || ''), opening = !invited && (!params.has('fast') || params.has('trailer')) ? createTrailer(audio) : null;
   await runLoader({ minMs:params.has('fast') ? 0 : 3800, tasks:[
-    { label:'Waking the uncle', run:async r => { const { createStage } = await import('./stage.js'); stage = await createStage({ canvas }); r(1); } },
+    { label:'Waking the uncle', run:async r => { const { createStage } = await import('./stage.js'); stage = await createStage({ canvas, light }); r(1); } },
     { label:'Polishing two guns', run:async r => { while (!stage) await new Promise(s => setTimeout(s, 30)); await stage.gun.preload(slots.map(s => s.id)); r(1); } },
     { label:'Finding which way is up', run:async r => { const { createMotion } = await mods.camera; motion = createMotion(canvas); r(1); } },
     { label:'Tuning the drums', run:async r => { await Promise.race([Promise.all([audio.early, opening?.ready]), new Promise(s => setTimeout(s, 4000))]); r(1); } },
@@ -401,8 +413,9 @@ async function boot() {
   stage.gun.show(false); last = now(); requestAnimationFrame(frame); addEventListener('resize', () => stage.resize()); addEventListener('orientationchange', () => setTimeout(() => stage.resize(), 250));
   screen = 'home'; ui.show('home');
   const code = (params.get('room') || '').toUpperCase(); if (/^[A-Z]{4}$/.test(code)) { history.replaceState(null, '', location.pathname); if (!phone) ui.show('gate'); else if (profile.name) connect({ code }); else ui.invite?.(code); }
+  else if (left) ui.back(left);
 }
-canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); ui.error('The phone ran out of graphics memory. Reloading...'); setTimeout(() => location.reload(), 1200); });
+canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); note(); gone = true; ui.error('The phone ran out of graphics memory. Reloading...'); setTimeout(() => location.reload(), 1200); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && live) wake(true); last = now(); });
 for (const ev of ['gesturestart', 'dblclick', 'contextmenu']) document.addEventListener(ev, e => { if (e.target.tagName !== 'INPUT') e.preventDefault(); }, { passive:false });
 if (import.meta.env.DEV || params.has('dev')) window.__gini = { audio, get live() { return live; }, get stage() { return stage; }, get solo() { return solo; }, get vision() { return vision; }, get motion() { return motion; }, get room() { return room; }, get screen() { return screen; }, slots, handlers, ui };

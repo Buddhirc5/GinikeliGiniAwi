@@ -44,9 +44,11 @@ function read(buf) {
 /** Gets the photographed walls. */
 export const walls = async () => Object.fromEntries(await Promise.all(['facade2', 'facade2_n', 'facade3', 'facade3_n', 'towers', 'towers_n', 'fronts5', 'fronts5_n', 'stupa5', 'carved5', 'woodcarve5', 'rooms5'].map(async n => [n, await new THREE.ImageLoader().loadAsync(`/story/${n}.webp`)])));
 /** Makes the stacks of pictures. */
-export async function pictures(img, T) {
-  const N = 512, LAY = LAYERS, arr = new Uint8Array(N * N * 4 * LAY), c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d', { willReadFrequently:true });
-  const lay = (i, f) => { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.filter = 'none'; f(); arr.set(new Uint8Array(g.getImageData(0, 0, N, N).data.buffer), i * N * N * 4); };
+/** small: half the size, for a phone that ran out of memory before. */
+export async function pictures(img, T, small) {
+  const N = 512, Z = small ? 256 : N, LAY = LAYERS, arr = new Uint8Array(Z * Z * 4 * LAY), c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d', { willReadFrequently:true });
+  const s = document.createElement('canvas'), sg = s.getContext('2d', { willReadFrequently:true }); s.width = s.height = Z;
+  const lay = (i, f) => { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.filter = 'none'; f(); if (Z !== N) sg.drawImage(c, 0, 0, Z, Z); arr.set(new Uint8Array((Z === N ? g : sg).getImageData(0, 0, Z, Z).data.buffer), i * Z * Z * 4); };
   // pictures are read from the bottom, so each is drawn upside down
   const flip = (im, x, y, w, h, n = 1) => { g.setTransform(1, 0, 0, -1, 0, N); const s = N / n; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) g.drawImage(im, x, y, w, h, i * s, j * s, s, s); };
   const NEW = { 0:0, 3:1, 19:2 }, cell = i => i > 41 ? [img.fronts5, (i - 42) % 5, i > 46 ? 1 : 0] : i in NEW ? [img.towers, NEW[i], 0] : i < 32 ? [img.facade2, i % 8, i >> 3] : [img.facade3, (i - 32) % 5, i > 36 ? 1 : 0];
@@ -58,8 +60,8 @@ export async function pictures(img, T) {
   // ten painted shop names, two beside each other
   lay(L.sign, () => { g.setTransform(1, 0, 0, -1, 0, N); ['#8e2a22', '#6a3f22', '#1f5c50', '#e0c98c', '#7a2f5c', '#d9a53a', '#24508a', '#2c6a3c', '#5a2420', '#d8d2c2'].forEach((c, i) => { const x = i % 2 * 256, y = (i >> 1) * 102.4; g.fillStyle = c; g.fillRect(x, y, 256, 103); g.drawImage(T.signs.image, i % 2 * .5 * T.signs.image.width, (i >> 1) * .2 * T.signs.image.height, T.signs.image.width / 2, T.signs.image.height * .17, x + 12, y + 13, 232, 80); g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 5; g.strokeRect(x + 2, y + 2, 252, 99); const d = g.createLinearGradient(0, y, 0, y + 102); d.addColorStop(0, 'rgba(40,30,20,.4)'); d.addColorStop(.3, 'rgba(40,30,20,.02)'); d.addColorStop(1, 'rgba(40,30,20,.24)'); g.fillStyle = d; g.fillRect(x, y, 256, 103); }); });
   const make = (d, n, lays) => { const t = new THREE.DataArrayTexture(d, n, n, lays); t.format = THREE.RGBAFormat; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t; };
-  const a = make(arr, N, LAY); a.colorSpace = THREE.SRGBColorSpace; const K = 256, nor = new Uint8Array(K * K * 4 * FACADES); c.width = c.height = K; for (let i = 0; i < FACADES; i++) { const [m, x, y] = cell(i); g.setTransform(1, 0, 0, -1, 0, K); g.drawImage(m === img.towers ? img.towers_n : m === img.fronts5 ? img.fronts5_n : m === img.facade2 ? img.facade2_n : img.facade3_n, x * K, y * K, K, K, 0, 0, K, K); nor.set(new Uint8Array(g.getImageData(0, 0, K, K).data.buffer), i * K * K * 4); if (i % 12 === 11) await wait(); }
-  const free = t => { t.onUpdate = () => { t.image.data = null; t.onUpdate = null; }; return t; }; void free; return [a, make(nor, K, FACADES)];
+  const a = make(arr, Z, LAY); a.colorSpace = THREE.SRGBColorSpace; const K = small ? 128 : 256, nor = new Uint8Array(K * K * 4 * FACADES); c.width = c.height = K; for (let i = 0; i < FACADES; i++) { const [m, x, y] = cell(i); g.setTransform(1, 0, 0, -1, 0, K); g.drawImage(m === img.towers ? img.towers_n : m === img.fronts5 ? img.fronts5_n : m === img.facade2 ? img.facade2_n : img.facade3_n, x * K, y * K, K, K, 0, 0, K, K); nor.set(new Uint8Array(g.getImageData(0, 0, K, K).data.buffer), i * K * K * 4); if (i % 12 === 11) await wait(); }
+  const free = t => { t.onUpdate = () => { t.image.data = null; t.onUpdate = null; }; return t; }; return [free(a), free(make(nor, K, FACADES))];     // once on the graphics chip, no second copy
 }
 
 /** Everything hard in the city, in squares of 16 m: outlines with a floor and a top. */
@@ -157,8 +159,8 @@ export function detail(g, b, kind) {
 /* ---------- the city ---------- */
 export async function createColombo({ stage, land, group, report = () => {} }) {
   const [buf, img] = await Promise.all([fetch('/story/colombo1.bin').then(r => { if (!r.ok) throw new Error('map ' + r.status); return r.arrayBuffer(); }), walls()]); report(.2);
-  const map = read(buf), [X0, X1, Z0, Z1, TILE] = map.j.area; await wait(); const [arr, nor] = await pictures(img, land.T); report(.4); await wait();
-  const root = new THREE.Group(); root.position.set(CX, 0, 0); root.updateMatrix(); root.matrixAutoUpdate = false; group.add(root); const skin = skinOf(arr, nor), tall = skinOf(arr, nor, { haze:.62 }), lines = skinOf(arr, nor, { polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-6 }), under = skinOf(arr, nor, { polygonOffset:true, polygonOffsetFactor:3, polygonOffsetUnits:12 }), hard = new Hard(), W = tint(0xffffff);
+  const map = read(buf), [X0, X1, Z0, Z1, TILE] = map.j.area; await wait(); const [arr, nor] = await pictures(img, land.T, stage.light); report(.4); await wait();
+  const root = new THREE.Group(); root.position.set(CX, 0, 0); root.updateMatrix(); root.matrixAutoUpdate = false; root.visible = false; group.add(root); const skin = skinOf(arr, nor), tall = skinOf(arr, nor, { haze:.62 }), lines = skinOf(arr, nor, { polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-6 }), under = skinOf(arr, nor, { polygonOffset:true, polygonOffsetFactor:3, polygonOffsetUnits:12 }), hard = new Hard(), W = tint(0xffffff);
 
   // a small picture of the map tells what is under your feet: 0 ground, 1 grass, 2 pavement, 3 road, 9 water
   const RS = 1.6, RW = Math.round((X1 - X0) / RS), RH = Math.round((Z1 - Z0) / RS), kinds = new Uint8Array(RW * RH);

@@ -395,6 +395,12 @@ export async function createLand(stage, report = () => {}) {
   const lit = root => (root.traverse(o => { for (const m of [].concat(o.material || [])) if (m.isMeshStandardMaterial) { m.envMap = air; glossy.add(m); } }), root); lit(group);
 
   const way = new Way(solid), t = V(), tg = V(); let n = 0, wt = 0; const lerp = (a, b, k) => a + (b - a) * k; let inCity = false, shownCity = null;
+  /** Takes the home coast off the graphics chip while you are far away. It goes back by itself when it is drawn again. */
+  function sleep() {
+    const of = (root, geo, tex) => root.traverse(o => { if (o.geometry) geo.add(o.geometry); for (const m of [].concat(o.material || [])) { for (const k in m) if (m[k]?.isTexture) tex.add(m[k]); for (const k in m.uniforms || {}) if (m.uniforms[k].value?.isTexture) tex.add(m.uniforms[k].value); } });
+    const geo = new Set(), tex = new Set(Object.values(T)), geoK = new Set(), texK = new Set(); of(group, geo, tex); for (const o of [...scene.children, stage.gun.scene]) if (o !== group) of(o, geoK, texK);
+    for (const g of geo) if (!geoK.has(g)) g.dispose(); for (const t of tex) if (t?.isTexture && !t.isRenderTargetTexture && !texK.has(t)) t.dispose();
+  }
   /** The sun's shadows follow you. */
   function shade(p, base) { const s = 46 / 1024;tg.copy(p); tg.x = Math.round(tg.x / s) * s; tg.z = Math.round(tg.z / s) * s; tg.y = p.y - base > 12 ? inCity && away.city?.above ? p.y - away.city.above(p) : 0 : base; stage.camera.getWorldDirection(t); tg.x += Math.round(t.x * 11 / s) * s; tg.z += Math.round(t.z * 11 / s) * s; sun.target.position.copy(tg); sun.position.copy(tg).addScaledVector(toSun, 45); renderer.shadowMap.needsUpdate = n++ % 2 === 0; }
   const C = { fog0:new THREE.Color(0xadc0cd), fogC:new THREE.Color(0xb4bcc0), fogR:new THREE.Color(0x7d878d), sunN:new THREE.Color(0x9fb9f2), topN:new THREE.Color(0x6f83b8), lowN:new THREE.Color(0x4a4a56), fogN:new THREE.Color(0x101a2c), sun0:new THREE.Color(0xffe6bd), sunC:new THREE.Color(0xdfe6ee), top0:new THREE.Color(0xc4daf5), topC:new THREE.Color(0xc2ccd6), low0:new THREE.Color(0x9a8468), lowC:new THREE.Color(0x75716a), lamp:new THREE.Color(0xfff1de), lamp2:new THREE.Color(0xcfc0ab), gold:new THREE.Color(0xff9c48), topG:new THREE.Color(0xa9b2d4), lowG:new THREE.Color(0xa87c50), fogG:new THREE.Color(0xe8c093), fogH:new THREE.Color(0xdde3dd), sunH:new THREE.Color(0xfff0d2) }; let mist = 0, calm = 1, lamps = 0, golden = 0, hazy = 0; const skyL = new THREE.Color();
@@ -418,7 +424,7 @@ export async function createLand(stage, report = () => {}) {
     sight(a, b) { t.subVectors(b, a); const l = t.length(); t.multiplyScalar(1 / l); return solid.ray(a, t, l) >= l - .3; },
     /** base: height of the floor under you. */
     update(p, dt, base = 0) {
-      const city = p.x > FAR && !!away.city; if (city !== inCity || city && shownCity !== away.city) { shownCity = away.city; inCity = city; dust.visible = !city; if (city) { town.visible = woods.visible = south.visible = far.visible = false; for (const n of near) n[0].visible = false; } away.city?.show(city); stage.camera.far = city ? 3400 : 2700; stage.camera.updateProjectionMatrix(); }
+      const city = p.x > FAR && !!away.city; if (city !== inCity || city && shownCity !== away.city) { if (city && !inCity) sleep(); if (!city && inCity) this.home?.(); shownCity = away.city; inCity = city; dust.visible = !city; if (city) { town.visible = woods.visible = south.visible = far.visible = false; for (const n of near) n[0].visible = false; } away.city?.show(city); stage.camera.far = city ? 3400 : 2700; stage.camera.updateProjectionMatrix(); }
       wings.update(stage.camera.position, calm); nature.update(p, stage.camera.position, city, roofed(p.x, p.y, p.z)); halo.position.copy(stage.camera.position).addScaledVector(toSun, 285); halo.lookAt(stage.camera.position);
       if (city) { sky.position.set(p.x, p.y * .985, p.z); rail.update(p, 0); const up = smooth(20, 220, above(p)); fog.near = lerp(130, 420, up); fog.far = lerp(1250, 2350, up) * (1 - .62 * mist); fog.near *= 1 - .7 * mist; if (away.city.fog) away.city.fog(fog, p, up, mist); away.city.look(p, dt); return shade(p, base); }
       for (const n of near) n[0].visible = (n[1] - p.x) ** 2 + (n[2] - p.z) ** 2 < n[3];

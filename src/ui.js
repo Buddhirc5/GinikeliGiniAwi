@@ -96,6 +96,7 @@ export function createUI(handlers = {}) {
   </nav>
   <button class="kit" data-act="armory" aria-label="Guns"><span id="k-pics"></span><b>Guns</b><small id="k-names"></small></button>
   <div class="invite" hidden><button class="mode main" data-act="accept"><b id="inv">Join room</b><span>Your friends are waiting</span></button><button class="txt" data-act="refuse">Not now</button></div>
+  <div class="invite" id="goback" hidden><button class="mode main" data-act="goback"><b>Continue Story</b><span id="back"></span><img class="snap" src="/story/ch1.webp" alt="" draggable="false"></button><button class="txt" data-act="refuse">Not now</button></div>
   <div class="paused settings" hidden role="dialog" aria-label="Settings"><h2>Settings</h2><p>Lanka mode plays Sri Lankan meme sounds.</p><button class="slab" data-act="lanka"><b>Lanka mode</b><span></span></button><button class="slab" data-act="sound2"><b>Sound</b><span></span></button><button class="slab" data-act="lefty"><b>Fire button</b><span></span></button><button class="slab" data-act="getapp"><b>Get the app</b><span>Install</span></button><button class="slab hot" data-act="closeset"><b>Done</b></button><a class="credits" href="/credits.html">Credits</a></div>
   <div class="paused getapp" hidden role="dialog" aria-label="Get the app"><div class="gethead"><img src="/art/icon-180.png" alt=""><div><h2>Get the app</h2><p>Full screen, opens fast, sits with your other games.</p></div></div><ol id="getsteps"></ol><button class="slab hot" data-act="closeget"><b>Done</b></button></div>
 </section>
@@ -240,7 +241,7 @@ export function createUI(handlers = {}) {
     scan() { $('.scan').hidden = false; call('scan', $('.scan video')); }, closescan() { closeScan(); },
     knockyes() { const k = knocks.shift(); if (k) call('letin', k.id, true); knock(); }, knockno() { const k = knocks.shift(); if (k) call('letin', k.id, false); knock(); },
     accept() { if (needsGate()) return show('gate'); const n = $('#name'); if (!n.value.trim()) { n.focus(); shake($('.plate')); toast('Write your name first'); return; } commitName(); const c = invited; invite(null); call('join', c); },
-    refuse:() => invite(null),
+    refuse:() => { invite(null); back(null); }, goback() { back(null); call('goback'); },
     async share() {
       const url = $('#l-qr').dataset.text; if (!url) return;
       try { if (navigator.share) await navigator.share({ title:'Machan Strike', text:`Join my room ${$('#l-code').textContent}`, url }); else { await navigator.clipboard.writeText(url); toast('Link copied'); } } catch (e) { if (e?.name !== 'AbortError') toast(url); }
@@ -282,6 +283,8 @@ const say = (act, t) => { for (const x of $$(`[data-act=${act}] span`)) x.textCo
   function commitName() { const n = nameIn.value.replace(/\s+/g, ' ').trim().slice(0, 14); if (n !== profile.name) setName(n); else nameIn.value = n; }
   nameIn.addEventListener('change', commitName); nameIn.addEventListener('keydown', e => { if (e.key === 'Enter') nameIn.blur(); });
   function closeScan() { if ($('.scan').hidden) return; $('.scan').hidden = true; call('scanoff'); }
+  /** The phone closed the page while you played: one button brings you back. */
+  function back(m) { $('#goback').hidden = !m; $('.menu').hidden = !!m; $('.kit').hidden = !!m; if (m) $('#back').textContent = m.c === STORY.length - 1 ? m.n || 'Free roam' : STORY[m.c]?.[0] || 'Story'; }
   function invite(code) { invited = code || ''; $('.menu').hidden = !!invited; $('.invite').hidden = !invited; $('.kit').hidden = !!invited; if (invited) { $('#inv').textContent = `Join room ${invited}`; show('home'); } }
   const codeIn = $('#code'); codeIn.addEventListener('input', () => { codeIn.value = codeIn.value.toUpperCase().replace(/[^A-Z]/g, ''); });
   $('.join').addEventListener('submit', e => { e.preventDefault(); const c = codeIn.value; if (c.length !== 4) { shake(codeIn); toast('The code has 4 letters'); codeIn.focus(); return; } codeIn.blur(); call('join', c); });
@@ -517,7 +520,7 @@ const say = (act, t) => { for (const x of $$(`[data-act=${act}] span`)) x.textCo
   if (window.visualViewport) visualViewport.addEventListener('resize', () => { if (document.activeElement?.tagName !== 'INPUT') scrollTo(0, 0); });
 
   return { release,
-    get at() { return screen; }, near, knock, ping, closeScan, show, error, toast, lobby, results, hud, invite,
+    get at() { return screen; }, near, knock, ping, closeScan, show, error, toast, lobby, results, hud, invite, back,
     setProfile(p) {
       if (p.name != null) { profile.name = p.name; nameIn.value = p.name; }
       if (p.loadout) { profile.loadout = p.loadout.map(g => ({ ...g })); profile.loadout.forEach(g => kits[g.id] = kitOf(g)); }

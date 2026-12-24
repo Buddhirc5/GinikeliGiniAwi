@@ -21,19 +21,32 @@ function studio(renderer) {
   return t;
 }
 
-export async function createStage({ canvas }) {
-  const dpr0 = Math.min(window.devicePixelRatio || 1, 2);
+const SMALL = 768;
+/** The pictures of a model at the size a tired phone can hold. */
+async function shrink(root) {
+  const all = new Set(); root.traverse(o => { for (const m of [].concat(o.material || [])) for (const k in m) if (m[k]?.isTexture) all.add(m[k].source); });
+  await Promise.all([...all].map(async s => {
+    const im = s.data, k = SMALL / Math.max(im?.width || 0, im?.height || 0); if (!im || k >= 1) return; const c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+    s.data = globalThis.createImageBitmap ? await createImageBitmap(c) : c; s.needsUpdate = true; if (s.data !== c) c.width = c.height = 0; im.close?.();
+  }));
+}
+
+/** light: smaller pictures, for a phone that ran out of memory before. */
+export async function createStage({ canvas, light = false }) {
+  const dpr0 = Math.min(window.devicePixelRatio || 1, light ? 1.6 : 2);
   const renderer = new THREE.WebGLRenderer({ canvas, alpha:true, antialias:(window.devicePixelRatio || 1) < 2, powerPreference:'high-performance', stencil:false });
   renderer.setClearColor(0, 0); renderer.autoClear = false; renderer.info.autoReset = false;
   renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.08;
+  if (light) renderer.capabilities.maxTextureSize = SMALL;            // three makes bigger pictures smaller by itself
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(65, 1, .05, 400);
   let env = studio(renderer); scene.environment = env.texture; scene.environmentIntensity = .55;
   const hemi = new THREE.HemisphereLight(0xdfeaff, 0x6b5a48, 1.1), sun = new THREE.DirectionalLight(0xfff0d8, 2.2); sun.position.set(-3, 6, 3); scene.add(hemi, sun);
 
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), cache = new Map();
   const load = name => {
-    if (!cache.has(name)) cache.set(name, loader.loadAsync(`${import.meta.env?.BASE_URL ?? '/'}models/${name}.glb`).then(({ scene:g }) => {
+    if (!cache.has(name)) cache.set(name, loader.loadAsync(`${import.meta.env?.BASE_URL ?? '/'}models/${name}.glb`).then(async ({ scene:g }) => {
       g.traverse(o => { if (!o.isMesh) return; if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals(); for (const m of [].concat(o.material)) { m.flatShading = false; if (m.map) m.map.anisotropy = 4; } });
+      if (light) await shrink(g);
       g.updateMatrixWorld(true); return g;
     }).catch(e => { cache.delete(name); throw e; }));
     return cache.get(name);
@@ -57,7 +70,7 @@ export async function createStage({ canvas }) {
   const _q = new THREE.Quaternion();
   const stage = {
     /** true while the camera picture is the background: 3D things must not move against it. */
-    anchored:false, world:null,
+    anchored:false, world:null, light,
     /** Story mode brings its own sky, sun and fog. null puts the usual lights back. */
     setWorld(land) {
       stage.world = land; camera.far = land ? 1500 : 400; camera.updateProjectionMatrix(); hemi.visible = sun.visible = !land; scene.environment = land ? null : env.texture; scene.fog = land ? land.fog : null; stage.gun.setEnv(land ? land.env : env.texture);
