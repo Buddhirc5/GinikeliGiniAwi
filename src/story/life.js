@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { KINDS, paintOf, crewOf } from './mass.js';
 import { Kit } from './machines.js';
-import { CX } from './far.js';
+import { CX, above } from './far.js';
 
 const PI = Math.PI, clamp = (v, a, b) => v < a ? a : v > b ? b : v, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), ease = (r, dt) => 1 - Math.exp(-dt * r), rnd = (a, b) => a + Math.random() * (b - a);
 const hash = (a, b) => { let h = Math.imul(a + 1, 374761393) ^ Math.imul(b + 7, 668265263); h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
@@ -35,7 +35,7 @@ export function createLife({ crash, city, group, land, P, S, cars, fleet, folk, 
 
   /* ---------- traffic ---------- */
   const side = o => { const w = o.e.w, two = w > 11 && !o.halt; let x = o.halt ? w / 2 - o.hw - .25 : two ? w * (o.lane < .5 ? .145 : .35) : Math.max(1.35, w * .21); if (o.kind === 'moto') x = two ? w * (.09 + .31 * o.lane) : Math.max(.8, x - .7 + o.lane * 1.5); return Math.min(x, w / 2 - o.hw - .15); };
-  const spawn = (o, start) => { for (let i = 0; i < 5; i++) { const p = near(start ? 120 : 145, o.big || Math.random() < .5 ? 8.5 : 5); if (!p) return; const d = Math.random() < .5 ? 1 : -1, s = d > 0 ? p.s : p.e.l - p.s; o.e = p.e; o.d = d; o.halt = 0; city.spot(p.e, d, s, side(o), q); const far = Math.hypot(q.x - P.x, q.z - P.z); if (far < 12 || !start && far < 105 && seen(q.x, q.z, 4) || !start && far < 45) { o.e = null; continue; } let bad = false; for (const b of cars) if (b !== o && b.g.visible) { const x = b.g.position.x - q.x, z = b.g.position.z - q.z; if (x * x + z * z < (o.hl + b.hl + 2.5) ** 2) { bad = true; break; } } if (bad) { o.e = null; continue; } o.s = s; o.g.position.set(q.x, 0, q.z); o.yaw = q.yaw; o.v = o.pace * .5; o.wait = 0; o.g.visible = true; return; } };
+  const spawn = (o, start) => { for (let i = 0; i < 5; i++) { const p = near(start ? 120 : 145, o.big || Math.random() < .5 ? 8.5 : 5); if (!p) return; const d = Math.random() < .5 ? 1 : -1, s = d > 0 ? p.s : p.e.l - p.s; o.e = p.e; o.d = d; o.halt = 0; city.spot(p.e, d, s, side(o), q); const far = Math.hypot(q.x - P.x, q.z - P.z); if (far < 12 || !start && far < 105 && seen(q.x, q.z, 4) || !start && far < 45) { o.e = null; continue; } let bad = false; for (const b of cars) if (b !== o && b.g.visible) { const x = b.g.position.x - q.x, z = b.g.position.z - q.z; if (x * x + z * z < (o.hl + b.hl + 2.5) ** 2) { bad = true; break; } } if (bad) { o.e = null; continue; } o.s = s; o.g.position.set(q.x, o.gy = city.height(q.x, q.z), q.z); o.pitch = 0; o.yaw = q.yaw; o.v = o.pace * .5; o.wait = 0; o.g.visible = true; return; } };
   const away = o => { o.loose = 0; if (o.k) { o.k.x = o.k.z = o.w = o.harm = 0; } o.g.visible = false; o.e = null; o.wait = 0; };
   let nextHorn = 3;
   function drive(o, dt) {
@@ -45,11 +45,11 @@ export function createLife({ crash, city, group, land, P, S, cars, fleet, folk, 
     const gap = Math.hypot(q.x - p.x, q.z - p.z), a = wrap(Math.atan2(q.x - p.x, q.z - p.z) - o.yaw), sn = Math.sin(o.yaw), cs = Math.cos(o.yaw), hurry = time() - noise() < 2 && far < 60; let want = o.pace * (hurry ? 1.35 : 1) * (1 - Math.min(.74, Math.abs(a) * .9)), who = null; if (held) want = Math.min(want, Math.max(0, gap - o.hl - .4) * 1.1);
     const stuck = o.wait > 5 && !held, see = (x, z, hl, hw, by) => { const dx = x - p.x, dz = z - p.z, f = dx * sn + dz * cs; if (f <= 0) return; const room = o.hl + hl; if (f > room + 1 + o.v * 1.15) return; const r = Math.abs(dx * cs - dz * sn); if (r < o.hw + hw + (o.kind === 'moto' ? .12 : .28)) { const w = Math.max(0, f - room - (o.kind === 'moto' ? .5 : .9)) * 1.15; if (w < want) { want = w; who = by; } } };
     for (const b of cars) { if (b === o || !b.g.visible) continue; const bp = b.g.position; if (Math.abs(bp.x - p.x) > 22 || Math.abs(bp.z - p.z) > 22) continue; const c = Math.cos(b.yaw - o.yaw); if (b.city && (c < -.4 || stuck && c < .75)) continue; const k = Math.abs(c); see(bp.x, bp.z, b.hl * k + b.hw * (1 - k), b.hw * k + b.hl * (1 - k), b); }
-    if (P.y < 3) see(P.x, P.z, 1.2, .55, P); for (const w of folk.crossing) see(w.x, w.z, .9, .5, w);
+    if (above(P) < 3) see(P.x, P.z, 1.2, .55, P); for (const w of folk.crossing) see(w.x, w.z, .9, .5, w);
     // buses stop for people
     if (o.halt > 0) { o.halt -= dt; if (o.halt < 6) want = 0; if (o.halt <= 0) o.halt = 0; } else if (/^bus/.test(o.kind) && !held && o.s > 15 && o.s < o.e.l - 45 && Math.random() < dt * .03) o.halt = rnd(9, 13);
     const idle = o.v < .4; o.wait = idle && !held && !o.halt ? (o.wait || 0) + dt : 0; if (o.wait > 2.2 && far < 45 && time() > nextHorn && Math.random() < dt * (who === P ? 2 : .6)) { nextHorn = time() + rnd(.7, 2.5); sound('horn', p, who === P ? .8 : .4, o.big ? .62 : o.kind === 'moto' ? 1.35 : rnd(.95, 1.2)); } if (o.wait > 13 && (far > 35 && !seen(p.x, p.z, 4) || far > 110)) return away(o);
-    o.v += clamp(want - o.v, -10 * dt, (o.kind === 'moto' ? 4 : o.big ? 2 : 3) * dt); if (o.v < .02) o.v = 0; const turn = clamp(a * 2.4, -1.4, 1.4) * Math.min(1, o.v / 3) * dt; o.yaw += turn; p.x += sn * o.v * dt; p.z += cs * o.v * dt; if ((o.i + tick) % 3 === 0) o.gy = city.height(p.x, p.z); p.y += ((o.gy || 0) - p.y) * ease(12, dt); o.roll += ((o.kind === 'moto' ? turn * .055 : -turn * .006) / dt * o.v - o.roll) * ease(5, dt);
+    o.v += clamp(want - o.v, -10 * dt, (o.kind === 'moto' ? 4 : o.big ? 2 : 3) * dt); if (o.v < .02) o.v = 0; const turn = clamp(a * 2.4, -1.4, 1.4) * Math.min(1, o.v / 3) * dt; o.yaw += turn; p.x += sn * o.v * dt; p.z += cs * o.v * dt; if ((o.i + tick) % 3 === 0) { o.gy = city.height(p.x, p.z); if (city.busy) { const f = o.hl * .8, m = Math.atan2(city.height(p.x - sn * f, p.z - cs * f) - city.height(p.x + sn * f, p.z + cs * f), f * 2); o.pitch = (o.pitch || 0) + (m - (o.pitch || 0)) * .3; } } p.y += ((o.gy || 0) - p.y) * ease(12, dt); o.roll += ((o.kind === 'moto' ? turn * .055 : -turn * .006) / dt * o.v - o.roll) * ease(5, dt);
   }
   let tick = 0, px = 1e9, pz = 1e9;
   /** The same vehicles stand at the same kerbs every time you come by. */
@@ -63,7 +63,7 @@ export function createLife({ crash, city, group, land, P, S, cars, fleet, folk, 
   /* ---------- people ---------- */
   const open = (x, z) => { const k = city.kind(x - CX, z); return k !== 3 && k !== 9 && city.free(x, z); };
   const region = {
-    count:150, reach:64, top:1.4, spot:city.spot, free:(x, z) => city.free(x, z) && city.kind(x - CX, z) !== 9,
+    get count() { return city.crowd ? 150 * Math.min(1, city.crowd(P.x, P.z)) | 0 : 150; }, reach:64, top:1.4, floor:city.busy ? city.height : undefined, spot:city.spot, free:(x, z) => city.free(x, z) && city.kind(x - CX, z) !== 9,
     /** Most walk along the roads, some across the open places. */
     walk() {
       if (Math.random() < .3) { const r = rnd(6, 58), a = rnd(0, 6.28), x = P.x + Math.sin(a) * r, z = P.z + Math.cos(a) * r, b = rnd(0, 6.28), l = rnd(9, 26); for (let t = 0; t <= 1; t += .2) if (!open(x + Math.sin(b) * l * t, z + Math.cos(b) * l * t)) return null; return { x, z, x2:x + Math.sin(b) * l, z2:z + Math.cos(b) * l, l }; }
@@ -91,9 +91,10 @@ export function createLife({ crash, city, group, land, P, S, cars, fleet, folk, 
   return {
     list, parked, region, route, J, light,
     step(dt) {
-      tick++; if (first) { first = false; sig.visible = true; park(); for (const o of list) spawn(o, true); } if (Math.hypot(P.x - px, P.z - pz) > 16) park(); const n = weak() ? list.length * .6 | 0 : list.length;
+      tick++; if (first) { first = false; sig.visible = true; park(); for (const o of list) spawn(o, true); } if (Math.hypot(P.x - px, P.z - pz) > 16) park(); const n = list.length * (weak() ? .6 : 1) * (city.busy ? city.busy(P.x, P.z) : 1) | 0;
       for (let i = 0; i < list.length; i++) { const o = list[i]; if (i < n) drive(o, dt); else if (o.e) away(o); if (o.g.visible) show(o); } for (const o of parked) if (o.g.visible) { if (o.loose) crash.slide(o, dt); show(o); } signals(); void S;
       if (time() > nextHorn) { nextHorn = time() + rnd(2, 6); const o = list[Math.random() * list.length | 0]; if (o.g.visible) sound('horn', o.g.position, .5, o.big ? .62 : o.kind === 'moto' ? 1.35 : rnd(.92, 1.25)); }
     }, fresh:hide, hide,
+    dispose() { hide(); const mine = new Set([...list, ...parked]); for (let i = cars.length; i--;) if (mine.has(cars[i])) cars.splice(i, 1); group.remove(sig); poles[0].dispose(); bulbs.dispose(); },
   };
 }

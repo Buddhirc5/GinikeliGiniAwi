@@ -89,7 +89,8 @@ function mountains(T, fog) {
 /* ---------- long grass that is always round you ---------- */
 const LONG = 0, BLOOM = 1, SHORT = 2, GOLD = 3, SUN = 4, WEED = 5, CELL = [[0, .5, .5, 1], [.5, .5, 1, 1], [0, 0, .25, .5], [.25, 0, .5, .5], [.5, 0, .75, .5], [.75, 0, 1, .5]];
 /** N x N places, S metres apart; inner: nothing closer than this. */
-function meadow(T, kind, N, S, inner = 0) {
+export { SHORT, LONG, BLOOM, GOLD, SUN, WEED, value };
+export function meadow(T, kind, N, S, inner = 0) {
   const n = N * N, reach = N * S / 2 - .6, g = new THREE.InstancedBufferGeometry(), p = [], u = [], nn = [], ix = [];
   for (let i = 0; i < 2; i++) { const a = i * 1.5708, c = Math.cos(a), s = Math.sin(a), b = p.length / 3; for (const [x, y] of [[-.5, 0], [.5, 0], [.5, 1], [-.5, 1]]) { p.push(x * c - s * y * .12, y, x * s + c * y * .12); u.push(x + .5, y); nn.push(x * c * .5, 1, x * s * .5); } ix.push(b, b + 1, b + 2, b, b + 2, b + 3); }
   g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nn, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(ix);

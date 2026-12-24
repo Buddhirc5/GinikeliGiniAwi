@@ -1,6 +1,6 @@
 // The people in the street. Many light walkers; the few next to you borrow a full body, so they can look at you, talk, duck and fall.
 import * as THREE from 'three';
-import { DYE, DYES, dyeable } from './mass.js';
+import { DYE, DYES, PRINTF, PRINTV, dyeable, printed } from './mass.js';
 
 const PI = Math.PI, clamp = (v, a, b) => v < a ? a : v > b ? b : v, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), ease = (r, dt) => 1 - Math.exp(-dt * r), rnd = (a, b) => a + Math.random() * (b - a);
 const LOOKS = ['man', 'man', 'man3', 'man3', 'uncle', 'woman', 'woman', 'woman2', 'woman2', 'aunty'], NEAR = 13;
@@ -8,7 +8,7 @@ const LOOKS = ['man', 'man', 'man3', 'man3', 'uncle', 'woman', 'woman', 'woman2'
 export function wearable(h, woman) {
   for (const m of h.meshes) {
     dyeable(m.geometry, m.skeleton.bones, woman); const mat = m.material, was = mat.onBeforeCompile, u = h.dye ||= { value:new THREE.Vector4() };
-    mat.onBeforeCompile = s => { was(s); s.uniforms.uDye = u; s.vertexShader = 'attribute float aDye; uniform vec4 uDye; varying vec4 vDye;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vDye = vec4(uDye.rgb, uDye.a * smoothstep(.35, .7, aDye));'); s.fragmentShader = 'varying vec4 vDye;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + DYES); }; mat.customProgramCacheKey = () => 'clothdye';
+    mat.onBeforeCompile = s => { was(s); s.uniforms.uDye = u; s.uniforms.uCloth = printed(); s.vertexShader = PRINTV + 'attribute float aDye; uniform vec4 uDye; varying vec4 vDye;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vDye = vec4(uDye.rgb, uDye.a * smoothstep(.35, .7, aDye)); vPa = position; vPn = normal;'); s.fragmentShader = PRINTF + 'varying vec4 vDye;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + DYES); }; mat.customProgramCacheKey = () => 'clothdye';
   }
 }
 const spot = { x:0, z:0, yaw:0 }, v = new THREE.Vector3();
@@ -21,7 +21,7 @@ export function createFolk({ people, crowd, P, S, land, seen, time, noise, calm,
   function place(a, look) {
     for (let n = 0; n < (first ? 14 : 3); n++) {
       const w = R.walk(); if (!w) continue; a.w = w; a.d = Math.random() < .5 ? 1 : -1; a.o = a.to = (w.o || 0) + rnd(-.55, .55); a.s = w.s ?? rnd(0, w.l); where(a, a.s); const d = Math.hypot(spot.x - P.x, spot.z - P.z); if (d < 4 || d > R.reach || !first && seen(spot.x, spot.z, 1) && d < R.reach * .72 || !R.free(spot.x, spot.z) || danger(spot.x, spot.z, 24)) continue;
-      a.look = look || LOOKS[Math.random() * LOOKS.length | 0]; a.tint = Math.random() * DYE.length | 0; a.size = rnd(.94, 1.05) * (/^w|^a/.test(a.look) ? .97 : 1); a.pace = rnd(1.05, 1.55) * (a.look === 'uncle' || a.look === 'aunty' ? .85 : 1); a.x = spot.x; a.z = spot.z; a.y = land.ground(a.x, a.z, R.y ?? .5); if (a.y > (R.top ?? 1.3)) continue; a.yaw = spot.yaw; a.v = 0; a.stop = a.fear = a.chat = a.daze = 0; a.on = true; a.phase = Math.random(); return true;
+      a.look = look || LOOKS[Math.random() * LOOKS.length | 0]; a.tint = Math.random() * DYE.length | 0; a.size = rnd(.94, 1.05) * (/^w|^a/.test(a.look) ? .97 : 1); a.pace = rnd(1.05, 1.55) * (a.look === 'uncle' || a.look === 'aunty' ? .85 : 1); a.x = spot.x; a.z = spot.z; a.y = land.ground(a.x, a.z, (R.y ?? .5) + (R.floor?.(a.x, a.z) ?? 0)); if (a.y - (R.floor?.(a.x, a.z) ?? 0) > (R.top ?? 1.3)) continue; a.yaw = spot.yaw; a.v = 0; a.stop = a.fear = a.chat = a.daze = 0; a.on = true; a.phase = Math.random(); return true;
     } return false;
   }
   /** Friends who stand and talk, face to face. */

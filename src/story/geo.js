@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 import { wet, moon } from './wind.js';
 
-/** Layers 0-41 are walls from photos (see WALLS); the rest are plain materials. */
-export const FACADES = 42, L = { roof:42, tiles:43, iron:44, plain:45, shiny:46, road:47, pave:48, grass:49, dirt:50, stone:51, yard:52, sign:53, mosque:32, stoneHall:33, whiteHall:34, station:35, triGlass:36, pink:37, ribs:38, greenGlass:39, scales:40, panels:41 };
+/** Layers up to FACADES are walls from photos (see WALLS); the rest are plain materials. */
+const F = 52; export const FACADES = F, LAYERS = F + 18, L = { roof:F, tiles:F + 1, iron:F + 2, plain:F + 3, shiny:F + 4, road:F + 5, pave:F + 6, grass:F + 7, dirt:F + 8, stone:F + 9, yard:F + 10, sign:F + 11, brick:F + 12, lime:F + 13, carved:F + 14, carving:F + 15, room1:F + 16, room2:F + 17, bank:42, hotel:43, mall:44, old1:45, old2:46, old3:47, arches:48, eaves:49, pharmacy:50, market:51, mosque:32, stoneHall:33, whiteHall:34, station:35, triGlass:36, pink:37, ribs:38, greenGlass:39, scales:40, panels:41 };
 const LIN = new Map(), c0 = new THREE.Color();
 /** A colour as three bytes, ready for the light sums. */
 export const tint = hex => { let v = LIN.get(hex); if (!v) { c0.set(hex); LIN.set(hex, v = [c0.r * 255, c0.g * 255, c0.b * 255]); } return v; };
@@ -66,16 +66,17 @@ export const turn = r => { let a = 0; for (let i = 0, n = r.length; i < n; i++) 
 export const inside = (r, x, z) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > z) !== (r[j][1] > z) && x < (r[j][0] - r[i][0]) * (z - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; };
 
 /** The one material: a stack of pictures, a stack of shapes (light direction, glass), and thin haze for tall things. */
+const A = F - .5, B = L.shiny - .5, C = L.shiny + .5, D = L.pave + .5, E = L.yard + .5;
 export function skinOf(arr, nor, o = {}) {
   const { haze = 1, ...rest } = o, m = new THREE.MeshStandardMaterial({ roughness:.9, metalness:0, envMapIntensity:.8, side:THREE.DoubleSide, ...rest });
   m.onBeforeCompile = s => {
     s.uniforms.uArr = { value:arr }; s.uniforms.uNor = { value:nor }; s.uniforms.uWet = wet; s.uniforms.uMoon = moon;
     s.vertexShader = 'attribute vec4 aC; varying vec3 vAt; varying vec3 vT; flat varying float vL; varying vec2 vU;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vT = aC.rgb; vL = floor(aC.a*255.+.5); vU = uv; vAt = position;');
     s.fragmentShader = 'uniform float uWet; uniform float uMoon; varying vec3 vAt; uniform sampler2DArray uArr; uniform sampler2DArray uNor; varying vec3 vT; flat varying float vL; varying vec2 vU;\n' + s.fragmentShader
-      .replace('#include <map_fragment>', 'vec3 nm = vL < 41.5 ? texture(uNor, vec3(vU, vL)).xyz : vec3(.5,.5,0.); float gl = vL < 41.5 ? nm.z : (vL > 45.5 && vL < 46.5 ? .75 : 0.); diffuseColor.rgb *= texture(uArr, vec3(vU, vL)).rgb * vT * (vL < 41.5 ? 1.22 : 1.); if (gl > .02 && vL < 41.5) { float g2 = texture(uNor, vec3(vU + vec2(.005, .011), vL)).z; diffuseColor.rgb *= 1. - .62 * clamp(gl - g2, 0., 1.); } float gW = vL > 46.5 && vL < 52.5 ? uWet : 0., pud = gW > .01 ? smoothstep(.1, .8, sin(vU.x * 1.9 + sin(vU.y * 1.1) * 1.4) * sin(vU.y * 2.3 + sin(vU.x * .8) * 1.7) + .15) * step(vL, 48.5) : 0.; diffuseColor.rgb *= mix(1., mix(.62, .42, pud), gW);')
-      .replace('#include <emissivemap_fragment>', 'if (uMoon > .01 && vL < 41.5) { vec3 c = floor(vec3(vAt.x / 3.1, vAt.y / 3.35, vAt.z / 3.1)); float h = fract(sin(dot(c, vec3(12.9, 78.2, 37.7))) * 43758.5); totalEmissiveRadiance += mix(vec3(1., .66, .3), vec3(.8, .9, 1.), step(.86, h)) * step(.52, h) * smoothstep(.12, .5, gl) * (.5 + .7 * fract(h * 7.)) * uMoon; }')
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(roughness, .07, gl), mix(.42, .05, pud), gW * step(vL, 48.5));').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = gl*.55;')
-      .replace('#include <normal_fragment_maps>', 'if (vL < 41.5) { vec3 up = normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz); vec2 q = nm.xy*2.-1.; vec3 tn = cross(up, normal); if (dot(tn,tn) > .1) normal = normalize(normalize(tn)*q.x + up*q.y + normal*sqrt(max(.05, 1.-dot(q,q)))); }')
+      .replace('#include <map_fragment>', `vec3 nm = vL < ${A} ? texture(uNor, vec3(vU, vL)).xyz : vec3(.5,.5,0.); float gl = vL < ${A} ? nm.z : (vL > ${B} && vL < ${C} ? .75 : 0.); diffuseColor.rgb *= texture(uArr, vec3(vU, vL)).rgb * vT * (vL < ${A} ? 1.22 : 1.); if (gl > .02 && vL < ${A}) { float g2 = texture(uNor, vec3(vU + vec2(.005, .011), vL)).z; diffuseColor.rgb *= 1. - .62 * clamp(gl - g2, 0., 1.); } float gW = vL > ${C} && vL < ${E} ? uWet : 0., pud = gW > .01 ? smoothstep(.1, .8, sin(vU.x * 1.9 + sin(vU.y * 1.1) * 1.4) * sin(vU.y * 2.3 + sin(vU.x * .8) * 1.7) + .15) * step(vL, ${D}) : 0.; diffuseColor.rgb *= mix(1., mix(.62, .42, pud), gW);`)
+      .replace('#include <emissivemap_fragment>', `if (uMoon > .01 && vL < ${A}) { vec3 c = floor(vec3(vAt.x / 3.1, vAt.y / 3.35, vAt.z / 3.1)); float h = fract(sin(dot(c, vec3(12.9, 78.2, 37.7))) * 43758.5); totalEmissiveRadiance += mix(vec3(1., .66, .3), vec3(.8, .9, 1.), step(.86, h)) * step(.52, h) * smoothstep(.12, .5, gl) * (.5 + .7 * fract(h * 7.)) * uMoon * mix(.16, 1., smoothstep(.004, .12, dot(diffuseColor.rgb, vec3(.34)))); }`)
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = mix(mix(roughness, .07, gl), mix(.42, .05, pud), gW * step(vL, ${D}));`).replace('#include <metalnessmap_fragment>', 'float metalnessFactor = gl*.55;')
+      .replace('#include <normal_fragment_maps>', `if (vL < ${A}) { vec3 up = normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz); vec2 q = nm.xy*2.-1.; vec3 tn = cross(up, normal); if (dot(tn,tn) > .1) normal = normalize(normalize(tn)*q.x + up*q.y + normal*sqrt(max(.05, 1.-dot(q,q)))); }`)
       .replace('#include <fog_fragment>', haze === 1 ? '#include <fog_fragment>' : `#ifdef USE_FOG\n float fogFactor = smoothstep(fogNear, fogFar, vFogDepth)*${haze.toFixed(2)}; gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, fogFactor);\n#endif`);
   }; m.customProgramCacheKey = () => 'cityskin' + haze; return m;
 }

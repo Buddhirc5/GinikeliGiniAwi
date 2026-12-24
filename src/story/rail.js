@@ -3,7 +3,7 @@ import { buildBeach } from './beach.js';
 import * as THREE from 'three';
 import { makeTrain } from './train.js';
 import { seeded } from './wind.js';
-import { far, FAR, CX } from './far.js';
+import { far, FAR, CX, LINES, lineNow, above } from './far.js';
 
 const PI = Math.PI, clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, ease = (r, dt) => 1 - Math.exp(-dt * r);
 const smooth = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
@@ -12,22 +12,21 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 /* ---------- where things are ---------- */
 const X0 = -392, X1 = 392;
 /** The line, seen from above. */
-/** The real line at Fort station in Colombo. */
-const FZ = -1109.1, FK = .0896, FL = Math.hypot(1, FK), FS = 1e5;
-export const railZ = x => x > FAR ? FZ + FK * (x - CX + 420) : 84 + 14 * smooth(185, 275, x) + 12 * smooth(-185, -265, x);
+export const railZ = (x, q = lineNow()) => x > FAR ? q.z0 + q.k * (x - q.x0) : 84 + 14 * smooth(185, 275, x) + 12 * smooth(-185, -265, x);
 /** side: on which side of the line the platform and the city are. */
 export const CITIES = [
   { id:'beach', name:'Fort Beach', line:'Sea wind and an old lighthouse', x:-312, side:1, key:'|v' },
   { id:'town', name:'Machan Town', line:'Kottu, tea and trouble', x:44, side:-1, key:'|s' },
   { id:'hills', name:'Tea Hills', line:'Cold air, hot tea', x:312, side:1, key:'|e' },
-  { id:'colombo', name:'Colombo', line:'Nelum Kuluna and the big city', x:CX - 330, side:1, far:true },
+  { id:'colombo', name:'Colombo', line:'Nelum Kuluna and the big city', x:CX - 330, side:1, far:true, world:'city' },
+  { id:'nuwara', name:'Nuwara Eliya', line:'Hills of tea, cold clean air', x:CX + 115, side:1, far:true, world:'isle' },
 ];
-for (const c of CITIES) c.z = railZ(c.x);
-const [WEST, , EAST, FORT] = CITIES, STREET = [20, 94];                       // where the main street starts and ends, from the line
+for (const c of CITIES) c.z = railZ(c.x, LINES[c.world]);
+const [WEST, , EAST] = CITIES, STREET = [20, 94];                       // where the main street starts and ends, from the line
 export const VALLEY = [226, 24, 12.5];
 const TEA = [[392, 112, 34, 21], [394, 172, 40, 29], [366, 236, 38, 23], [300, 238, 34, 17], [262, 222, 22, 11], [345, 40, 26, 13]], FLAT = [[WEST.x - 58, WEST.x + 42, WEST.z - 4, WEST.z + 106], [EAST.x - 46, EAST.x + 42, EAST.z - 4, EAST.z + 106]];
 const rect = (r, x, z) => Math.hypot(Math.max(r[0] - x, 0, x - r[1]), Math.max(r[2] - z, 0, z - r[3]));
-export const cityAt = (x, z) => x > FAR ? FORT : x < -240 && z > 70 && z < 214 ? WEST : x > 256 && z > 70 && z < 214 ? EAST : Math.abs(x - 44) < 34 && z > 74.4 && z < 92 ? CITIES[1] : null;
+export const cityAt = (x, z) => x > FAR ? CITIES[far.city?.key === 'isle' ? 4 : 3] : x < -240 && z > 70 && z < 214 ? WEST : x > 256 && z > 70 && z < 214 ? EAST : Math.abs(x - 44) < 34 && z > 74.4 && z < 92 ? CITIES[1] : null;
 /** Shapes the country round the line. y: the height without it. */
 export function railY(x, z, y) {
   if (x > -184 && x < 184 || z < 0 || z > 300) return y; const d = Math.abs(z - railZ(x)); let f = d < 13 ? smooth(4, 13, d) : 1;
@@ -42,10 +41,10 @@ export const railFree = (x, z) => { if (Math.abs(z - railZ(clamp(x, X0, X1))) < 
 
 /* ---------- distance along the line ---------- */
 const TAB = [0]; for (let x = X0 + 1; x <= X1; x++) TAB.push(TAB[TAB.length - 1] + Math.hypot(1, railZ(x) - railZ(x - 1)));
-export const sOf = x => { if (x > FAR) return FS + (x - CX) * FL; const i = clamp(Math.floor(x - X0), 0, TAB.length - 2); return lerp(TAB[i], TAB[i + 1], x - X0 - i); };
-const xOf = s => { if (s > 5e4) return CX + (s - FS) / FL; let a = 0, b = TAB.length - 1; while (b - a > 1) { const m = a + b >> 1; if (TAB[m] <= s) a = m; else b = m; } return X0 + a + (s - TAB[a]) / (TAB[b] - TAB[a]); };
+export const sOf = (x, q = lineNow()) => { if (x > FAR) return q.s + (x - CX) * q.l; const i = clamp(Math.floor(x - X0), 0, TAB.length - 2); return lerp(TAB[i], TAB[i + 1], x - X0 - i); };
+const lineAt = s => s > 1.5e5 ? LINES.isle : s > 5e4 ? LINES.city : null, xOf = s => { const q = lineAt(s); if (q) return CX + (s - q.s) / q.l; let a = 0, b = TAB.length - 1; while (b - a > 1) { const m = a + b >> 1; if (TAB[m] <= s) a = m; else b = m; } return X0 + a + (s - TAB[a]) / (TAB[b] - TAB[a]); };
 /** A spot beside the line: s along it, side to the south, y up. */
-export function along(s, side = 0, y = 0, out = V()) { const x = xOf(s), z = railZ(x), k = railZ(x + .5) - railZ(x - .5), l = Math.hypot(1, k); return out.set(x - k / l * side, y, z + side / l); }
+export function along(s, side = 0, y = 0, out = V()) { const q = lineAt(s) || undefined, x = xOf(s), z = railZ(x, q), k = railZ(x + .5, q) - railZ(x - .5, q), l = Math.hypot(1, k); return out.set(x - k / l * side, y + (q?.y || 0), z + side / l); }
 
 /** Fields, tea and gravel on the painted map of the country. */
 export function paintRail(g, X, Z, K) {
@@ -58,6 +57,12 @@ export function paintRail(g, X, Z, K) {
 
 const board = (text, small) => { const c = document.createElement('canvas'); c.width = 512; c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#f2c230'; g.fillRect(0, 0, 512, 128); g.strokeStyle = '#17191b'; g.lineWidth = 7; g.strokeRect(9, 9, 494, 110); g.fillStyle = '#17191b'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 58px "Barlow Condensed","Arial Narrow",sans-serif'; g.fillText(text.toUpperCase(), 256, 52, 460); g.font = '500 25px "Barlow Condensed","Arial Narrow",sans-serif'; g.fillText(small, 256, 97, 460); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return new THREE.MeshLambertMaterial({ map:t }); };
 
+/** One tea bush: a dark heart, and real leaves all over it. */
+export function teaBush(rnd) {
+  const core = new THREE.IcosahedronGeometry(.45, 0).scale(1.3, .62, 1.02).translate(0, .16, 0), p = [...core.attributes.position.array], nn = [], u = [], c = [], n0 = p.length / 3; for (let i = 0; i < n0; i++) { const l = Math.hypot(p[i * 3], p[i * 3 + 1] * 1.6, p[i * 3 + 2]) || 1; nn.push(p[i * 3] / l, p[i * 3 + 1] * 1.6 / l, p[i * 3 + 2] / l); u.push(.586 + rnd() * .012, .375 + rnd() * .012); const k = .22 + .2 * clamp(p[i * 3 + 1] + .2, 0, 1); c.push(k, k, k * .8); }
+      for (let i = 0; i < 17; i++) { const a = i * 2.4, up = i < 5 ? .92 : [-.22, .25, .55][i % 3], r = Math.sqrt(1 - up * up), N = V(Math.cos(a) * r, up, Math.sin(a) * r), C = V(N.x * .82, .2 + N.y * .5, N.z * .66), X = V(-Math.sin(a), 0, Math.cos(a)), Y = V().crossVectors(X, N).lerp(N, .3).normalize(), w = .5 + rnd() * .14, q = [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]], cx = i % 4, k = .75 + rnd() * .35; for (const [x, y] of q) { p.push(C.x + X.x * x * w + Y.x * y * w * .8, C.y + X.y * x * w + Y.y * y * w * .8, C.z + X.z * x * w + Y.z * y * w * .8); nn.push(N.x * .6, .8, N.z * .6); u.push((cx + .5 + x * .47) / 4, .75 + (.5 + y * .47) / 4); const l = k * (y < 0 ? .72 : 1.05); c.push(l * .9, l, l * .75); } }
+      const o = new THREE.BufferGeometry(); for (const [k, v, z] of [['position', p, 3], ['normal', nn, 3], ['uv', u, 2], ['color', c, 3]]) o.setAttribute(k, new THREE.Float32BufferAttribute(v, z));return o;
+}
 /** kit: the tools of land.js. Returns the groups of the two new cities. */
 export function buildRail(kit) {
   const { T, B, solid, prop, palm, banana, tree, card, AT, height, shop, sheet, line, land, wet, wrapSteps, rails, south, far, group } = kit, rnd = seeded(4711), box = (a, b, c, d, h, low) => solid.add(a, b, c, d, h, low), east = new THREE.Group(), west = new THREE.Group(); group.add(east, west); const home = { '|s':south, '|e':east, '|v':west }, own = [];
@@ -144,9 +149,7 @@ export function buildRail(kit) {
       for (const s of [-1, 1]) { const A = [x + s * (W / 2 + .8), H - .3, z + s * (D / 2 + .7)], C = [x + s * (W / 2 + .8), H - .3, z - s * (D / 2 + .7)], E = [x, H + 3.4, z - s * (D / 2 + .7)], F = [x, H + 3.4, z + s * (D / 2 + .7)]; B.quad('iron|e', A, C, E, F, [0, 0, 14, 2.4], [.42, .86, .62]); B.quad('iron|e', C, A, F, E, [0, 0, 14, 2.4], [.3, .4, .34]); B.quad('white|e', [x - s * W / 2, H, z + s * D / 2], [x + s * W / 2, H, z + s * D / 2], [x, H + 3.3, z + s * D / 2], [x, H + 3.3, z + s * D / 2], undefined, [1.02, 1, .93]); } for (const e of [-9, 0, 9]) B.tube('metal|e', [x, H + 3, z + e], [x, H + 4.8, z + e], .4, .4, { n:8, col:[1.5, 1.5, 1.45] }); const m = board('Hill Tea Factory', 'Fresh from the bush'); own.push(m); const s = new THREE.Mesh(new THREE.PlaneGeometry(9, 2.25), m); s.position.set(x + W / 2 + .2, 7.2, z); s.rotation.y = PI / 2; east.add(s); for (const [k, a, b] of [['crate', 7, 4], ['crate', 7.2, 5.2], ['bags', 7, -4], ['bags', 7.6, -5]]) { prop(k, x + a, z + b, rnd()); box(x + a - .5, x + a + .5, z + b - .5, z + b + .5, .9); } }
     // tea: round bushes in rows that follow the slope
     // a dark heart, and real leaves all over it
-    const g = (() => { const core = new THREE.IcosahedronGeometry(.45, 0).scale(1.3, .62, 1.02).translate(0, .16, 0), p = [...core.attributes.position.array], nn = [], u = [], c = [], n0 = p.length / 3; for (let i = 0; i < n0; i++) { const l = Math.hypot(p[i * 3], p[i * 3 + 1] * 1.6, p[i * 3 + 2]) || 1; nn.push(p[i * 3] / l, p[i * 3 + 1] * 1.6 / l, p[i * 3 + 2] / l); u.push(.586 + rnd() * .012, .375 + rnd() * .012); const k = .22 + .2 * clamp(p[i * 3 + 1] + .2, 0, 1); c.push(k, k, k * .8); }
-      for (let i = 0; i < 17; i++) { const a = i * 2.4, up = i < 5 ? .92 : [-.22, .25, .55][i % 3], r = Math.sqrt(1 - up * up), N = V(Math.cos(a) * r, up, Math.sin(a) * r), C = V(N.x * .82, .2 + N.y * .5, N.z * .66), X = V(-Math.sin(a), 0, Math.cos(a)), Y = V().crossVectors(X, N).lerp(N, .3).normalize(), w = .5 + rnd() * .14, q = [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]], cx = i % 4, k = .75 + rnd() * .35; for (const [x, y] of q) { p.push(C.x + X.x * x * w + Y.x * y * w * .8, C.y + X.y * x * w + Y.y * y * w * .8, C.z + X.z * x * w + Y.z * y * w * .8); nn.push(N.x * .6, .8, N.z * .6); u.push((cx + .5 + x * .47) / 4, .75 + (.5 + y * .47) / 4); const l = k * (y < 0 ? .72 : 1.05); c.push(l * .9, l, l * .75); } }
-      const o = new THREE.BufferGeometry(); for (const [k, v, z] of [['position', p, 3], ['normal', nn, 3], ['uv', u, 2], ['color', c, 3]]) o.setAttribute(k, new THREE.Float32BufferAttribute(v, z)); return o; })(); const spots = []; for (const [a, b, r] of TEA) for (let d = 4; d < r - 3; d += 2.7) { const k = Math.floor(2 * PI * d / 1.75); for (let i = 0; i < k; i++) { const t = i / k * 2 * PI; if (i % 17 > 14 && r > 20) continue; const x = a + Math.cos(t) * d, z = b + Math.sin(t) * d; if (Math.abs(z - railZ(x)) < 8 || rect(FLAT[1], x, z) < 2 || Math.hypot(x, z - 60) > 432) continue; spots.push([x, z, t]); } }
+    const g = teaBush(rnd); const spots = []; for (const [a, b, r] of TEA) for (let d = 4; d < r - 3; d += 2.7) { const k = Math.floor(2 * PI * d / 1.75); for (let i = 0; i < k; i++) { const t = i / k * 2 * PI; if (i % 17 > 14 && r > 20) continue; const x = a + Math.cos(t) * d, z = b + Math.sin(t) * d; if (Math.abs(z - railZ(x)) < 8 || rect(FLAT[1], x, z) < 2 || Math.hypot(x, z - 60) > 432) continue; spots.push([x, z, t]); } }
     const teaM = new THREE.MeshLambertMaterial({ vertexColors:true, map:T.crowns, color:0xa6bd8e, alphaTest:.36, side:THREE.DoubleSide }), m4 = new THREE.Matrix4(), qq = new THREE.Quaternion(), up = V(0, 1, 0), parts = {}; for (const s of spots) (parts[`${Math.floor(s[0] / 45)}_${Math.floor(s[1] / 45)}`] ||= []).push(s); for (const k in parts) { const im = new THREE.InstancedMesh(g, teaM, parts[k].length); parts[k].forEach(([x, z, t], i) => { const s = .8 + rnd() * .35; im.setMatrixAt(i, m4.compose(V(x, height(x, z), z), qq.setFromAxisAngle(up, -t + PI / 2), V(s, s, s))); }); im.computeBoundingSphere(); im.receiveShadow = true; im.matrixAutoUpdate = false; east.add(im); } teaM.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', 'normal *= faceDirection;\n#include <lights_fragment_begin>'); }; own.push(teaM);
     // stone steps up to a white look-out on the highest hill
     { const [a, b, r, hh] = TEA[1], x0 = a - r + 2, k = 64, dx = (r - 3) / k; for (let i = 0; i < k; i++) { const x = x0 + (i + .5) * dx, y = height(x, b); B.box('stone|e', x, y - .5, b, dx + .02, .56, 2.4, { s:2, col:[1.05, 1, .92] }); } B.box('white|e', a, hh - .6, b, 7, .8, 7, { s:4 }); box(a - 3.5, a + 3.5, b - 3.5, b + 3.5, hh + .2, hh - 2); for (const [x, z] of [[-3, -3], [3, -3], [3, 3], [-3, 3]]) { B.box('white|e', a + x, hh + .2, b + z, .35, 2.8, .35, {}); box(a + x - .2, a + x + .2, b + z - .2, b + z + .2, hh + 3, hh); } for (const [p, s] of [[[-1, 1], [1, 1]], [[1, 1], [1, -1]], [[1, -1], [-1, -1]], [[-1, -1], [-1, 1]]]) { const A = [a + p[0] * 4, hh + 3, b + p[1] * 4], C = [a + s[0] * 4, hh + 3, b + s[1] * 4], E = [a, hh + 5.2, b]; B.quad('tiles|e', A, C, E, E, [0, 0, 3, 1.6]); B.quad('board|e', C, A, E, E, [0, 0, 3, 1.6], [.6, .55, .45]); } } }
@@ -158,14 +161,14 @@ export function createRide(k) {
   const { group, land, camera, hud, audio, P, S, me, extras, onEvent } = k, tr = makeTrain(land.T.train1), a = V(), b = V(), e = V(), f = V(), L = tr.length; group.add(tr.root); land.lit(tr.root); let at = CITIES[1], s = 0, dir = 1, solidBox = null;
   /** Puts the train on the line. s0: middle of the train. */
   const put = (s0, d) => { s = s0; dir = d; for (const c of tr.cars) { const m = s0 + d * (L / 2 - c.o), q = c.l * .33; along(m + d * q, 0, .2, a); along(m - d * q, 0, .2, b); c.g.position.addVectors(a, b).multiplyScalar(.5); c.g.rotation.y = Math.atan2(a.x - b.x, a.z - b.z); } };
-  const stand = c => { at = c; put(sOf(c.x), dir); for (const o of solidBox || []) o.on = false; if (c.far && far.city !== c.of) c.solid = null; c.of = far.city; c.solid ||= c.far ? tr.cars.map(q => far.city.hard.box(q.g.position.x - CX, q.g.position.z, q.l, 2.7, 4.2, 0, q.g.rotation.y - PI / 2)) : tr.cars.map(q => { const p = q.g.position; return land.solid.add(p.x - q.l / 2, p.x + q.l / 2, p.z - 1.35, p.z + 1.35, 4); }); for (const o of c.solid) o.on = true; solidBox = c.solid; };
+  const stand = c => { at = c; put(sOf(c.x, LINES[c.world]), dir); for (const o of solidBox || []) o.on = false; if (c.far && far.city !== c.of) c.solid = null; c.of = far.city; c.solid ||= c.far ? tr.cars.map(q => far.city.hard.box(q.g.position.x - CX, q.g.position.z, q.l, 2.7, q.g.position.y + 4, q.g.position.y - .2, q.g.rotation.y - PI / 2)) : tr.cars.map(q => { const p = q.g.position; return land.solid.add(p.x - q.l / 2, p.x + q.l / 2, p.z - 1.35, p.z + 1.35, 4); }); for (const o of c.solid) o.on = true; solidBox = c.solid; };
   stand(CITIES[1]);
   const inCar = (i, x, y, z, out) => out.set(x, y, z).applyAxisAngle(up, tr.cars[i].g.rotation.y).add(tr.cars[i].g.position), up = V(0, 1, 0);
-  let R = null;
+  let R = null; const here = c => far.city?.key === c.world && far.city.done;
   /** Between the old line and Colombo: the same country, then the real station. */
   function trip(A, B) {
-    const d = Math.sign(B.x - A.x), O = A.far ? B : A, list = [], sa = sOf(A.x), sb = sOf(B.x); list.push({ t:4.2, s:t => sa + d * .9 * t * t, v:t => 1.8 * t, cam(t) { if (A.far) { along(sa + d * (L / 2 + 8 + t * .5), A.side * 3.1, 2.5, camera.position); } else along(sa + d * (L / 2 + 9 + t * .5), A.side * 3.5, 2.7, camera.position); along(s + d * L * .3, 0, 2, f); }, snd:'whistle' });
-    const mid = O.id === 'beach' ? [chase(-104, 1, d), door(60, d)] : O.id === 'town' ? [door(165, d), crossing(226, d)] : [crossing(226, d), door(120, d)]; list.push(...(A.far ? mid.reverse() : mid)); if (B.far) list.push({ wait:true, ...chase(120, -1, d) });
+    const d = Math.sign(B.x - A.x), O = A.far && B.far ? { id:'hills' } : A.far ? B : A, list = [], sa = sOf(A.x, LINES[A.world]), sb = sOf(B.x, LINES[B.world]); list.push({ t:4.2, s:t => sa + d * .9 * t * t, v:t => 1.8 * t, cam(t) { if (A.far) { along(sa + d * (L / 2 + 8 + t * .5), A.side * 3.1, 2.5, camera.position); } else along(sa + d * (L / 2 + 9 + t * .5), A.side * 3.5, 2.7, camera.position); along(s + d * L * .3, 0, 2, f); }, snd:'whistle' });
+    const mid = O.id === 'beach' ? [chase(-104, 1, d), door(60, d)] : O.id === 'town' ? [door(165, d), crossing(226, d)] : [crossing(226, d), door(120, d)]; list.push(...(A.far && !B.far ? mid.reverse() : mid)); if (B.far) list.push({ wait:true, ...chase(120, -1, d) });
     list.push(B.far ? { t:6, last:true, s:t => sb - d * 1.2 * (6 - t) ** 2, v:t => 2.4 * (6 - t), cam(t) { const u = t / 6; along(sb + d * (44 - u * 12), -B.side * (13 - u * 6), 11 - u * 7.4, camera.position); along(s + d * (L / 2 - 8 - u * 6), 0, 2.4, f); }, title:B, snd:'whistle' } : arriving(B, sb, d)); return list;
   }
   const mid = x => sOf(x), chase = (x, side, d) => ({ t:4.4, s:t => mid(x) + d * (t - 2.2) * 21, v:() => 21, cam(t) { const o = L * .38 - t * 5; along(s + d * o, side * (13 + t * 1.2), 3.2 + t * .9, camera.position); camera.position.y = Math.max(camera.position.y, land.height(camera.position.x, camera.position.z) + 1.6); along(s + d * (o - 9), 0, 2, f); } });
@@ -181,19 +184,19 @@ export function createRide(k) {
   return {
     train:tr, get at() { return at; }, get on() { return !!R; }, stand,
     /** Which train label to show here, or null. */
-    near() { if (R) return false; const c = at; return Math.abs(P.x - c.x) < L / 2 && (P.z - railZ(P.x)) * c.side > -3 && (P.z - railZ(P.x)) * c.side < 7.4 && P.y < 2; },
-    go(B) { if (R || B === at) return; const A = at; if (B.far && !far.city) { this.fail = false; k.loadCity().catch(e => { console.warn('Colombo', e); this.fail = true; }); } for (const o of solidBox) o.on = false; dir = Math.sign(B.x - at.x); R = { A:at, B, list:shots(at, B), i:0, t:0, clack:0 }; S.ride = R; me.reset(); hud.film(true); onEvent({ type:'drive', on:true }); k.stage.gun.show(false); hud.shade(.45); void A; this.cut(); },
-    cut() { const q = R.list[R.i]; if (q.last && R.B.far) far.city.ready(b.set(R.B.x, 3, R.B.z)); if (q.snd) audio.play(q.snd, { volume:q.last ? .6 : 1 }); hud.title(q.title ? q.title.name : '', q.title?.line); me.root.visible = !!q.door; extras.forEach((h, i) => { h.root.visible = i < 6; }); },
+    near() { if (R) return false; const c = at; return (!c.far || far.city?.key === c.world) && Math.abs(P.x - c.x) < L / 2 && (P.z - railZ(P.x)) * c.side > -3 && (P.z - railZ(P.x)) * c.side < 7.4 && above(P) < 2; },
+    go(B) { if (R || B === at) return; const A = at; this.fail = false; this.asked = false; for (const o of solidBox) o.on = false; dir = Math.sign(B.x - at.x); R = { A:at, B, list:shots(at, B), i:0, t:0, clack:0 }; S.ride = R; me.reset(); hud.film(true); onEvent({ type:'drive', on:true }); k.stage.gun.show(false); hud.shade(.45); void A; this.cut(); },
+    cut() { const q = R.list[R.i]; if (R.B.far && !this.asked && (R.i || !R.A.far)) { this.asked = true; if (far.city?.key !== R.B.world || !far.city.done) k.loadCity(R.B.world).catch(e => { console.warn(R.B.name, e); this.fail = true; }); } if (q.last && R.B.far) far.city.ready(b.set(R.B.x, 3 + LINES[R.B.world].y, R.B.z)); if (q.snd) audio.play(q.snd, { volume:q.last ? .6 : 1 }); hud.title(q.title ? q.title.name : '', q.title?.line); me.root.visible = !!q.door; extras.forEach((h, i) => { h.root.visible = i < 6; }); },
     step(dt) {
-      const q = R.list[R.i]; R.t += dt; if (R.t >= q.t) { if (q.wait && this.fail) { const A = CITIES.find(c => c === R.A) || CITIES[1]; R.B = A; onEvent({ type:'note', text:'Colombo could not load. Check your internet.' }); return this.end(); } if (q.wait && !far.city?.done) { R.t = 0; R.list[R.i] = { wait:true, ...(q.door ? chase(120, -1, dir) : door(60, dir)) }; hud.shade(.3); this.cut(); return this.step(1e-4); } if (++R.i >= R.list.length) return this.end(); R.t = 0; this.cut(); return this.step(1e-4); } const t = R.t; put(q.s(t), dir); q.cam(t); const v = q.v(t), sh = v * .0006; camera.position.y += Math.sin(k.time() * 31) * sh; camera.lookAt(f); if (t > q.t - .3 && q.last) hud.shade(.4);
+      const q = R.list[R.i]; R.t += dt; if (R.t >= q.t) { if (q.wait && this.fail) { const t = `${R.B.name} could not load. Check your internet.`; R.B = R.A.far ? CITIES[1] : R.A; onEvent({ type:'note', text:t }); return this.end(); } if (q.wait && !here(R.B)) { R.t = 0; R.list[R.i] = { wait:true, ...(q.door ? chase(120, -1, dir) : door(60, dir)) }; hud.shade(.3); this.cut(); return this.step(1e-4); } if (++R.i >= R.list.length) return this.end(); R.t = 0; this.cut(); return this.step(1e-4); } const t = R.t; put(q.s(t), dir); q.cam(t); const v = q.v(t), sh = v * .0006; camera.position.y += Math.sin(k.time() * 31) * sh; camera.lookAt(f); if (t > q.t - .3 && q.last) hud.shade(.4);
       if (q.door) { const h = me; h.want.sit = h.want.wheel = h.want.fall = h.want.hang = 0; inCar(1, 1.04, tr.floor, tr.door, h.root.position); h.root.rotation.set(0, tr.cars[1].g.rotation.y + 1.1, 0); h.update(dt, 0, {}); }
       extras.forEach((h, i) => { if (i > 5) return; h.want.sit = 1; h.want.wheel = h.want.talk = h.want.duck = h.want.cover = 0; inCar(1 + (i >> 2), i % 2 ? .88 : -.88, tr.floor - .42, [2.4, 4, -.8, .8, 2.4, -2.4][i], h.root.position); h.root.rotation.y = tr.cars[1 + (i >> 2)].g.rotation.y; h.update(dt, 0, {}); });
       along(s, 0, .2, P); S.speed = v; S.vx = S.vz = S.vy = 0; audio.engine(clamp(v / 22, .05, 1), 'train'); R.clack += v * dt; if (R.clack > 7.2) { R.clack %= 7.2; audio.play('clack', { volume:q.door ? .9 : .5 }); }
     },
     end() { const { B } = R; R = null; S.ride = null; me.root.visible = false; me.reset(); extras.forEach(h => { h.want.sit = 0; h.root.visible = false; h.reset(); }); audio.engine(null); stand(B); hud.film(false); hud.title(''); onEvent({ type:'drive', on:false }); k.stage.gun.show(true); k.arrive(B); hud.shade(.5); },
     /** Straight to the last picture, or out of it. */
-    skip() { if (!R) return; if (R.B.far && !far.city?.done) return; if (R.i < R.list.length - 1) { R.i = R.list.length - 1; R.t = 0; hud.shade(.3); this.cut(); } else this.end(); },
+    skip() { if (!R) return; if (R.B.far && !here(R.B)) { if (!this.asked) { R.i = 1; R.t = 0; this.cut(); } return; } if (R.i < R.list.length - 1) { R.i = R.list.length - 1; R.t = 0; hud.shade(.3); this.cut(); } else this.end(); },
     /** A new mission starts: no film may be left running. */
-    clear(c) { if (R) { if (R.B.far && !far.city?.done) R.B = R.A; this.end(); } stand(c || CITIES[1]); },
+    clear(c) { if (R) { if (R.B.far && !here(R.B)) R.B = R.A.far && !here(R.A) ? CITIES[1] : R.A; this.end(); } stand(c || CITIES[1]); },
   };
 }

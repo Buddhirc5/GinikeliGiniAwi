@@ -2,7 +2,7 @@
 import './story.css';
 import { createKeys } from './keys.js';
 import * as THREE from 'three';
-import { SHEETS, picture } from './map.js';
+import { SHEETS, picture, sheetOf } from './map.js';
 
 const S = 2, v = new THREE.Vector3();
 const ICON = {
@@ -91,7 +91,7 @@ export function createStoryHud(P, on) {
   }
   let zoom = 1; picture('home').catch(() => {});
   function mini(s) {
-    const g = mg, C = 112, k = 2.05 / S * 1.5 * (zoom += ((s.fly ? .45 : 1) - zoom) * .08); g.save(); g.clearRect(0, 0, 224, 224); g.beginPath(); g.arc(C, C, C - 3, 0, 7); g.clip(); g.fillStyle = '#2f4a3a'; g.fillRect(0, 0, 224, 224); g.translate(C, C); g.rotate(s.yaw + Math.PI); g.scale(k, k); const F = SHEETS[s.x > 3000 ? 'city' : 'home']; if (F.img) g.drawImage(F.img, -(s.x - F.x0) * S, -(s.z - F.z0) * S, F.w / F.s * S, F.h / F.s * S); else if (s.x > 3000) picture('city').catch(() => {});
+    const g = mg, C = 112, k = 2.05 / S * 1.5 * (zoom += ((s.fly ? .45 : 1) - zoom) * .08); g.save(); g.clearRect(0, 0, 224, 224); g.beginPath(); g.arc(C, C, C - 3, 0, 7); g.clip(); g.fillStyle = '#2f4a3a'; g.fillRect(0, 0, 224, 224); g.translate(C, C); g.rotate(s.yaw + Math.PI); g.scale(k, k); const F = SHEETS[sheetOf(s.x)]; if (F.img) g.drawImage(F.img, -(s.x - F.x0) * S, -(s.z - F.z0) * S, F.w / F.s * S, F.h / F.s * S); else if (s.x > 3000) picture(sheetOf(s.x)).catch(() => {});
     if (s.route) { g.strokeStyle = '#ffc531'; g.lineWidth = 5; g.lineJoin = 'round'; g.beginPath(); for (const [x, z] of s.route) g.lineTo((x - s.x) * S, (z - s.z) * S); g.stroke(); }
     const dot = (x, z, f, r) => { g.fillStyle = '#00000088'; g.beginPath(); g.arc((x - s.x) * S, (z - s.z) * S, r + 1.2, 0, 7); g.fill(); g.fillStyle = f; g.beginPath(); g.arc((x - s.x) * S, (z - s.z) * S, r, 0, 7); g.fill(); };
     for (const [x, z, t] of s.dots) dot(x, z, t === 'foe' ? '#ff3b30' : t === 'friend' ? '#3fe0b0' : '#ffffff', t === 'foe' ? 4 : 3.4);

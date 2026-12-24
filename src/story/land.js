@@ -6,7 +6,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { moon, wind, wet, LEAF, seeded } from './wind.js';
 import { PLANTS, BEDS, COCONUT, KITHUL, BAMBOO, JAK, MANGROVE, MANGO, ARALIYA, BO, RAIN, FLAME } from './flora.js';
 import { createNature, treeSkins, treeParts, farShape, floraParts, floraFar } from './nature.js';
-import { far as away, FAR } from './far.js';
+import { far as away, above, FAR } from './far.js';
 import { vehicles } from './cars.js';
 import { shop, hut } from './shop.js';
 import { createWings } from './wings.js';
@@ -394,9 +394,9 @@ export async function createLand(stage, report = () => {}) {
   let air = env; const glossy = new Set();
   const lit = root => (root.traverse(o => { for (const m of [].concat(o.material || [])) if (m.isMeshStandardMaterial) { m.envMap = air; glossy.add(m); } }), root); lit(group);
 
-  const way = new Way(solid), t = V(), tg = V(); let n = 0, wt = 0; const lerp = (a, b, k) => a + (b - a) * k; let inCity = false;
+  const way = new Way(solid), t = V(), tg = V(); let n = 0, wt = 0; const lerp = (a, b, k) => a + (b - a) * k; let inCity = false, shownCity = null;
   /** The sun's shadows follow you. */
-  function shade(p, base) { const s = 46 / 1024;tg.copy(p); tg.x = Math.round(tg.x / s) * s; tg.z = Math.round(tg.z / s) * s; tg.y = p.y - base > 12 ? 0 : base; stage.camera.getWorldDirection(t); tg.x += Math.round(t.x * 11 / s) * s; tg.z += Math.round(t.z * 11 / s) * s; sun.target.position.copy(tg); sun.position.copy(tg).addScaledVector(toSun, 45); renderer.shadowMap.needsUpdate = n++ % 2 === 0; }
+  function shade(p, base) { const s = 46 / 1024;tg.copy(p); tg.x = Math.round(tg.x / s) * s; tg.z = Math.round(tg.z / s) * s; tg.y = p.y - base > 12 ? inCity && away.city?.above ? p.y - away.city.above(p) : 0 : base; stage.camera.getWorldDirection(t); tg.x += Math.round(t.x * 11 / s) * s; tg.z += Math.round(t.z * 11 / s) * s; sun.target.position.copy(tg); sun.position.copy(tg).addScaledVector(toSun, 45); renderer.shadowMap.needsUpdate = n++ % 2 === 0; }
   const C = { fog0:new THREE.Color(0xadc0cd), fogC:new THREE.Color(0xb4bcc0), fogR:new THREE.Color(0x7d878d), sunN:new THREE.Color(0x9fb9f2), topN:new THREE.Color(0x6f83b8), lowN:new THREE.Color(0x4a4a56), fogN:new THREE.Color(0x101a2c), sun0:new THREE.Color(0xffe6bd), sunC:new THREE.Color(0xdfe6ee), top0:new THREE.Color(0xc4daf5), topC:new THREE.Color(0xc2ccd6), low0:new THREE.Color(0x9a8468), lowC:new THREE.Color(0x75716a), lamp:new THREE.Color(0xfff1de), lamp2:new THREE.Color(0xcfc0ab), gold:new THREE.Color(0xff9c48), topG:new THREE.Color(0xa9b2d4), lowG:new THREE.Color(0xa87c50), fogG:new THREE.Color(0xe8c093), fogH:new THREE.Color(0xdde3dd), sunH:new THREE.Color(0xfff0d2) }; let mist = 0, calm = 1, lamps = 0, golden = 0, hazy = 0; const skyL = new THREE.Color();
   return {
     /** The light of the weather: all 0..1. */
@@ -418,9 +418,9 @@ export async function createLand(stage, report = () => {}) {
     sight(a, b) { t.subVectors(b, a); const l = t.length(); t.multiplyScalar(1 / l); return solid.ray(a, t, l) >= l - .3; },
     /** base: height of the floor under you. */
     update(p, dt, base = 0) {
-      const city = p.x > FAR && !!away.city; if (city !== inCity) { inCity = city; dust.visible = !city; if (city) { town.visible = woods.visible = south.visible = far.visible = false; for (const n of near) n[0].visible = false; } away.city?.show(city); stage.camera.far = city ? 3400 : 2700; stage.camera.updateProjectionMatrix(); }
+      const city = p.x > FAR && !!away.city; if (city !== inCity || city && shownCity !== away.city) { shownCity = away.city; inCity = city; dust.visible = !city; if (city) { town.visible = woods.visible = south.visible = far.visible = false; for (const n of near) n[0].visible = false; } away.city?.show(city); stage.camera.far = city ? 3400 : 2700; stage.camera.updateProjectionMatrix(); }
       wings.update(stage.camera.position, calm); nature.update(p, stage.camera.position, city, roofed(p.x, p.y, p.z)); halo.position.copy(stage.camera.position).addScaledVector(toSun, 285); halo.lookAt(stage.camera.position);
-      if (city) { sky.position.set(p.x, p.y * .985, p.z); rail.update(p, 0); const up = smooth(20, 220, p.y); fog.near = lerp(130, 420, up); fog.far = lerp(1250, 2350, up) * (1 - .62 * mist); fog.near *= 1 - .7 * mist; away.city.look(p, dt); return shade(p, base); }
+      if (city) { sky.position.set(p.x, p.y * .985, p.z); rail.update(p, 0); const up = smooth(20, 220, above(p)); fog.near = lerp(130, 420, up); fog.far = lerp(1250, 2350, up) * (1 - .62 * mist); fog.near *= 1 - .7 * mist; if (away.city.fog) away.city.fog(fog, p, up, mist); away.city.look(p, dt); return shade(p, base); }
       for (const n of near) n[0].visible = (n[1] - p.x) ** 2 + (n[2] - p.z) ** 2 < n[3];
       sky.position.set(p.x, p.y * .96, p.z); du.uAt.value.copy(p); S2.update(wt += dt, p); const leafy = smooth(-44, -60, p.z) * smooth(-190, -130, p.x); du.uLeaf.value = leafy; const high = smooth(7, 42, p.y), open = Math.max(smooth(70, 84, p.z), smooth(98, 112, Math.abs(p.x))); fog.near = lerp(lerp(45 - 27 * leafy, 90, open), 170, high); fog.far = lerp(lerp(260 - 110 * leafy, 980, open), 1500, high); town.visible = high > 0 || p.z > -100; woods.visible = high > 0 || p.z < 60 || open > 0 && p.z < 74; south.visible = high > 0 || p.z > -40; far.visible = high > 0 || open > 0 || p.z > 55 || p.z < -24 || Math.abs(p.x) > 58; rail.update(p, high, wt); S2.estate.update(wt, p, high); lamps += ((roofed(p.x, p.y, p.z) ? 1 : 0) - lamps) * Math.min(1, dt * 3.5); fog.near *= (1 - .6 * mist) * (1 - .72 * hazy); fog.far *= (1 - .42 * mist) * (1 - .4 * hazy) * (1 + .15 * golden); wnm.offset.x += dt * .015; wnm.offset.y += dt * .006; shade(p, base);
     },

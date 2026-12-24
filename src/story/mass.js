@@ -15,8 +15,13 @@ export function dyeable(g, bones, all) {
   for (let i = 0; i < n; i++) { let s = 0; for (let k = 0; k < 4; k++) s += W.getComponent(i, k) * ok[J.getComponent(i, k)]; o[i] = s; } g.setAttribute('aDye', new THREE.BufferAttribute(o, 1));
 }
 /** Dye that leaves skin alone. */
+const cloths = { value:null };
+/** Printed cloth: checks (green), leaves (blue) and golden flowers (red) in one picture. Each dye has its own print. */
+export const printed = () => { if (!cloths.value) { const t = cloths.value = new THREE.Texture(); new THREE.ImageLoader().load('/story/cloth5.webp', i => { t.image = i; t.needsUpdate = true; }); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 2; } return cloths; };
+export const PRINTV = 'varying vec3 vPa; varying vec3 vPn;\n', PRINTF = PRINTV + 'uniform sampler2D uCloth;\n';
 export const DYES = `{ vec3 c0 = diffuseColor.rgb; float up = max(c0.r, max(c0.g, c0.b)), lo = min(c0.r, min(c0.g, c0.b)), sat = (up - lo) / max(up, .001), skin = step(c0.g * 1.3, c0.r) * step(c0.b * 1.05, c0.g) * smoothstep(.36, .5, sat);
-  float L = dot(c0, vec3(.3, .55, .15)); diffuseColor.rgb = mix(c0, vDye.rgb * clamp(.28 + L * 1.7, .2, 1.15), vDye.a * (1. - skin)); }`;
+  vec2 pq = (abs(vPn.x) > abs(vPn.z) ? vPa.zy : vPa.xy) / .42; vec3 pr = texture2D(uCloth, pq).rgb; float pk = floor(fract(dot(vDye.rgb, vec3(7.3, 13.7, 23.1))) * 4.);
+  float L = dot(c0, vec3(.3, .55, .15)); diffuseColor.rgb = mix(c0, (pk < .5 ? vDye.rgb * (.45 + pr.g) : pk < 1.5 ? mix(vDye.rgb, vec3(.05, .13, .05), pr.b * .75) : pk < 2.5 ? mix(vDye.rgb, vec3(.62, .42, .12), pr.r * .8) : vDye.rgb) * clamp(.28 + L * 1.7, .2, 1.15), vDye.a * (1. - skin)); }`;
 
 /** Plays one body through all its poses and writes down where every point goes. */
 function bake(h, woman) {
@@ -45,9 +50,9 @@ export function createPeople({ people, group, land, max = 90 }) {
     for (const k of ['position', 'normal', 'uv', 'color', 'aDye']) if (src.attributes[k]) g.setAttribute(k, src.attributes[k]); g.setIndex(src.index); g.setAttribute('aId', new THREE.BufferAttribute(id, 1)); anim.setUsage(THREE.DynamicDrawUsage); dye.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aAnim', anim); g.setAttribute('aTint', dye);
     const uni = { tPos:{ value:b.pos }, tNor:{ value:b.nor }, ...sway }, head = 'uniform highp sampler2D tPos; uniform highp sampler2D tNor; uniform vec4 uWind; attribute float aId; attribute vec3 aAnim;\n', where = `vec3 transformed = mix(texelFetch(tPos, ivec2(int(aId + .5), int(aAnim.x + .5)), 0).xyz, texelFetch(tPos, ivec2(int(aId + .5), int(aAnim.y + .5)), 0).xyz, aAnim.z);`;
     const mat = new THREE.MeshStandardMaterial({ map:h.meshes[0].material.map, vertexColors:!!src.attributes.color, roughness:.86, metalness:0, side:THREE.DoubleSide, shadowSide:THREE.FrontSide, envMapIntensity:.8 });
-    mat.onBeforeCompile = s => { Object.assign(s.uniforms, uni); s.vertexShader = head + 'attribute vec4 aTint; attribute float aDye; varying vec4 vDye;\n' + s.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n vDye = vec4(aTint.rgb, aTint.a * smoothstep(.35, .7, aDye)); float loose = 0.;\n#ifdef USE_COLOR_ALPHA\n loose = vColor.a; vColor.a = 1.;\n#endif')
+    mat.onBeforeCompile = s => { Object.assign(s.uniforms, uni, { uCloth:printed() }); s.vertexShader = head + PRINTV + 'attribute vec4 aTint; attribute float aDye; varying vec4 vDye;\n' + s.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n vDye = vec4(aTint.rgb, aTint.a * smoothstep(.35, .7, aDye)); vPa = position; vPn = normal; float loose = 0.;\n#ifdef USE_COLOR_ALPHA\n loose = vColor.a; vColor.a = 1.;\n#endif')
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normalize(mix(texelFetch(tNor, ivec2(int(aId + .5), int(aAnim.x + .5)), 0).xyz, texelFetch(tNor, ivec2(int(aId + .5), int(aAnim.y + .5)), 0).xyz, aAnim.z));')
-      .replace('#include <begin_vertex>', where + ' transformed.xz += uWind.xy * loose * uWind.z * (.03 + .04 * sin(uWind.w * 5.2 + transformed.y * 7. + instanceMatrix[3].x));'); s.fragmentShader = 'varying vec4 vDye;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + DYES); }; mat.customProgramCacheKey = () => 'mass';
+      .replace('#include <begin_vertex>', where + ' transformed.xz += uWind.xy * loose * uWind.z * (.03 + .04 * sin(uWind.w * 5.2 + transformed.y * 7. + instanceMatrix[3].x));'); s.fragmentShader = PRINTF + 'varying vec4 vDye;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + DYES); }; mat.customProgramCacheKey = () => 'mass';
     const depth = new THREE.MeshDepthMaterial(); depth.onBeforeCompile = s => { Object.assign(s.uniforms, uni); s.vertexShader = head + s.vertexShader.replace('#include <begin_vertex>', where); }; depth.customProgramCacheKey = () => 'massdepth';
     const m = new THREE.InstancedMesh(g, mat, max); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.customDepthMaterial = depth; m.castShadow = true; m.frustumCulled = false; m.count = 0; group.add(m); const K = kinds[look] = { m, anim, dye, n:0, near:0, head:b.head, move(a, b) { for (const [l, w] of [[m.instanceMatrix.array, 16], [anim.array, 3], [dye.array, 4]]) l.copyWithin(b * w, a * w, a * w + w); } }; shadeNear(m, K);
   }

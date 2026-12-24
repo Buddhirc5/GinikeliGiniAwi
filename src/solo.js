@@ -155,7 +155,7 @@ export async function createSolo({ stage, audio, map, world = false, onEvent = (
     } else if (type === 'boss') {
       place.ground(front, 9, V); e.x = V.x; e.z = V.z; e.y = 14; e.ang = Math.atan2(V.x, -V.z); e.rad = Math.hypot(V.x, V.z); e.state = 'drop'; e.weak = 1; audio?.play?.('crow', { volume:1, rate:.55, pan:pan(e.x, e.z) });
     } else { place.ground(a, world ? rnd(10, 12.5) : rnd(8.5, 11), V); e.x = V.x; e.y = FLOOR; e.z = V.z; sound('cluck', e.x, 0, e.z, .8, type === 'punchi' ? 1.5 : 1); if (Math.random() < .3) sound('crow', e.x, 0, e.z, .5, type === 'punchi' ? 1.4 : 1); }
-    e.yaw = Math.atan2(-e.x, -e.z); if (!world && type !== 'boss') for (let i = 0; i < 7; i++) spark('puff', 'SMOKE', e.x + rs(.3), e.y + rnd(0, .7), e.z + rs(.3), rs(1.2), rnd(.2, 1), rs(1.2), rnd(.5, .9), .3, .9, 0xe9dcc4, .55, 2.5, -.2, 0, 1);
+    e.yaw = Math.atan2(-e.x, -e.z); if (type !== 'boss' && type !== 'mozzie' && type !== 'crow') { W.set(e.x, e.y + (F.fly ? 0 : .8 * e.s), e.z); fx.portal?.(W, F.fly ? 1.15 * e.s : 1.3 * e.s); } if (!world && type !== 'boss') for (let i = 0; i < 7; i++) spark('puff', 'SMOKE', e.x + rs(.3), e.y + rnd(0, .7), e.z + rs(.3), rs(1.2), rnd(.2, 1), rs(1.2), rnd(.5, .9), .3, .9, 0xe9dcc4, .55, 2.5, -.2, 0, 1);
   }
 
   /* ---------- damage ---------- */
@@ -172,6 +172,7 @@ export async function createSolo({ stage, audio, map, world = false, onEvent = (
     const k = Math.min(3.2, dmg * .035) / (e.s * (F.fly ? 1 : 1.6));
     if (e.type === 'boss') { e.lean = Math.min(.12, e.lean + dmg * .0006); if (e.state === 'charge') e.push += dmg; }
     else { e.vx += dx * k; e.vz += dz * k; if (F.fly) { e.vy += dy * k + .2; e.roll += rs(.5); if (part === 'head' || dmg > e.max * .3) { e.charge = 0; e.cd = Math.max(e.cd, 1.1); if (e.state === 'screech') e.state = 'hover'; } } e.stun = Math.max(e.stun, part === 'head' ? .4 : dmg > 20 ? .2 : .08); }
+    if (e.type === 'heavy') { W.set(e.x, e.y, e.z); fx.shield?.(W, .95 * e.s, Math.max(0, e.hp / e.max * 2 - 1)); if (e.hp < e.max * .5) fx.volt?.(W, .7 * e.s, 1); } else if (e.type === 'drone' && e.hp > 0) { W.set(e.x, e.y, e.z); fx.volt?.(W, .5 * e.s, 1); }
     if (e.hp > 0) return false;
     if (e.type === 'boss' && e.level < 2) return false;                     // phases end in thinkBoss
     kill(e, part, dx, dy, dz, why, dmg); return true;
@@ -193,7 +194,7 @@ export async function createSolo({ stage, audio, map, world = false, onEvent = (
     // Most hits spin a bird over backwards, which is what everybody hopes for.
     c.body.angularVelocity.x += dz * 6 * big; c.body.angularVelocity.z -= dx * 6 * big;
     W.set(e.x, cy, e.z);
-    if (fat) { sound(e.type === 'crow' ? 'crow' : 'laser', e.x, e.y, e.z, .5, e.type === 'crow' ? 2.2 : .5); fx.impact?.(W, 'metal'); if (e.type === 'crow') for (let i = 0; i < 26; i++) spark('feather', 'TUMBLE', e.x, e.y, e.z, rs(4), rnd(-.5, 4), rs(4), rnd(1.2, 2.6), rnd(.1, .19), .08, i % 4 ? 0x3a4048 : 0x8d99a5, 1, 2.2, 3.5, 0, rs(9)); }
+    if (fat) { sound(e.type === 'crow' ? 'crow' : 'laser', e.x, e.y, e.z, .5, e.type === 'crow' ? 2.2 : .5); fx.impact?.(W, 'metal'); if (e.type === 'drone' || e.type === 'heavy') fx.volt?.(W, 1.1 * e.s, 5); if (e.type === 'crow') for (let i = 0; i < 26; i++) spark('feather', 'TUMBLE', e.x, e.y, e.z, rs(4), rnd(-.5, 4), rs(4), rnd(1.2, 2.6), rnd(.1, .19), .08, i % 4 ? 0x3a4048 : 0x8d99a5, 1, 2.2, 3.5, 0, rs(9)); }
     else { sound('cluck', e.x, 0, e.z, 1, e.type === 'punchi' ? 1.7 : 1.25); fx.feathers?.(W, e.type === 'punchi' ? 10 : 18); }
     if (e.type === 'gas') boom(e.x, FLOOR + 1.9 * e.s, e.z, .04, PROP.gas.boom, 'blast');
   }

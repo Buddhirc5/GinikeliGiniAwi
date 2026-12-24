@@ -1,7 +1,7 @@
 // Colombo, from the real map: every road, lake and building outline stands where it stands in life. Map data (c) OpenStreetMap contributors.
 import * as THREE from 'three';
 import { lampLight } from './marks.js';
-import { Geo, L, FACADES, tint, inside, skinOf } from './geo.js';
+import { Geo, L, FACADES, LAYERS, tint, inside, skinOf } from './geo.js';
 import { landmarks, TALL } from './landmarks.js';
 import { CX, far } from './far.js';
 import { seeded } from './wind.js';
@@ -18,14 +18,16 @@ const WALLS = [tower(0x8fa9b8), tower(0x9fc4b4), tower(0xf0f0ee), tower(0xd2b189
   fort(0xe0dcd4, 3, .3259, .6232, .9206), fort(0xc0b498, 4, .3102, .6286, .9265), fort(0xd0c09c, 3, .3224, .6122, .9265), fort(0xc4beb2, 3, .3149, .6299, .9202), fort(0xc4b088, 3, .3238, .6475, .9303), fort(0xdcd6cc, 3, .3224, .6245, .9061), fort(0xc4b48c, 4, .3361, .6373, .9303), fort(0xbcac88, 3, .3197, .6475, .9344),
   stall(0xb09a62, 0x9a938a, .3056, .632, .921), stall(0x5f9c96, 0xd9d4c2, .3111, .6409, .9207), stall(0xb492a0, 0x9c6a50, .3104, .6396, .9146), stall(0x587896, 0xa8484a, .3063, .6396, .9146), stall(0xb48450, 0x8c8a86, .3167, .6479, .9146), stall(0x8ea878, 0xc4bca4, .3112, .6452, .917), stall(0x9c5c50, 0x96583c, .3071, .6452, .9087), stall(0xb8a468, 0xbcb4a2, .3042, .6396, .9125)];
 WALLS[L.station] = { w:15, b:5, fh:4.8, c:0xddd4bc, e:[.448, .861], top:1.6, bar:.4 };
+Object.assign(WALLS, { [L.bank]:{ w:13.2, b:3, fh:4.8, c:0xb59c72, e:[.4, .865], top:1.3, bar:.45 }, [L.hotel]:{ w:25.6, b:8, fh:3.35, c:0xe6e3dc }, [L.mall]:{ w:17, b:1, fh:5.2, c:0x6d6c68, e:[.4, .64, .95], top:.8, bar:.2 }, [L.old1]:{ w:10.4, b:1, fh:3.9, c:0x9fa58a, e:[.285, .635, .915], top:1.2, bar:.3 }, [L.old2]:{ w:10.4, b:1, fh:3.9, c:0xb98d80, e:[.39, .655, .93], top:1.1, bar:.3 },
+  [L.old3]:{ w:10.4, b:1, fh:4.3, c:0xbdb199, e:[.485, .945], top:.9, bar:.3 }, [L.arches]:{ w:13.6, b:4, fh:4.1, c:0xd8d2c6, e:[.495, .955], top:.7, bar:.3 }, [L.eaves]:{ w:9.6, b:2, fh:6.2, c:0xd8d0c0, e:[1], top:.1 }, [L.pharmacy]:{ w:10, b:1, fh:3.9, c:0xe4e4e0, e:[.43, .955], top:.7, bar:.2 }, [L.market]:{ w:11, b:1, fh:5.4, c:0x3f6a58, e:[1], top:.1 } });
 WALLS[3] = { w:16, b:5, fh:3.35, c:0xe0c9a0 }; WALLS[19] = { w:13.2, b:3, fh:4.6, c:0xeceae4, e:[.408, .893], top:1.3, bar:.42 };
 const DOORS = [8, 9, 10, 11, 12, 13, 14, 15];
 /** Which wall a building gets: old market houses in Pettah, white and red stone in Fort, glass and flats where they stand in life. */
 function wallOf(b, r) {
   const { st, h } = b, [x, z] = b.p[0], q = r(), low = h < 13; if (st !== 6 && x > -440 && x < -330 && z > -1190 && z < -1140) return L.station;
-  if (st === 6) return L.iron; if (st === 1) return 16 + Math.floor(q * 8); if (st === 3) return pick([0, 1, 5, 6, 0, 1], q); if (st === 4) return low ? pick([15, 12, 9, 13], q) : pick([2, 3, 2, 3, 7], q);
-  if (st === 2) return low ? pick([11, 12, 13, 15, 7, 6], q) : pick([4, 7, 6, 5, 1, 4, 7, 0], q); if (st === 5) return pick([15, 12, 13, 15, 9, 10], q);
-  const pettah = x > -300 && x < 620 && z < -1180; return h > 23 ? pick([3, 7, 4, 13, 12], q) : h < 14.5 && q < (pettah ? .92 : .3) ? 24 + Math.floor(r() * 8) : pick(DOORS, r());
+  if (st === 6) return L.iron; if (st === 1 && q < .2) return q < .1 ? L.bank : L.arches; if (st === 1) return 16 + Math.floor(q * 8); if (st === 3) return pick([0, 1, 5, 6, 0, 1], q); if (st === 4) return low ? pick([15, 12, 9, 13], q) : pick([2, 3, L.hotel, 3, 7], q);
+  if (st === 2) return h > 13 && h < 27 && (q * 57) % 1 < .3 ? L.mall : low ? pick([11, 12, 13, 15, 7, 6], q) : pick([4, 7, 6, 5, 1, 4, 7, 0], q); if (st === 5) return pick([15, 12, 13, 15, 9, 10], q);
+  const pettah = x > -300 && x < 620 && z < -1180; if (h < 16 && (q * 41) % 1 < (pettah ? .3 : .22)) return pick(pettah ? [L.old1, L.old2, L.old3] : [L.old1, L.pharmacy, L.old3, L.old2], (q * 173) % 1); return h > 23 ? pick([3, 7, L.hotel, 13, 12], q) : h < 14.5 && q < (pettah ? .92 : .3) ? 24 + Math.floor(r() * 8) : pick(DOORS, r());
 }
 
 /** Unpacks the map. */
@@ -39,26 +41,29 @@ function read(buf) {
   at = j.buildings; M.houses = []; for (let m = D[at++]; m--;) { const h = D[at++] / 10, st = D[at++]; M.houses.push({ h, st, p:ring(), i:M.houses.length }); } return M;
 }
 
+/** Gets the photographed walls. */
+export const walls = async () => Object.fromEntries(await Promise.all(['facade2', 'facade2_n', 'facade3', 'facade3_n', 'towers', 'towers_n', 'fronts5', 'fronts5_n', 'stupa5', 'carved5', 'woodcarve5', 'rooms5'].map(async n => [n, await new THREE.ImageLoader().loadAsync(`/story/${n}.webp`)])));
 /** Makes the stacks of pictures. */
-async function pictures(img, T) {
-  const N = 512, LAY = 54, arr = new Uint8Array(N * N * 4 * LAY), c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d', { willReadFrequently:true });
+export async function pictures(img, T) {
+  const N = 512, LAY = LAYERS, arr = new Uint8Array(N * N * 4 * LAY), c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d', { willReadFrequently:true });
   const lay = (i, f) => { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.filter = 'none'; f(); arr.set(new Uint8Array(g.getImageData(0, 0, N, N).data.buffer), i * N * N * 4); };
   // pictures are read from the bottom, so each is drawn upside down
   const flip = (im, x, y, w, h, n = 1) => { g.setTransform(1, 0, 0, -1, 0, N); const s = N / n; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) g.drawImage(im, x, y, w, h, i * s, j * s, s, s); };
-  const NEW = { 0:0, 3:1, 19:2 }, cell = i => i in NEW ? [img.towers, NEW[i], 0] : i < 32 ? [img.facade2, i % 8, i >> 3] : [img.facade3, (i - 32) % 5, i > 36 ? 1 : 0];
+  const NEW = { 0:0, 3:1, 19:2 }, cell = i => i > 41 ? [img.fronts5, (i - 42) % 5, i > 46 ? 1 : 0] : i in NEW ? [img.towers, NEW[i], 0] : i < 32 ? [img.facade2, i % 8, i >> 3] : [img.facade3, (i - 32) % 5, i > 36 ? 1 : 0];
   for (let i = 0; i < FACADES; i++) { const [m, x, y] = cell(i); lay(i, () => flip(m, x * 512, y * 512, 512, 512)); if (i % 5 === 4) await wait(); }
   const whole = (i, m, n = 1, wash = null) => lay(i, () => { flip(m, 0, 0, m.width, m.height, n); if (wash) { g.globalAlpha = wash[1]; g.fillStyle = wash[0]; g.fillRect(0, 0, N, N); } });
   whole(L.roof, T.asphalt.image, 1, ['#b9b4a8', .72]); whole(L.tiles, T.tiles.image); whole(L.iron, T.iron.image, 1, ['#c8c4bc', .35]); await wait(); lay(L.plain, () => { g.fillStyle = '#fff'; g.fillRect(0, 0, N, N); g.globalAlpha = .018; g.fillStyle = '#000'; for (let k = 0; k < 900; k++) g.fillRect(Math.random() * N, Math.random() * N, 3, 3); }); lay(L.shiny, () => { g.fillStyle = '#fff'; g.fillRect(0, 0, N, N); });
-  whole(L.road, T.asphalt.image); whole(L.pave, T.pave.image, 2); whole(L.grass, T.grass.image); await wait(); whole(L.dirt, T.dirt.image, 1, ['#a89a84', .3]); whole(L.stone, T.stone.image); lay(L.yard, () => { flip(T.asphalt.image, 0, 0, T.asphalt.image.width, T.asphalt.image.height); g.globalAlpha = .6; g.fillStyle = '#b3b0a6'; g.fillRect(0, 0, N, N); g.globalAlpha = .13; flip(T.dirt.image, 0, 0, T.dirt.image.width, T.dirt.image.height); });
+  whole(L.road, T.asphalt.image); whole(L.pave, T.pave.image, 2); whole(L.grass, T.grass.image); await wait(); whole(L.dirt, T.dirt.image, 1, ['#a89a84', .3]); whole(L.stone, T.stone.image, 1, ['#cdc4b4', .55]); lay(L.yard, () => { flip(T.asphalt.image, 0, 0, T.asphalt.image.width, T.asphalt.image.height); g.globalAlpha = .6; g.fillStyle = '#b3b0a6'; g.fillRect(0, 0, N, N); g.globalAlpha = .13; flip(T.dirt.image, 0, 0, T.dirt.image.width, T.dirt.image.height); });
+  whole(L.brick, T.brick.image, 1, ['#cf7a58', .42]); whole(L.lime, img.stupa5); whole(L.carved, img.carved5); await wait(); whole(L.carving, img.woodcarve5); for (const [i, x, y] of [[L.room1, 1, 1], [L.room2, 0, 0]]) lay(i, () => flip(img.rooms5, x * 512 + 4, y * 512 + 4, 504, 504));
   // ten painted shop names, two beside each other
   lay(L.sign, () => { g.setTransform(1, 0, 0, -1, 0, N); ['#8e2a22', '#6a3f22', '#1f5c50', '#e0c98c', '#7a2f5c', '#d9a53a', '#24508a', '#2c6a3c', '#5a2420', '#d8d2c2'].forEach((c, i) => { const x = i % 2 * 256, y = (i >> 1) * 102.4; g.fillStyle = c; g.fillRect(x, y, 256, 103); g.drawImage(T.signs.image, i % 2 * .5 * T.signs.image.width, (i >> 1) * .2 * T.signs.image.height, T.signs.image.width / 2, T.signs.image.height * .17, x + 12, y + 13, 232, 80); g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 5; g.strokeRect(x + 2, y + 2, 252, 99); const d = g.createLinearGradient(0, y, 0, y + 102); d.addColorStop(0, 'rgba(40,30,20,.4)'); d.addColorStop(.3, 'rgba(40,30,20,.02)'); d.addColorStop(1, 'rgba(40,30,20,.24)'); g.fillStyle = d; g.fillRect(x, y, 256, 103); }); });
   const make = (d, n, lays) => { const t = new THREE.DataArrayTexture(d, n, n, lays); t.format = THREE.RGBAFormat; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t; };
-  const a = make(arr, N, LAY); a.colorSpace = THREE.SRGBColorSpace; const K = 256, nor = new Uint8Array(K * K * 4 * FACADES); c.width = c.height = K; for (let i = 0; i < FACADES; i++) { const [m, x, y] = cell(i); g.setTransform(1, 0, 0, -1, 0, K); g.drawImage(m === img.towers ? img.towers_n : m === img.facade2 ? img.facade2_n : img.facade3_n, x * K, y * K, K, K, 0, 0, K, K); nor.set(new Uint8Array(g.getImageData(0, 0, K, K).data.buffer), i * K * K * 4); if (i % 12 === 11) await wait(); }
+  const a = make(arr, N, LAY); a.colorSpace = THREE.SRGBColorSpace; const K = 256, nor = new Uint8Array(K * K * 4 * FACADES); c.width = c.height = K; for (let i = 0; i < FACADES; i++) { const [m, x, y] = cell(i); g.setTransform(1, 0, 0, -1, 0, K); g.drawImage(m === img.towers ? img.towers_n : m === img.fronts5 ? img.fronts5_n : m === img.facade2 ? img.facade2_n : img.facade3_n, x * K, y * K, K, K, 0, 0, K, K); nor.set(new Uint8Array(g.getImageData(0, 0, K, K).data.buffer), i * K * K * 4); if (i % 12 === 11) await wait(); }
   const free = t => { t.onUpdate = () => { t.image.data = null; t.onUpdate = null; }; return t; }; void free; return [a, make(nor, K, FACADES)];
 }
 
 /** Everything hard in the city, in squares of 16 m: outlines with a floor and a top. */
-class Hard {
+export class Hard {
   constructor() { this.g = new Map(); this.stamp = 0; }
   key(i, j) { return (i + 500) * 4096 + j + 500; }
   add(p, h, low = -9, o = {}) { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of p) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); } const b = { p, h, low, x0, x1, z0, z1, s:0, ...o }; for (let i = Math.floor((x0 - 1) / CELL); i <= Math.floor((x1 + 1) / CELL); i++) for (let j = Math.floor((z0 - 1) / CELL); j <= Math.floor((z1 + 1) / CELL); j++) { const k = this.key(i, j); let l = this.g.get(k); if (!l) this.g.set(k, l = []); l.push(b); } return b; }
@@ -85,15 +90,15 @@ class Hard {
 }
 
 /** Many copies of one thing. Only those near you are sent to the graphics chip. */
-class Scatter {
+export class Scatter {
   constructor(parts, items, { near = 0, reach, max, lit, shade = true, y = 0 }) { this.items = items; this.y = y; this.near = near * near; this.reach = reach * reach; this.max = Math.min(max, items.length); this.m = parts.map(o => { const im = new THREE.InstancedMesh(o.geometry, o.material, Math.max(1, this.max)); im.frustumCulled = false; im.count = 0; im.castShadow = shade; im.receiveShadow = shade; lit(im); return im; }); }
-  fill(x, z, k = 1) { const M = this.m, a = this.items, far = this.reach * k * k; let n = 0; for (let i = 0; i < a.length && n < this.max; i++) { const q = a[i], d = (q[0] - x) ** 2 + (q[1] - z) ** 2; if (d > far || d < this.near) continue; const s = q[3], c = Math.cos(q[2]) * s, t = Math.sin(q[2]) * s; for (const im of M) { const e = im.instanceMatrix.array, o = n * 16; e[o] = c; e[o + 2] = -t; e[o + 5] = s; e[o + 8] = t; e[o + 10] = c; e[o + 12] = q[0]; e[o + 13] = this.y; e[o + 14] = q[1]; e[o + 15] = 1; } n++; } for (const im of M) { im.count = n; im.instanceMatrix.needsUpdate = true; } }
+  fill(x, z, k = 1) { const M = this.m, a = this.items, far = this.reach * k * k; let n = 0; for (let i = 0; i < a.length && n < this.max; i++) { const q = a[i], d = (q[0] - x) ** 2 + (q[1] - z) ** 2; if (d > far || d < this.near) continue; const s = q[3], c = Math.cos(q[2]) * s, t = Math.sin(q[2]) * s; for (const im of M) { const e = im.instanceMatrix.array, o = n * 16; e[o] = c; e[o + 2] = -t; e[o + 5] = s; e[o + 8] = t; e[o + 10] = c; e[o + 12] = q[0]; e[o + 13] = q[4] ?? this.y; e[o + 14] = q[1]; e[o + 15] = 1; } n++; } for (const im of M) { im.count = n; im.instanceMatrix.needsUpdate = true; } }
 }
 
 /* ---------- a building ---------- */
 /** Works out everything about a building once, the same every time. */
-function plan(b) {
-  if (b.nf) return b; const r = seeded(b.i * 97 + 13), p = b.p; let a = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; a += p[i][0] * q[1] - q[0] * p[i][1]; } b.area = Math.abs(a / 2); b.lay = wallOf(b, r); b.w = WALLS[b.lay]; b.nf = Math.max(1, Math.round(b.h / (b.w?.fh || STORY))); b.fh = b.h / b.nf; b.col = tint(b.st === 6 ? pick([0xc9cfd0, 0xa8bcc4, 0xc8a88c, 0x9fb4a4], r()) : pick(TINT, r())); b.r = r();
+export function plan(b) {
+  if (b.nf) return b; const r = seeded(b.i * 97 + 13), p = b.p; let a = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; a += p[i][0] * q[1] - q[0] * p[i][1]; } b.area = Math.abs(a / 2); b.lay ??= wallOf(b, r); b.w = WALLS[b.lay]; b.nf = Math.max(1, Math.round(b.h / (b.w?.fh || STORY))); b.fh = b.h / b.nf; b.col = tint(b.st === 6 ? pick([0xc9cfd0, 0xa8bcc4, 0xc8a88c, 0x9fb4a4], r()) : pick(TINT, r())); b.r = r();
   let best = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length], l = Math.hypot(q[0] - p[i][0], q[1] - p[i][1]); if (l > best) { best = l; b.yaw = Math.atan2(q[1] - p[i][1], q[0] - p[i][0]); } } const C = Math.cos(b.yaw), S = Math.sin(b.yaw); let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9; for (const [x, z] of p) { const u = x * C + z * S, v = z * C - x * S; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); } b.U = [u0, u1, v0, v1]; b.full = b.area / ((u1 - u0) * (v1 - v0));
   b.hip = b.full > .8 && b.nf < 5 && Math.min(u1 - u0, v1 - v0) < 19 && (b.st === 5 || b.st === 1 && r() < .7 || b.st === 0 && r() < .42); b.lid = b.st === 6 || (b.st === 5 || b.st === 0) && r() < .35 ? L.iron : L.tiles; b.shop = b.st === 0 || b.st === 1 || b.lay === L.station || (b.st === 2 && b.r < .55); b.door = b.w && !b.w.e ? pick(DOORS, r()) : b.lay; return b;
 }
@@ -101,7 +106,7 @@ const stallAt = (b, i, j) => 24 + (b.lay + b.i * 5 + i * 3 + j * 3 + (j >> 1)) %
 /** The part of a picture that fits on a wall: whole windows, or a plain strip on short walls. */
 function span(w, m, i) { const bw = w.w / w.b, u0 = i % w.b / w.b; return m < bw * .6 ? [u0 + .01, u0 + .01 + m / w.w] : [u0, u0 + Math.max(1, Math.round(m / bw)) / w.b]; }
 /** The shape you see from anywhere: walls with their windows, and a roof. */
-function shell(g, b, base = 0) {
+export function shell(g, b, base = 0) {
   plan(b); const { p, h, nf, fh, col, w, lay } = b, n = p.length, cap = !b.hip && b.st !== 6, dirty = [col[0] * .8, col[1] * .78, col[2] * .74];
   for (let i = 0; i < n; i++) {
     const a = p[i], q = p[(i + 1) % n], dx = q[0] - a[0], dz = q[1] - a[1], m = Math.hypot(dx, dz); if (m < .05) continue; const N = [dz / m, 0, -dx / m];
@@ -122,7 +127,7 @@ function roof(g, b, base) {
   for (let i = 0; i < n; i++) { const a = out[i], q = out[(i + 1) % n], A = near(a), Q = near(q), m = Math.hypot(q[0] - a[0], q[1] - a[1]), s = Math.hypot(half, up) / 2.6; g.quad(W(...q, y - .18), W(...a, y - .18), W(...A, y + up), W(...Q, y + up), col, b.lid, [0, 0, m / 2.6, s]); g.quad(W(...q, y - .36), W(...a, y - .36), W(...a, y - .18), W(...q, y - .18), tint(0xe8dfcf), L.plain); }
 }
 /** What you see up close: ledges, balconies, boxes, cloth roofs, tanks. */
-function detail(g, b, kind) {
+export function detail(g, b, kind) {
   plan(b); const { p, h, nf, fh, st, w } = b, r = seeded(b.i * 31 + 7), n = p.length, T0 = tint(w?.c || 0xb9b6ae), grey = (T0[0] + T0[1] + T0[2]) / 3, trim = T0.map(v => (v * .4 + grey * .6) * .7), dark = tint(0x3a3f42), white = tint(0xe9e4d6), lim = Math.min(nf, 12), deep = w?.bar || 0;
   for (let i = 0; i < n; i++) {
     const a = p[i], q = p[(i + 1) % n], dx = q[0] - a[0], dz = q[1] - a[1], m = Math.hypot(dx, dz); if (m < 1.8) continue; const nx = dz / m, nz = -dx / m, tx = dx / m, tz = dz / m, yaw = Math.atan2(nx, nz), at = (s, o) => [a[0] + tx * s + nx * o, a[1] + tz * s + nz * o], mid = at(m / 2, 1.6), street = kind(mid[0], mid[1]) > 1;
@@ -151,8 +156,8 @@ function detail(g, b, kind) {
 
 /* ---------- the city ---------- */
 export async function createColombo({ stage, land, group, report = () => {} }) {
-  const load = n => new THREE.ImageLoader().loadAsync(`/story/${n}.webp`), [buf, facade2, facade2_n, facade3, facade3_n, towers, towers_n] = await Promise.all([fetch('/story/colombo1.bin').then(r => { if (!r.ok) throw new Error('map ' + r.status); return r.arrayBuffer(); }), load('facade2'), load('facade2_n'), load('facade3'), load('facade3_n'), load('towers'), load('towers_n')]); report(.2);
-  const map = read(buf), [X0, X1, Z0, Z1, TILE] = map.j.area; await wait(); const [arr, nor] = await pictures({ facade2, facade2_n, facade3, facade3_n, towers, towers_n }, land.T); report(.4); await wait();
+  const [buf, img] = await Promise.all([fetch('/story/colombo1.bin').then(r => { if (!r.ok) throw new Error('map ' + r.status); return r.arrayBuffer(); }), walls()]); report(.2);
+  const map = read(buf), [X0, X1, Z0, Z1, TILE] = map.j.area; await wait(); const [arr, nor] = await pictures(img, land.T); report(.4); await wait();
   const root = new THREE.Group(); root.position.set(CX, 0, 0); root.updateMatrix(); root.matrixAutoUpdate = false; group.add(root); const skin = skinOf(arr, nor), tall = skinOf(arr, nor, { haze:.62 }), lines = skinOf(arr, nor, { polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-6 }), under = skinOf(arr, nor, { polygonOffset:true, polygonOffsetFactor:3, polygonOffsetUnits:12 }), hard = new Hard(), W = tint(0xffffff);
 
   // a small picture of the map tells what is under your feet: 0 ground, 1 grass, 2 pavement, 3 road, 9 water
@@ -218,7 +223,7 @@ export async function createColombo({ stage, land, group, report = () => {} }) {
     if ((placeAt -= dt) < 0) { placeAt = .7; place = famous.place(x, z, p.y) || road(x, z) || 'Colombo'; }
   }
   const road = (x, z) => { let best = 26, n = ''; for (const e of map.edges) if (e.name) for (let i = 1; i < e.p.length; i++) { const a = e.p[i - 1], b = e.p[i], ex = b[0] - a[0], ez = b[1] - a[1], t = clamp(((x - a[0]) * ex + (z - a[1]) * ez) / (ex * ex + ez * ez || 1), 0, 1), d = Math.hypot(a[0] + ex * t - x, a[1] + ez * t - z); if (d < best) { best = d; n = e.name; } } return n; };
-  const city = { goods:[stalls, sets],
+  const city = { key:'city', name:'Colombo', goods:[stalls, sets],
     root, hard, skin, kind, box:[CX + X0, CX + X1, Z0, Z1], famous, edges:map.edges, spot, next, roadsNear, get place() { return place; },
     height:(x, z) => { const k = kind(x - CX, z); return k === 9 ? famous.dry(x - CX, z) ? 0 : DEEP : k === 2 ? PAVE : 0; }, water:(x, z) => kind(x - CX, z) === 9 && !famous.dry(x - CX, z) ? WET : -99,
     /** The edge of the world, with some metres to spare. */
