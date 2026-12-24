@@ -16,6 +16,7 @@ import { createLife, vehicle } from './life.js';
 import { createPeople, createFleet } from './mass.js';
 import { createFolk, wearable } from './folk.js';
 import { createHoles } from './marks.js';
+import { mirrors } from './mirrors.js';
 import { createWeather } from './weather.js';
 import { STILTS } from './beach.js';
 import { createHome } from './home.js';
@@ -54,7 +55,7 @@ function loop(x0, x1, z0, z1, back) {
 export async function createStory({ stage, audio, motion, play, onEvent, report = () => {} }) {
   const { scene, camera, fx } = stage, land = await createLand(stage, v => report(v * .55)), { solid, way } = land;
   let got = 0; const load = (n, base) => (base || loadStory)(n).then(g => { report(.55 + .3 * ++got / 40); return land.lit(g); }), M = {};
-  await Promise.all([...PEOPLE.flatMap(n => [n, n + '-far']), 'cow', 'streetdog', 'elephant', 'crow', 'bomb', 'drum', 'crate', 'carton', ...Object.values(GUN).map(g => g[0])].map(async n => { M[n] = await load(n.replace(/^(uncle|aunty|man2|boss)(?=-far|$)/, k => PORTRAIT[k])); }).concat([load('tuk', stage.loadModel).then(g => { M.tuk = g; }), load('scooter').then(g => { M.scooter = g; }), load('tuk-lite').then(g => { M.tuks = g; }), load('scooter-lite').then(g => { M.scooters = g; }), new THREE.TextureLoader().loadAsync('/story/cars2.webp').then(t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; M.cars = t; }), new THREE.TextureLoader().loadAsync('/story/hide.webp').then(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; M.hide = t; })]));
+  await Promise.all([...PEOPLE.flatMap(n => [n, n + '-far']), 'cow', 'streetdog', 'elephant', 'crow', 'bomb', 'drum', 'crate', 'carton', ...Object.values(GUN).map(g => g[0])].map(async n => { M[n] = await load(n.replace(/^(uncle|aunty|man2|boss)(?=-far|$)/, k => PORTRAIT[k])); }).concat([load('tuk', stage.loadModel).then(g => { mirrors(g, 'tuk'); M.tuk = g; }), load('scooter').then(g => { mirrors(g, 'scooter'); M.scooter = g; }), load('tuk-lite').then(g => { mirrors(g, 'tuk', false); M.tuks = g; }), load('scooter-lite').then(g => { mirrors(g, 'scooter', false); M.scooters = g; }), new THREE.TextureLoader().loadAsync('/story/cars2.webp').then(t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; M.cars = t; }), new THREE.TextureLoader().loadAsync('/story/hide.webp').then(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; M.hide = t; })]));
   const under = (x, z, y) => Math.max(height(x, z), solid.top(x, z, y), water(x, z) - .25), rest = y => ({ height:(x, z) => under(x, z, y), push:(p, r) => solid.push(p, r), thud(p, v) { if (v > 1.6) { sound('land', p, clamp(v * .13, .15, .8), .8); if (v > 2.6) fx.dust(p.x, p.y, p.z, 1.1, 0xb9a98a, .2); } } }), group = new THREE.Group(); scene.add(group);
   const t1 = V(), t2 = V(), t3 = V(), eye = V(), look = V(), q1 = new THREE.Quaternion(), m1 = new THREE.Matrix4(), one = V(1, 1, 1);
 
