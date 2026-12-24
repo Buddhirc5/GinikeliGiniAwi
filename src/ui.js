@@ -59,7 +59,9 @@ const STORY = [['Tea first', 'Mission 1'], ['Save the kottu shop', 'Mission 2'],
 const TEAMS = ['Team Machan', 'Team Malli'];
 const RANKS = [[0, 'Tourist'], [300, 'Bus passenger'], [900, 'Kottu apprentice'], [2000, 'Junction boss'], [4000, 'Rooster\'s bad dream'], [8000, 'Legend of Pettah']];
 
-export const needsGate = () => !new URLSearchParams(location.search).has('dev') && !(matchMedia('(pointer: coarse)').matches || /iPhone|iPad|Android/i.test(navigator.userAgent));
+/** A computer: story mode plays with keys and a mouse, AR needs a phone or a tablet. */
+const asked = new URLSearchParams(location.search); export const needsGate = () => asked.has('pc') || !asked.has('dev') && !(matchMedia('(pointer: coarse)').matches || /iPhone|iPad|Android/i.test(navigator.userAgent) || /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+if (needsGate()) document.documentElement.classList.add('pc');
 async function drawQR(box, text) {
   if (box.dataset.text === text) return; box.dataset.text = text; box.replaceChildren();
   try {
@@ -80,7 +82,7 @@ export function createUI(handlers = {}) {
   root.innerHTML = `
 <section class="scr gate" data-scr="gate">${scene('colombo', 'aunty')}
   <img class="logo" src="/art/logo.webp" alt="Machan Strike">
-  <div class="gatebox"><h1>This gun needs a&nbsp;phone</h1><p>You cannot run around the house with a computer. Aunty tried. This is an AR game: it plays on top of the real world. Scan this with your phone.</p><div class="qr" id="g-qr"></div><p class="url" id="g-url"></p></div>
+  <div class="gatebox"><h1>AR needs a phone</h1><p>AR plays on your camera picture, so it works on phones and tablets. Scan this to open it there.</p><div class="qr" id="g-qr"></div><p class="url" id="g-url"></p><div class="gatego"><button class="slab hot" data-act="story"><b>Play Story here</b></button><button class="slab" data-act="home"><b>Back</b></button></div></div>
 </section>
 
 <section class="scr home" data-scr="home">${scene('colombo', 'uncle')}<div class="shade" aria-hidden="true"></div>
@@ -210,7 +212,7 @@ export function createUI(handlers = {}) {
 
   /* ---------- screens ---------- */
   function show(name) {
-    if (name === 'gate' && !needsGate()) name = 'home';
+    if (needsGate() && /^(maps|online)$/.test(name)) name = 'gate'; else if (name === 'gate' && !needsGate()) name = 'home';
     if (name === 'gate') { window.giniBoot?.hide(); const u = location.origin + location.pathname; drawQR($('#g-qr'), location.href); $('#g-url').textContent = u.replace(/^https?:\/\//, '').replace(/\/$/, ''); }
     if (screen === name) return;
     if (screen) scr[screen].hidden = true;
@@ -223,7 +225,7 @@ export function createUI(handlers = {}) {
   const go = { // what the buttons do
     back() { if (screen === 'armory') { call('armory', false); if (screen === 'armory') show(from); } else if (screen === 'lobby') { call('leave'); if (screen === 'lobby') show('home'); } else show('home'); },
     maps:() => show('maps'), story:() => { paintStory(); show('story'); new Image().src = '/art/bg_story.webp'; }, online() { if (!profile.name) { setName(NAMES[Math.random() * NAMES.length | 0]); toast(`You are now ${profile.name}`); } show('online'); if (!mem.get('how')) $('.howto').hidden = false; }, how() { $('.howto').hidden = false; }, closehow() { mem.set('how', 1); $('.howto').hidden = true; },
-    practice:() => call('practice'),
+    practice:() => needsGate() ? show('gate') : call('practice'),
     armory() { from = screen; show('armory'); call('armory', true); },
     solo:() => call('solo', { map:pick.map, world:false }), street:() => call('solo', { map:pick.map, world:true }),
     create:() => call('create', { open:pick.ids === 'no', mode:pick.mode, limit:+pick.limit, minutes:+pick.minutes }),
@@ -237,7 +239,7 @@ export function createUI(handlers = {}) {
     lefty() { const on = !P.classList.contains('lefty'); P.classList.toggle('lefty', on); mem.set('lefty', on); paintToggles(); },
     scan() { $('.scan').hidden = false; call('scan', $('.scan video')); }, closescan() { closeScan(); },
     knockyes() { const k = knocks.shift(); if (k) call('letin', k.id, true); knock(); }, knockno() { const k = knocks.shift(); if (k) call('letin', k.id, false); knock(); },
-    accept() { const n = $('#name'); if (!n.value.trim()) { n.focus(); shake($('.plate')); toast('Write your name first'); return; } commitName(); const c = invited; invite(null); call('join', c); },
+    accept() { if (needsGate()) return show('gate'); const n = $('#name'); if (!n.value.trim()) { n.focus(); shake($('.plate')); toast('Write your name first'); return; } commitName(); const c = invited; invite(null); call('join', c); },
     refuse:() => invite(null),
     async share() {
       const url = $('#l-qr').dataset.text; if (!url) return;

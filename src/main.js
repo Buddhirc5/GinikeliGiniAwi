@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import { lockSideways, sideways } from './sideways.js';
 import { createTrailer } from './trailer.js';
 import { runLoader } from './loader.js';
-import { createUI } from './ui.js';
+import { createUI, needsGate } from './ui.js';
+import { act } from './story/keys.js';
 import { createAudio } from './audio.js';
 import { GUN, PLAYABLE, resolveGun, damage } from '../shared/guns.js';
 import { DEATHS, HEADS, STREAK } from '../shared/match.js';
@@ -17,7 +18,7 @@ const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem('gini.' + k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem('gini.' + k, JSON.stringify(v)); } catch {} },
 };
-const phone = matchMedia('(pointer: coarse)').matches || /iPhone|iPad|Android/i.test(navigator.userAgent);
+const phone = !needsGate();
 const audio = createAudio();
 const profile = { name:store.get('name', ''), loadout:store.get('loadout', null) };
 if (!Array.isArray(profile.loadout) || profile.loadout.length !== 2 || profile.loadout.some(g => !GUN[g?.id] || GUN[g.id].soon)) profile.loadout = [{ id:'klb56', optic:'reddot' }, { id:'mama12' }];
@@ -336,7 +337,7 @@ const handlers = {
   lanka:on => { store.set('lanka', on); audio.unlock(); audio.lanka(on).then(() => { if (on && !live) audio.meme('start'); }); }, recenter() { if (live && plan.kind === 'solo' && !solo.world) { if (solo.move()) placing(true); } else motion.recenter(); },
   place() { if (live?.placing) { solo.drop(); placing(false); hold(slot, true); } }, tap:() => { audio.unlock(); audio.play('tap'); },
 };
-const ui = createUI(handlers);
+const ui = createUI(handlers); Object.assign(act, { fire:handlers.fire, ads:handlers.ads, reload:handlers.reload, swap:handlers.swap, bomb:handlers.bomb });
 ui.setProfile(profile); audio.set(store.get('sound', true)); audio.music(.7);
 // Phones allow sound only after a touch, so the music begins with the first one.
 for (const k of ['pointerup', 'touchend', 'click']) addEventListener(k, function go() { audio.unlock(); if (!live && screen !== 'play' && !audio.state.trailer) audio.music(screen === 'loading' ? 1 : .7); removeEventListener(k, go); });
@@ -386,7 +387,6 @@ function frame(t) {
 
 /* ---------- boot ---------- */
 async function boot() {
-  if (!phone && !params.has('dev')) { ui.show('gate'); return; }
   mods = { camera:import('./camera.js'), net:import('./net.js'), marker:import('./marker.js') };
   const lazy = (k, f) => Object.defineProperty(mods, k, { configurable:true, get() { const p = f(); Object.defineProperty(mods, k, { value:p }); return p; } });
   lazy('vision', () => import('./vision.js')); lazy('solo', () => import('./solo.js')); lazy('story', () => import('./story/story.js'));
@@ -400,7 +400,7 @@ async function boot() {
   if (opening) { const close = await opening.run(); requestAnimationFrame(() => requestAnimationFrame(close)); }
   stage.gun.show(false); last = now(); requestAnimationFrame(frame); addEventListener('resize', () => stage.resize()); addEventListener('orientationchange', () => setTimeout(() => stage.resize(), 250));
   screen = 'home'; ui.show('home');
-  const code = (params.get('room') || '').toUpperCase(); if (/^[A-Z]{4}$/.test(code)) { history.replaceState(null, '', location.pathname); if (profile.name) connect({ code }); else ui.invite?.(code); }
+  const code = (params.get('room') || '').toUpperCase(); if (/^[A-Z]{4}$/.test(code)) { history.replaceState(null, '', location.pathname); if (!phone) ui.show('gate'); else if (profile.name) connect({ code }); else ui.invite?.(code); }
 }
 canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); ui.error('The phone ran out of graphics memory. Reloading...'); setTimeout(() => location.reload(), 1200); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && live) wake(true); last = now(); });

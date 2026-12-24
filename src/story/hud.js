@@ -1,5 +1,6 @@
 // What story mode adds to the play screen: map, compass, task, talk, thumb stick and a few buttons.
 import './story.css';
+import { createKeys } from './keys.js';
 import * as THREE from 'three';
 import { SHEETS, picture } from './map.js';
 
@@ -24,6 +25,7 @@ export function createStoryHud(P, on) {
   <div class="stars" aria-label="Wanted"></div>
   <button class="hb use" hidden>${svg('use')}<span></span></button><button class="hb jump" aria-label="Jump">${svg('jump')}</button><button class="hb duck" aria-label="Crouch">${svg('duck')}</button>
   <button class="hb up" aria-label="More power, go up">${svg('up')}</button><button class="hb dn2" aria-label="Less power, go down">${svg('dn')}</button>
+  <button class="hb hbk" aria-label="Handbrake"><b>P</b></button>
   <div class="gauge" aria-hidden="true"><i><u></u></i><b></b><small>km/h</small><b></b><small>m up</small></div>
   <div class="pick" role="dialog" hidden></div>
   <div class="film" hidden><p><b></b><span></span></p><button>Skip</button></div><div class="shade"></div>`;
@@ -40,18 +42,17 @@ export function createStoryHud(P, on) {
   listen(stick, 'pointermove', e => { if (e.pointerId !== id) return; let x = e.clientX - ox, y = e.clientY - oy; const l = Math.hypot(x, y), k = l > R ? R / l : 1; x *= k; y *= k; knob.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; const n = Math.max(0, Math.min(1, (l - 7) / (R - 12))), q = l ? n / Math.min(l, R) : 0; on.move(x * q, -y * q, l > R * 1.25 && y < -R * .6); });
   for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) listen(stick, n, drop);
   for (const [s, f] of [['.use', 'use'], ['.jump', 'jump'], ['.duck', 'duck'], ['.mm', 'map']]) { const b = $(s); listen(b, 'touchstart', e => e.preventDefault(), { passive:false }); listen(b, 'pointerdown', e => { e.preventDefault(); b.classList.add('dn'); on[f](); }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) listen(b, n, () => b.classList.remove('dn')); listen(b, 'click', e => { if (e.detail === 0) on[f](); }); }
-  for (const [s, k] of [['.up', 'up'], ['.dn2', 'dn']]) { const b = $(s); listen(b, 'touchstart', e => e.preventDefault(), { passive:false }); listen(b, 'pointerdown', e => { e.preventDefault(); b.classList.add('dn'); on.hold(k, true); }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) listen(b, n, () => { b.classList.remove('dn'); on.hold(k, false); }); }
+  for (const [s, k] of [['.up', 'up'], ['.dn2', 'dn'], ['.hbk', 'brake']]) { const b = $(s); listen(b, 'touchstart', e => e.preventDefault(), { passive:false }); listen(b, 'pointerdown', e => { e.preventDefault(); b.classList.add('dn'); on.hold(k, true); }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) listen(b, n, () => { b.classList.remove('dn'); on.hold(k, false); }); }
   listen($('.film button'), 'click', () => on.skip?.());
   /* the fire button also turns the view, so you can follow a target while shooting */
   const fire = P.querySelector('.fire'); let fx = 0, fy = 0;
   listen(fire, 'pointerdown', e => { fx = e.clientX; fy = e.clientY; }); listen(fire, 'pointermove', e => { if (!fire.classList.contains('dn')) return; on.look(e.clientX - fx, e.clientY - fy); fx = e.clientX; fy = e.clientY; });
-  /* keyboard for computers */
-  const keys = new Set(), wasd = () => on.move((keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0), (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0), keys.has('ShiftLeft'));
-  listen(window, 'keydown', e => { if (e.repeat) return; keys.add(e.code); if (/Key[WASD]|Shift/.test(e.code)) wasd(); if (e.code === 'Space') { on.hold('up', true); on.jump(); } if (e.code === 'KeyC') { on.hold('dn', true); on.duck(); } if (e.code === 'KeyE') on.use(); }); listen(window, 'keyup', e => { keys.delete(e.code); if (e.code === 'Space') on.hold('up', false); if (e.code === 'KeyC') on.hold('dn', false); if (/Key[WASD]|Shift/.test(e.code)) wasd(); });
+  /* keyboard, mouse, gamepad */
+  const keys = createKeys(P, on, { mode:on.mode, busy:() => on.busy() || hud.picking || last.film });
 
   const nextLine = () => { const l = lines.shift(), b = $('.subs'); if (!l) { b.classList.remove('on'); talkT = 0; return; } b.firstElementChild.textContent = l[0]; b.lastElementChild.textContent = l[1]; b.dataset.who = l[0]; b.classList.add('on'); talkT = 1.3 + l[1].length * .052; };
   const hud = {
-    el,
+    el, get mouse() { return keys.mouse; },
     task(t, n = '', kind = '') { if (set('task', t)) { const b = $('.task'); b.classList.toggle('on', !!t); if (t) { b.children[1].textContent = t; b.getAnimations().forEach(a => a.cancel()); b.animate([{ opacity:0, transform:'translateX(-18px)' }, { opacity:1, transform:'none' }], { duration:320, easing:'cubic-bezier(.2,.8,.3,1)' }); } } if (set('count', n)) $('.task b').textContent = n; if (set('kind', kind)) $('.task').dataset.k = kind; },
     ribbon(small, big) { const r = $('.ribbon'); r.querySelector('small').textContent = small; r.querySelector('b').textContent = big; r.getAnimations().forEach(a => a.cancel()); r.animate([{ opacity:0, clipPath:'inset(0 50% 0 50%)' }, { opacity:1, clipPath:'inset(0 0 0 0)', offset:.1 }, { opacity:1, clipPath:'inset(0 0 0 0)', offset:.88 }, { opacity:0, clipPath:'inset(0 0 0 0)' }], { duration:3400, easing:'cubic-bezier(.2,.8,.3,1)' }); },
     say(list) { lines.push(...list); if (!talkT) nextLine(); }, hush() { lines = []; nextLine(); }, get talking() { return talkT > 0; }, get speaker() { return talkT > 0 ? last.who : null; },
@@ -65,7 +66,7 @@ export function createStoryHud(P, on) {
     /** A choice of buttons: [[big, small, what to do], ...], or null to close it. */
     pick(title, list, kind = '') { const b = $('.pick'); b.className = 'pick ' + kind; hud.picking = !!title; b.hidden = !title; b.textContent = ''; if (!title) return; const h = document.createElement('h3'); h.textContent = title; b.append(h); for (const [t, s, f] of [...list, [kind ? 'Close' : 'Stay here', '', null]]) { const q = document.createElement('button'), i = document.createElement('b'), m = document.createElement('span'); i.textContent = t; m.textContent = s; q.append(i); if (s) q.append(m); if (!f) q.className = 'no'; q.onclick = () => { hud.pick(null); f?.(); }; b.append(q); } on.move(0, 0); },
     picking:false,
-    film(on) { P.classList.toggle('cine', on); $('.film').hidden = !on; },
+    film(on) { last.film = on; P.classList.toggle('cine', on); $('.film').hidden = !on; },
     title(t, s = '') { const b = $('.film p'); b.children[0].textContent = t; b.children[1].textContent = s; if (t) b.animate([{ opacity:0, transform:'translateY(14px)' }, { opacity:1, transform:'none' }], { duration:700, delay:500, fill:'both', easing:'cubic-bezier(.2,.8,.3,1)' }); },
     /** The picture comes out of black. */
     shade(s) { const b = $('.shade'); b.getAnimations().forEach(a => a.cancel()); b.animate({ opacity:[1, 0] }, { duration:s * 1000 }); },
@@ -73,12 +74,12 @@ export function createStoryHud(P, on) {
     hurtFrom(a) { const d = $('.dir'); d.style.setProperty('--a', `${a}rad`); d.getAnimations().forEach(x => x.cancel()); d.animate({ opacity:[1, .9, 0] }, { duration:1100 }); },
     /** Every frame. s = { x, z, yaw, camera, goal, dots:[[x,z,kind]], place } */
     tick(dt, s) {
-      if (talkT > 0 && (talkT -= dt) <= 0) nextLine(); last.who = lines && $('.subs').dataset.who;
+      keys.tick(dt); if (talkT > 0 && (talkT -= dt) <= 0) nextLine(); last.who = lines && $('.subs').dataset.who;
       if (s.goal) { v.copy(s.goal).project(s.camera); const behind = v.z > 1, W = P.clientWidth, H = P.clientHeight, up = s.goal.y - s.camera.position.y, d = Math.round(Math.hypot(s.goal.x - s.x, s.goal.z - s.z, Math.abs(up) > 9 ? up : 0)); let x = (behind ? -v.x : v.x), y = behind ? -1 : v.y; const kx = 1 - 70 / W, ky = 1 - 120 / H; x = Math.max(-kx, Math.min(kx, x)); y = Math.max(-.35, Math.min(ky, y)); mark.style.transform = `translate(${((x + 1) / 2 * W).toFixed(1)}px,${((1 - y) / 2 * H).toFixed(1)}px)`; if (set('dist', d)) mark.lastElementChild.textContent = `${d} m`; if (set('mk', d > 2)) mark.classList.toggle('on', last.mk); } else if (set('mk', false)) mark.classList.remove('on');
       if (set('place', s.place)) $('.mm span').textContent = s.place;
       const t = performance.now(); if (t > cmpAt) { cmpAt = t + 45; compass(s); } if (t > mapAt) { mapAt = t + 60; mini(s); }
     },
-    dispose() { off.forEach(f => f()); el.remove(); P.classList.remove('story', 'driving', 'flying', 'cine'); },
+    dispose() { keys.dispose(); off.forEach(f => f()); el.remove(); P.classList.remove('story', 'driving', 'flying', 'cine'); },
   };
   function compass(s) {                                       // yaw 0 looks along +z, which we call south
     const g = cg, W = 480, mid = W / 2, per = W / (Math.PI * .95); g.clearRect(0, 0, W, 60); g.textAlign = 'center'; g.textBaseline = 'middle';

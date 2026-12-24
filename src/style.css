@@ -61,7 +61,7 @@ header h1{display:grid;place-items:center;height:48px;margin-left:-6px;padding:2
 .gatebox{position:absolute;left:0;bottom:0;width:min(560px,58%);padding:44px 70px 34px 4vw;background:var(--deep);clip-path:polygon(0 0,82% 0,100% 100%,0 100%)}
 .gatebox h1{font-size:clamp(34px,4.6vw,56px);color:var(--turmeric)}
 .gatebox p{max-width:36ch;margin:12px 0 16px;font-size:18px}
-.gatebox .qr{width:min(190px,28vh)}
+.gatebox .qr{width:min(180px,26vh)}.gatego{display:flex;gap:10px;margin-top:16px}.gatego .slab{min-width:170px}
 .gatebox .url{margin:10px 0 0;color:var(--soft);user-select:text;overflow-wrap:anywhere}
 @media (max-height:700px){.gate .logo{width:22vh;top:2vh}.gatebox{padding-top:24px;padding-bottom:18px}}
 

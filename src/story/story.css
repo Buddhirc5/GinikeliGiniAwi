@@ -30,6 +30,12 @@
 .sty .duck.on{background:rgba(255,182,39,.85);box-shadow:none}
 .sty .use{left:50%;right:auto;bottom:calc(var(--sb) + 118px);translate:54px 0;display:flex;align-items:center;gap:7px;width:auto;height:46px;padding:0 17px 0 12px;border-radius:23px;background:#ffc531;box-shadow:none;color:#0a1418}
 .sty .use[hidden]{display:none}.sty .use .i{width:22px;height:22px;filter:none}.sty .use span{font:700 19px/1 var(--txt);white-space:nowrap}
+.sty .hbk{display:none}.story[data-mode=car] .hbk{display:grid;place-items:center;width:58px;height:58px;inset-inline-end:calc(var(--e) + 4px);bottom:calc(var(--b) + 58px);font:700 24px/1 var(--txt)}
+/* computers: keys and mouse, so the thumb buttons go */
+.pc:not(.touched) .story :is(.stick,.jump,.duck,.up,.dn2,.hbk,.fire,.ads,.rel,.bomb){display:none!important}
+.pc:not(.touched) .story .wpn{inset-inline-end:var(--e)!important}
+.keytip{position:absolute;right:calc(var(--sr) + 22px);top:50%;translate:14px -50%;padding:12px 18px;border-radius:10px;background:rgba(8,18,23,.66);color:#fff;opacity:0;transition:opacity .3s,translate .3s;pointer-events:none}.keytip.on{opacity:1;translate:0 -50%}
+.keytip p{display:flex;justify-content:flex-end;gap:14px;margin:0;font:500 17px/1.6 var(--txt)}.keytip b{order:2;min-width:88px;color:#ffc531;font-weight:700}.cine .keytip,.pc:not(.touched) .story [data-act=lefty]{display:none}
 /* the usual play screen gives way */
 .story .tc,.story .left,.story .rc,.story .threat{display:none}
 .story .paused{z-index:3}

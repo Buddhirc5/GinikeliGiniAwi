@@ -43,7 +43,8 @@ export async function createStage({ canvas }) {
   // Adaptive resolution
   let scale = 1, frames = 0, t0 = 0, good = 0, ceiling = 1, last = 0, before = 0, useless = 0, frozen = false;
   const applySize = () => { renderer.setPixelRatio(dpr0 * scale); renderer.setSize(w, h, false); };
-  const lens = () => { camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(stage.fovY / 2) / stage.zoom)); camera.updateProjectionMatrix(); };
+  let wide = 0;
+  const lens = () => { camera.fov = Math.min(100, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(stage.fovY / 2) / stage.zoom)) + wide); camera.updateProjectionMatrix(); };
   function adapt() {
     const now = performance.now(); if (now - last > 250) { frames = 0; t0 = now; } last = now;      // tab was hidden or loading
     if (!t0) t0 = now; if (++frames < 50) return;
@@ -62,7 +63,7 @@ export async function createStage({ canvas }) {
       stage.world = land; camera.far = land ? 1500 : 400; camera.updateProjectionMatrix(); hemi.visible = sun.visible = !land; scene.environment = land ? null : env.texture; scene.fog = land ? land.fog : null; stage.gun.setEnv(land ? land.env : env.texture);
       renderer.shadowMap.enabled = !!land; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.type = THREE.PCFShadowMap; stage.fx.brass.material.envMap = land ? land.env : null; stage.fx.floor(land ? 0 : undefined); if (!land) { camera.position.set(0, 0, 0); stage.fx.setLight(1); } else stage.fx.setLight(1);
     },
-    renderer, scene, camera, fovY:LONG_FOV, zoom:1, fps:60,
+    renderer, scene, camera, fovY:LONG_FOV, zoom:1, fps:60, wide:0,
     /** Height of the picture in CSS pixels. innerHeight can be too small on an iPhone that was turned. */
     get h() { return h; },
     get quality() { return scale; },
@@ -76,6 +77,7 @@ export async function createStage({ canvas }) {
     async loadModel(name) { return (await load(name)).clone(true); },
     update(dt) {
       dt = Math.min(dt, .1);
+      if (Math.abs(stage.wide - wide) > .05 || !stage.wide && wide) { wide += (stage.wide - wide) * (1 - Math.exp(-dt * 3)); if (!stage.wide && wide < .1) wide = 0; lens(); }
       const z = stage.zoom + (zoomTo - stage.zoom) * (1 - Math.exp(-dt * 13)), nz = Math.abs(z - zoomTo) < .002 ? zoomTo : z; if (nz !== stage.zoom) { stage.zoom = nz; lens(); }
       bright += (brightTo - bright) * (1 - Math.exp(-dt * 3)); const k = night ? .28 + bright * .5 : .45 + bright * .8;
       if (stage.world) { stage.gun.light(1.05, false); stage.gun.update(dt); stage.fx.update(dt); adapt(); return; }           // story: the place has its own sun
