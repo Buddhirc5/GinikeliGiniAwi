@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { CAMP, RUINS } from './land.js';
 import { ROCK, TOWER, MARK } from './south.js';
 import { CITIES } from './rail.js';
+import { DOORSTEP } from './ground.js';
 import { LOTUS } from './lotus.js';
 import { CX, FAR, far } from './far.js';
 const [, TOWN, HILLS] = CITIES;
@@ -154,7 +155,7 @@ export const CHAPTERS = [
       const spots = [[7, 0], [-72, 26], [24, 46], [48, 30], [0, -30], [CAMP[0], CAMP[1]], [RUINS[0], RUINS[1] + 7], [-48, 22], [70, 0], [2, 118], [34, 158], [86, 122], [-44, 112]], p = parts(g), m = g.V(); let k0 = 0, n = 0, cur = null, wait = 0, i = 0;
       const colombo = () => far.city && g.P.x > FAR, streets = () => far.city.roadsNear(g.P.x, g.P.z, 60, 260, 5).map(e => e.p[e.p.length >> 1]).filter(([x, z]) => !far.city.famous.calm(x, z)).map(([x, z]) => [x + CX, z]);
       const next = () => { const all = colombo() ? streets() : spots; if (!all.length) return; const near = all.filter(s => s !== cur && g.dist(s[0], s[1]) > 28).sort((a, b) => g.dist(...a) - g.dist(...b)); cur = near[Math.min(near.length - 1, Math.random() * 3 | 0)] || all[0]; i++; const size = Math.min(9, 3 + i); for (let k = 0; k < size; k++) { const a = k / size * 6.283, r = 2 + Math.random() * 6; g.spawn(['thug1', 'thug2', 'thug1', 'thug3', 'thug2'][k % 5], cur[0] + Math.cos(a) * r, cur[1] + Math.sin(a) * r, { yaw:Math.random() * 6 }); } g.hard = Math.min(1.5, .85 + i * .06); };
-      return [{ text:'Chase the gangs', kind:'red', get cp() { return g.again && colombo() ? [CITIES[3].x - 1, CITIES[3].z + 3.4, SO, 1] : [-34, -3, EA]; }, init() { k0 = g.kills; n = 0; i = 0; cur = null; wait = 3; g.hud.stars(0); }, count:() => String(n), at:() => cur && g.alive() ? m.set(cur[0], 2.2, cur[1]) : null,
+      return [{ text:'Chase the gangs', kind:'red', get cp() { return g.again && colombo() ? [CITIES[3].x - 1, CITIES[3].z + 3.4, SO, 1] : DOORSTEP; }, init() { k0 = g.kills; n = 0; i = 0; cur = null; wait = 3; g.hud.stars(0); }, count:() => String(n), at:() => cur && g.alive() ? m.set(cur[0], 2.2, cur[1]) : null,
         tick(dt) {
           if (cur && g.dist(cur[0], cur[1]) > 1500) { for (const f of g.foes) if (f.on) { f.on = false; f.h.root.visible = false; } cur = null; i = n; wait = 8; }
           if (!g.alive()) { if (cur && wait < 0) { n++; g.score += 250; g.onEvent({ type:'note', text:`Gang ${n} gone  +250` }); wait = 6; g.hud.stars(Math.min(5, Math.ceil(n / 2))); } if ((wait -= dt) < 0) { if (!cur || n >= i) next(); } }

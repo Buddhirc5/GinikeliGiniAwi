@@ -221,6 +221,8 @@ function onStory(e) {
   if (!live) return; const h = ui.hud;
   if (e.type === 'kill' || e.type === 'hurt' || e.type === 'heal') onSolo(e);
   else if (e.type === 'bombs') h.bombs(e.n);
+  else if (e.type === 'ammo') { slots.forEach(s => s.ammo = s.gun.mag); h.ammo(cur().ammo, cur().gun.mag); audio.play('in'); }
+  else if (e.type === 'gun') { const o = slots.findIndex(s => s.id === e.id); if (o >= 0) hold(o); else handlers.equip(slot, { id:e.id }).then(() => { if (live) hold(slot); }); }
   else if (e.type === 'begin') { if (!audio.meme('start')) audio.play('go'); }
   else if (e.type === 'warn') { h.feed(e.text, false); audio.play('beep'); } else if (e.type === 'note') { h.feed(e.text, true); audio.play('beep'); }
   else if (e.type === 'rest') { live.trigger = live.pulled = false; live.driving = e.on; aim(false); }

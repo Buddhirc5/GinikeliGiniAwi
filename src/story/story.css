@@ -66,4 +66,5 @@
 .sty .pick{position:absolute;left:50%;top:50%;translate:-50% -50%;z-index:6;width:min(320px,84vw);padding:14px;border-radius:14px;background:rgba(8,18,23,.9);pointer-events:auto}
 .sty .pick h3{margin:0 0 10px;font:700 24px/1 var(--txt);color:#fff}.sty .pick button{display:block;width:100%;min-height:54px;margin-top:8px;padding:8px 14px;border:0;border-radius:10px;background:#ffc531;color:#0a1418;text-align:left}
 .sty .pick button b{display:block;font:700 21px/1.1 var(--txt)}.sty .pick button span{font:500 15px/1.2 var(--txt)}.sty .pick button.no{min-height:44px;background:rgba(255,255,255,.12);color:#fff}
-@media (orientation:portrait){.sty .film{border-width:22vh 0}.sty .film p b{font-size:36px}}
+.sty .pick.guns{width:min(640px,88vw);max-height:86vh;overflow:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.sty .pick.guns h3{grid-column:1/-1;margin:0}.sty .pick.guns button{margin:0}
+@media (orientation:portrait){.sty .pick.guns{grid-template-columns:repeat(2,1fr)}.sty .film{border-width:22vh 0}.sty .film p b{font-size:36px}}
