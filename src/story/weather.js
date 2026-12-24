@@ -3,13 +3,13 @@ import * as THREE from 'three';
 import { wind, wet, gale } from './wind.js';
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, ease = (r, dt) => 1 - Math.exp(-dt * r), PI = Math.PI;
-/** clouds, rain, wind, dark: 0..1 */
-const SKY = { sunny:[0, 0, 0, 0], windy:[.3, 0, 1, 0], cloudy:[1, 0, .25, .15], rain:[1, .62, .4, .55], storm:[1, 1, 1, 1] };
-const NEXT = { sunny:['cloudy', 'windy', 'cloudy'], windy:['sunny', 'cloudy', 'rain'], cloudy:['rain', 'rain', 'sunny', 'windy'], rain:['cloudy', 'storm', 'sunny'], storm:['rain', 'cloudy'] }, STAY = { sunny:[110, 190], windy:[60, 110], cloudy:[50, 90], rain:[70, 120], storm:[45, 80] };
+/** clouds, rain, wind, dark, evening gold, morning mist: 0..1 */
+const SKY = { sunny:[0, 0, 0, 0, 0, 0], golden:[0, 0, .2, 0, 1, .12], misty:[.12, 0, 0, 0, .1, 1], windy:[.3, 0, 1, 0, 0, 0], cloudy:[1, 0, .25, .15, 0, .1], rain:[1, .62, .4, .55, 0, .1], storm:[1, 1, 1, 1, 0, 0] };
+const NEXT = { sunny:['golden', 'golden', 'cloudy', 'windy'], golden:['misty', 'misty', 'cloudy'], misty:['sunny'], windy:['sunny', 'cloudy', 'golden'], cloudy:['rain', 'rain', 'sunny', 'golden'], rain:['cloudy', 'storm', 'misty'], storm:['rain', 'cloudy'] }, STAY = { sunny:[90, 150], golden:[120, 180], misty:[60, 100], windy:[60, 110], cloudy:[50, 90], rain:[70, 120], storm:[45, 80] };
 export const KINDS = ['auto', ...Object.keys(SKY)];
 
 export function createWeather({ stage, land, audio, group, onEvent }) {
-  const now = [0, 0, 0, 0], V = () => new THREE.Vector3(); let mode = 'auto', kind = 'sunny', left = 80, flash = 0, bolt = 9, thunder = [], roof = 0, look = 0, dryT = 0;
+  const now = [0, 0, 0, 0, 0, 0], V = () => new THREE.Vector3(); let mode = 'auto', kind = 'sunny', left = 80, flash = 0, bolt = 9, thunder = [], roof = 0, look = 0, dryT = 0;
   /* ---------- drops: thin strips that fall round the camera ---------- */
   const N = 1500, box = new THREE.InstancedBufferGeometry(); box.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3)); box.setIndex([0, 1, 2, 0, 2, 3]); const s = new Float32Array(N * 3); for (let i = 0; i < s.length; i++) s[i] = Math.random(); box.setAttribute('aSeed', new THREE.InstancedBufferAttribute(s, 3));
   const u = { uAt:{ value:V() }, uT:{ value:0 }, uRain:{ value:0 }, uDry:{ value:0 }, uBlow:{ value:new THREE.Vector2() }, uLight:{ value:1 } };
@@ -34,13 +34,13 @@ export function createWeather({ stage, land, audio, group, onEvent }) {
     /** at: the eye. floor: the ground under you. film: inside a train, no drops. sea: 0..1 how near the waves are. */
     update(dt, at, floor, { film = false, sea = 0 } = {}) {
       if (mode === 'auto' && (left -= dt) < 0) { const l = NEXT[kind]; kind = l[Math.random() * l.length | 0]; const [a, b] = STAY[kind]; left = a + Math.random() * (b - a); if (kind === 'rain') onEvent?.({ type:'note', text:'Rain is coming' }); else if (kind === 'storm') onEvent?.({ type:'note', text:'A storm is coming' }); }
-      const to = SKY[kind], k = ease(mode === 'auto' ? .16 : .55, dt); for (let i = 0; i < 4; i++) now[i] += (to[i] - now[i]) * (i === 1 && to[1] > now[1] && now[0] < .6 ? 0 : k); const [cloud, rain, blow, dark] = now; gale.value = blow; wet.value += (clamp(rain * 2.2, 0, 1) - wet.value) * ease(rain * 2.2 > wet.value ? .25 : .05, dt);
+      const to = SKY[kind], k = ease(mode === 'auto' ? .16 : .55, dt); for (let i = 0; i < 6; i++) now[i] += (to[i] - now[i]) * (i === 1 && to[1] > now[1] && now[0] < .6 ? 0 : k); const [cloud, rain, blow, dark, gold, haze] = now; gale.value = blow; wet.value += (clamp(rain * 2.2, 0, 1) - wet.value) * ease(rain * 2.2 > wet.value ? .25 : .05, dt);
       // thunder: the light first, the sound after it
       if (dark > .8 && (bolt -= dt) < 0) { bolt = 9 + Math.random() * 14; flash = 1; thunder.push(1 + Math.random() * 2.4); } flash = Math.max(0, flash - dt * (flash > .55 ? 2.2 : 1.5)); for (let i = thunder.length; i--;) if ((thunder[i] -= dt) < 0) { thunder.splice(i, 1); audio.thunder(); }
       if ((dryT -= dt) < 0) { dryT = .3; roof = rain > .05 && land.solid.at(at.x, at.y + 1.3, at.z, .1) || [2.2, 3.2, 4.4].some(h => rain > .05 && land.solid.at(at.x, at.y + h, at.z, .1)) ? 1 : 0; } look += (roof - look) * ease(6, dt);
       const on = rain > .02 && !film; drops.visible = on; rings.visible = on && at.y - floor < 7; if (on) { const w = wind.uWind.value; u.uAt.value.copy(at); u.uT.value = (u.uT.value + dt) % 600; u.uRain.value = rain; u.uDry.value = look; u.uBlow.value.set(w.x * w.z * 3.2, w.y * w.z * 3.2); u.uLight.value = 1 - dark * .3 + flash * .6; ru.uY.value = floor; box.instanceCount = Math.round(N * clamp(.25 + rain, 0, 1) * (stage.quality < .62 ? .5 : 1)); }
       brolly.count = nb; brolly.visible = nb > 0; if (nb) { brolly.instanceMatrix.needsUpdate = brolly.instanceColor.needsUpdate = true; }
-      land.mood(cloud, rain, dark, flash * flash); audio.rain(film ? rain * .35 : rain, roof, sea);
+      land.mood(cloud, rain, dark, flash * flash, gold, haze); audio.rain(film ? rain * .35 : rain, roof, sea);
     },
     dispose() { for (const m of [drops, rings, brolly]) { m.geometry.dispose(); m.material.dispose(); } wet.value = gale.value = 0; },
   };

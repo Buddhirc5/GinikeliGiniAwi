@@ -10,6 +10,8 @@ const HERDS = [
   { file:'a_flamingo', see:120, at:[...Array(9)].map((_, i) => [...shore(-.42 + i * .045 + (i % 2) * .02, .9 + (i % 3) * .035), rnd(0, 6), rnd(.95, 1.1)]) },
   { file:'a_croc', see:110, at:[[...shore(-1.15, 1.09), 2.4, .95], [...shore(-1.32, 1.1), 1.2, .8], [LAKE[0] + 8, LAKE[1] + 4, 0, .9]] },
   { file:'a_goat', see:80, at:[[...shore(-2.3, 1.24), .4, .72], [...shore(-2.36, 1.3), 2.2, .66], [...shore(-2.24, 1.31), 4, .7], [...shore(-2.29, 1.35), 5.2, .5], [150, -20, 1, .7], [153, -17, 3, .68]] },
+  { file:'a_deer', see:95, at:[[-128, 158, .5, 1], [-124, 161, 2, .86], [-131, 163, 4, .8], [-121, 156, 5.4, .92], [44, -92, 1, 1], [47, -96, 3, .85], [130, 214, 2, 1], [134, 218, 4, .84], [127, 220, 1, .88], [206, 96, 1.6, 1], [208, 102, 1.4, .85]] },
+  { file:'a_horse', see:120, at:[[-70, 232, 1, 1], [-64, 236, 3, .94], [-76, 238, 5, .97], [150, 262, 2, 1]] },
   { file:'a_kite', see:260, at:[[-300, 30, 0, 1], [-318, -60, 2, .95], [-100, 118, 4, 1]] },
 ];
 export function createWild({ land, group, P, solid, free, noisy }) {
@@ -24,7 +26,7 @@ export function createWild({ land, group, P, solid, free, noisy }) {
   const blend = (b, want, dt) => { for (const n in b.act) { const w = b.w[n] = (b.w[n] ?? 0) + ((n === want ? 1 : 0) - (b.w[n] ?? 0)) * ease(5, dt); b.act[n].setEffectiveWeight(w); b.act[n].enabled = w > .01; } };
   function walk(b, dt, v, turn) { const p = b.root.position, x = b.tx - p.x, z = b.tz - p.z, l = Math.hypot(x, z), go = l > .4 ? v : 0; b.v += (go - b.v) * ease(3, dt); if (b.v > .04) { b.yaw += Math.max(-turn * dt, Math.min(turn * dt, wrap(Math.atan2(x, z) - b.yaw))); p.x += Math.sin(b.yaw) * b.v * dt; p.z += Math.cos(b.yaw) * b.v * dt; } b.root.rotation.y = b.yaw; return l; }
   function step(b, dt) {
-    const p = b.root.position, d = Math.hypot(p.x - P.x, p.z - P.z); if (!(b.root.visible = d < b.see)) return; b.t += dt; const scared = noisy() && d < 45;
+    const p = b.root.position, d = Math.hypot(p.x - P.x, p.z - P.z); if (!(b.root.visible = d < b.see)) return; b.t += dt; const scared = noisy() && d < 45 || b.kind === 'deer' && d < 9;
     if (b.kind === 'kite') { const r = 17 + 6 * Math.sin(b.t * .07), a = b.t * 7 / r; p.set(b.home[0] + Math.cos(a) * r, 27 + Math.sin(b.t * .23) * 5, b.home[1] + Math.sin(a) * r); b.root.rotation.set(0, -a, .32, 'YXZ'); blend(b, Math.sin(b.t * .5) > .55 ? 'Fly' : 'Glide', dt); }
     else if (b.kind === 'flamingo') {
       if (scared && b.up <= 0) { b.up = rnd(11, 16); b.a = rnd(0, 6.28); }
@@ -36,8 +38,8 @@ export function createWild({ land, group, P, solid, free, noisy }) {
     } else {
       if (scared && b.t > (b.rush || 0)) { b.rush = b.t + 4; b.tx = p.x + (p.x - P.x) / d * 12; b.tz = p.z + (p.z - P.z) / d * 12; } const run = b.t < (b.rush || 0);
       if ((b.wait -= dt) < 0 && !run) { b.wait = rnd(7, 18); const x = b.home[0] + rnd(-5, 5), z = b.home[1] + rnd(-5, 5); if (free(x, z)) { b.tx = x; b.tz = z; } }
-      const l = walk(b, dt, run ? 4 : .75, run ? 6 : 1.8); if (b.v > .05 && (solid.push(p, .4, p.y) || water(p.x, p.z) > land.height(p.x, p.z))) { b.tx = p.x; b.tz = p.z; if (water(p.x, p.z) > land.height(p.x, p.z)) { p.x += (b.home[0] - p.x) * .02; p.z += (b.home[1] - p.z) * .02; } }
-      p.y = land.ground(p.x, p.z, p.y); blend(b, l > .4 ? run ? 'Gallop' : 'Walk' : 'Graze', dt); if (d < .6) { P.x += (P.x - p.x) * .1; P.z += (P.z - p.z) * .1; }
+      const big = b.kind === 'horse' || b.kind === 'deer', l = walk(b, dt, run ? big ? 8 : 4 : big ? 1 : .75, run ? 6 : 1.8); if (b.v > .05 && (solid.push(p, .4, p.y) || water(p.x, p.z) > land.height(p.x, p.z))) { b.tx = p.x; b.tz = p.z; if (water(p.x, p.z) > land.height(p.x, p.z)) { p.x += (b.home[0] - p.x) * .02; p.z += (b.home[1] - p.z) * .02; } }
+      p.y = land.ground(p.x, p.z, p.y); blend(b, l > .4 ? run ? b.act.Run ? 'Run' : 'Gallop' : 'Walk' : b.act.Graze ? 'Graze' : 'Idle', dt); if (d < .6) { P.x += (P.x - p.x) * .1; P.z += (P.z - p.z) * .1; }
     }
     if (d < 45 || (b.skip = !b.skip)) b.mixer.update(d < 45 ? dt : dt * 2);
   }
