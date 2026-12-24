@@ -220,6 +220,7 @@ function onSolo(e) {
 function onStory(e) {
   if (!live) return; const h = ui.hud;
   if (e.type === 'kill' || e.type === 'hurt' || e.type === 'heal') onSolo(e);
+  else if (e.type === 'map') { if (e.on) ui.release(); handlers.pause(e.on); if (e.on) audio.play('tap'); }
   else if (e.type === 'bombs') h.bombs(e.n);
   else if (e.type === 'ammo') { slots.forEach(s => s.ammo = s.gun.mag); h.ammo(cur().ammo, cur().gun.mag); audio.play('in'); }
   else if (e.type === 'gun') { const o = slots.findIndex(s => s.id === e.id); if (o >= 0) hold(o); else handlers.equip(slot, { id:e.id }).then(() => { if (live) hold(slot); }); }
@@ -326,7 +327,7 @@ const handlers = {
   ads:on => { if (!live?.paused) aim(on && !live?.placing && !live?.driving); }, reload:() => { if (!live?.placing && !live?.driving) startReload(); },
   swap:() => { if (live && !live.dead && !live.paused && !live.placing && !live.driving) hold(1 - slot); },
   bomb:() => { if (live && !live.dead && !live.placing && solo && solid()) { if (solo.throwBomb()) audio.play('throw'); else audio.play('empty'); } },
-  pause(on) { if (!live) return; if (plan.kind !== 'online') { if (on && !live.paused) live.pausedAt = now(); if (!on && live.paused) { const d = now() - live.pausedAt; for (const k of ['endsAt', 'reloadEnd', 'reloadAt']) if (live[k]) live[k] += d; } live.paused = on; if (soloKey === 'story') solo.pause(on); } live.trigger = false; },
+  pause(on) { if (!live || !on && soloKey === 'story' && solo.bigMap.on) return; if (plan.kind !== 'online') { if (on && !live.paused) live.pausedAt = now(); if (!on && live.paused) { const d = now() - live.pausedAt; for (const k of ['endsAt', 'reloadEnd', 'reloadAt']) if (live[k]) live[k] += d; } live.paused = on; if (soloKey === 'story') solo.pause(on); } live.trigger = false; },
   again() { if (plan?.kind === 'online') return room?.phase === 'live' ? play() : showLobby(); if (plan) play(); else home(); },
   home:() => { if (plan?.kind === 'online') net?.leave(); home(); },
   name:t => { profile.name = String(t).trim().slice(0, 14); store.set('name', profile.name); },

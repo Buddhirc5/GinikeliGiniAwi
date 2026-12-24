@@ -6,6 +6,7 @@ import { tukPaint, streetPhoto } from './tuk.js';
 import { Beast, Dog, Flock } from './animals.js';
 import { wind, blow } from './wind.js';
 import { createStoryHud } from './hud.js';
+import { createMap } from './map.js';
 import { createRide, CITIES, cityAt } from './rail.js';
 import { makeJeep, makeBoat } from './machines.js';
 import { createAir } from './air.js';
@@ -134,7 +135,8 @@ export async function createStory({ stage, audio, motion, play, onEvent, report 
     jump() { if (S.drive || S.air || S.dead) return; if (S.duck) { duck(false); return; } if (S.ground) { S.vy = 4.7; S.ground = false; } }, duck() { if (!S.drive && !S.air && !S.dead) duck(!S.duck); },
     use() { if (!S.dead) useNow?.(); },
     skip() { train.skip(); },
-  }); hud.map(solid.b); let useNow = null;
+    map() { if (S.dead || S.ride || S.lift || ended || hud.picking) return; onEvent({ type:'map', on:true }); S.mx = S.my = 0; bigMap.open(); },
+  }); let useNow = null;
   function duck(on) { S.duck = on; hud.duck(on); }
   const air = createAir({ P, S, land, camera, motion, audio, hud, fx, sound, hurt:n => hurt(n), explode:(p, n) => explode(p, n), group, onEvent, me, look, stage, duck, later, lose:t => lose(t), leave:() => leaveRide(), get T() { return T; }, get yaw() { return yaw; },
     landed() { near2(false); const d = Math.hypot(P.x - MARK[0], P.z - MARK[1]); if (d < 7) { const n = Math.round(300 - d * 30); score += n; onEvent({ type:'note', text:`On the mark!  +${n}` }); } } }), plane = air.plane;
@@ -258,7 +260,7 @@ export async function createStory({ stage, audio, motion, play, onEvent, report 
   /** Colombo is big, so it is fetched and built only when somebody goes there: while the film of the ride runs. */
   let life = null, cityP = null, routeT = 0, path = null; const homes = [];
   const loadCity = () => cityP ||= import('./colombo.js').then(m => m.createColombo({ stage, land, group:land.group })).then(async c => {
-    hud.far(c.map, c.box); const homeOf = (x, z, min) => c.curb(x, z, min); homes.push(['jeep', homeOf(-395, -1165, 6)], ['tuk', homeOf(-300, -1010, 6)], ['jeep', homeOf(...LIFT.door, 6)], ['scooter', homeOf(LIFT.door[0] + 25, LIFT.door[1] + 25, 5)], ['jeep', homeOf(985, 1345, 6)], ['jeep', homeOf(-1000, -420, 6)]);
+    const homeOf = (x, z, min) => c.curb(x, z, min); homes.push(['jeep', homeOf(-395, -1165, 6)], ['tuk', homeOf(-300, -1010, 6)], ['jeep', homeOf(...LIFT.door, 6)], ['scooter', homeOf(LIFT.door[0] + 25, LIFT.door[1] + 25, 5)], ['jeep', homeOf(985, 1345, 6)], ['jeep', homeOf(-1000, -420, 6)]);
     for (const [k, h] of homes) { let o; if (k === 'jeep') { const j = makeJeep([0x2f6f8a, 0x7a3326, 0x5c6b3c, 0xa8895a][rides.length % 4]); o = shell(j.mesh, { wheels:j.wheels, wr:j.r, hl:j.hl, hw:j.hw, h:j.h }); } else if (k === 'tuk') o = tukAt(CX, 0, 0, 0x2f9e58); else { const m = M.scooter.clone(true); m.traverse(q => { if (q.isMesh) q.castShadow = q.receiveShadow = true; }); o = shell(m, { hl:.95, hw:.34, h:1.15 }); } ride(k, o, h); park(o, ...h); cars.push(o); }
     life = createLife({ city:c, group, land, P, S, cars, fleet, folk:walkers, sound, seen, time:() => T, noise:() => noise, weak:() => slowT > 2 }); c.show(true); try { await stage.renderer.compileAsync(c.root, camera, scene); await stage.renderer.compileAsync(group, camera, scene); } catch (e) { console.warn('city shaders', e); } c.show(false); c.done = true; return c;
   }).catch(e => { cityP = null; throw e; });
@@ -273,6 +275,21 @@ export async function createStory({ stage, audio, motion, play, onEvent, report 
   }
   /** What Colombo offers where you stand. */
   function cityOffer() { const dx = P.x - CX - LIFT.x, dz = P.z - LIFT.z, r = Math.hypot(dx, dz), [x, z, a] = LIFT.door; if (Math.abs(P.y - LIFT.deck) < 1.5 && r < 21) { if (r > 17.6) return ['Jump with parachute', () => { const s = dx / r, c = dz / r; near2(true); P.x += s * 3.4; P.z += c * 3.4; P.y += .8; motion.face(Math.atan2(s, c) - PI); air.fall(s * 6, c * 6, 2.5); onEvent({ type:'jump' }); }]; if (Math.hypot(dx - Math.sin(a) * 12.5, dz - Math.cos(a) * 12.5) < 3.4) return ['Lift down', () => lift(false)]; return null; } return P.y < 3 && Math.hypot(P.x - CX - x, P.z - z) < 4.5 ? ['Take the lift up', () => lift(true)] : null; }
+  /* ---------- the big map ---------- */
+  let flag = null; const roomy = (x, z) => { const y = land.ground(x, z, 1.2); return y > -.6 && y < 9 && water(x, z) < y - .05 && !outside(x, z, 4) && !solid.at(x, y + .9, z, .45); };
+  /** The nearest place to a spot where a person can stand, or null. */
+  function footing(x, z, far = 9) {
+    if (x > FAR) { const c = away.city; if (!c?.done) return { x, z, name:'Somewhere in Colombo' }; for (let r = 0; r < far; r += 2.5) for (let i = 0, n = r ? 8 + r | 0 : 1; i < n; i++) { const q = PI + i / n * 6.283, X = x + Math.sin(q) * r, Z = z + Math.cos(q) * r, k = c.kind(X - CX, Z); if ((k === 1 || k === 2) && !solid.at(X, 1, Z, 1.6) && (far < 10 || r < 5 || solid.ray(t2.set(X, 1.7, Z), t1.set(x - X, 0, z - Z).normalize(), 24) >= Math.min(24, r - 1))) return { x:X, z:Z, a:r > 3 ? Math.atan2(x - X, z - Z) : null }; } const h = c.curb(x - CX, z, 4); return Math.hypot(h[0] - x, h[1] - z) > 150 ? null : { x:h[0], z:h[1], a:Math.hypot(h[0] - x, h[1] - z) > 6 ? Math.atan2(x - h[0], z - h[1]) : h[2] }; }
+    for (let r = 0; r < 26; r += 1.6) for (let i = 0, n = r ? 6 + r * 2 | 0 : 1; i < n; i++) { const q = i / n * 6.283, X = x + Math.sin(q) * r, Z = z + Math.cos(q) * r; if (roomy(X, Z)) return { x:X, z:Z, a:r > 3 ? Math.atan2(x - X, z - Z) : null }; } return null;
+  }
+  const bigMap = createMap(play, {
+    state:() => ({ x:P.x, z:P.z, yaw, goal, route:ST.route, dots, free:!!CHAPTERS[chapter].free, block:!CHAPTERS[chapter].free ? 'You can travel in Free roam' : S.air || S.drive?.fly ? 'Land first' : !calm ? 'Finish the fight first' : '' }),
+    city:() => !!away.city?.done, spot:footing, close() { onEvent({ type:'map', on:false }); }, mark(x, z) { flag = V(x, 1.6, z); routeT = 0; onEvent({ type:'note', text:'Marked on your map' }); },
+    async go(a, close) {
+      const big = a[3] > FAR; if (big) await loadCity(); if (S.dead || !running) return; let q = big && a[0] === 'Fort Station' || !big && a[0] ? { x:a[3], z:a[4], a:a[5] } : footing(a[3], a[4], a[0] ? 90 : 9); if (!q) q = { x:a[3], z:a[4], a:a[5] };
+      if (S.drive === plane) leaveRide(); const c = big ? CITIES[3] : a[3] < -150 ? CITIES[0] : a[3] > 200 ? CITIES[2] : CITIES[1]; train.stand(c); if (big) away.city.ready(t1.set(q.x, 3, q.z)); flyer(); game.place(q.x, q.z, q.a ?? yaw, a[7] || 0); near2(false); if (big) life?.fresh(); else life?.hide(); walkers.fresh(); flag = null; routeT = 0; wayX = 1e9; hud.shade(.7); hud.ribbon('You are at', a[0] || (big ? 'Colombo' : 'Your spot')); onEvent({ type:'city', id:c.id }); close();
+    },
+  });
   function tickets() { hud.pick('Where to?', CITIES.filter(c => c !== train.at).map(c => [c.name, c.line, () => { near2(true); train.go(c); }])); }
 
   /* ---------- driving ---------- */
@@ -397,7 +414,7 @@ export async function createStory({ stage, audio, motion, play, onEvent, report 
   const game = { V, P, S, land, group, M, foes, folk, traffic, mine, mother, calf, beasts, hud, onEvent, audio, fx, spawn, wake, alive, put, explode, later, free, enterRide, leaveRide, plane, rides, air, lose, train, loadCity:() => loadCity(), get life() { return life; }, lift:up => lift(up), city:() => cityAt(P.x, P.z)?.id, place:(x, z, a, y = 0) => { leaveRide(); P.set(x, height(x, z), z); P.y = Math.max(land.ground(x, z, y + .5), onPave(x, z) ? .12 : -9); S.wade = 0; S.ground = true; motion.face(a - PI); S.vx = S.vz = S.vy = 0; }, parkTuk(x, z, a) { leaveRide(); park(mine, x, z, a); }, heal() { S.hp = 100; onEvent({ type:'heal', hp:100 }); }, setUse(label, f) { pend = label ? [label, f] : null; }, get t() { return T; }, get score() { return score; }, set score(v) { score = v; }, get kills() { return kills; }, set hard(v) { hard = v; }, sight, dist:(x, z) => Math.hypot(P.x - x, P.z - z) };
   /** In Colombo the plane waits on Galle Face Green. */
   const flyer = () => { if (S.drive !== plane) air.home(); };
-  function clearAll() { train.clear(); life?.hide(); S.lift = null; hud.pick(null); leaveRide(); if (S.air) { hud.drive(false); onEvent({ type:'drive', on:false }); } air.clear(); near2(false); S.up = S.dn = false; S.wade = 0; me.root.visible = false; for (const t of rides) if (t.home) park(t, ...t.home); for (const f of foes) { f.on = f.dead = false; f.h.root.visible = false; } for (const k in folk) { folk[k].on = false; folk[k].h.root.visible = false; } gone.length = 0; for (const b of fly) group.remove(b.m); fly.length = 0; for (const b of beasts) { b.wild = false; b.walkTo = null; b.fall = 0; b.root.rotation.z = 0; b.health = b.full; } hud.hush(); stack(); goal = null; useNow = null; hud.use(''); noise = -99; shame = 0; steps.forEach(s => s.tidy?.()); }
+  function clearAll() { flag = null; train.clear(); life?.hide(); S.lift = null; hud.pick(null); leaveRide(); if (S.air) { hud.drive(false); onEvent({ type:'drive', on:false }); } air.clear(); near2(false); S.up = S.dn = false; S.wade = 0; me.root.visible = false; for (const t of rides) if (t.home) park(t, ...t.home); for (const f of foes) { f.on = f.dead = false; f.h.root.visible = false; } for (const k in folk) { folk[k].on = false; folk[k].h.root.visible = false; } gone.length = 0; for (const b of fly) group.remove(b.m); fly.length = 0; for (const b of beasts) { b.wild = false; b.walkTo = null; b.fall = 0; b.root.rotation.z = 0; b.health = b.full; } hud.hush(); stack(); goal = null; useNow = null; hud.use(''); noise = -99; shame = 0; steps.forEach(s => s.tidy?.()); }
   function begin(c, from = 0) {
     clearAll(); chapter = c; ended = false; const C = CHAPTERS[c]; steps = C.steps(game); hard = C.hard; S.dead = 0; duck(false); bombs = 3; onEvent({ type:'bombs', n:3 }); game.heal(); checkpoint = from; C.scene?.(game, from); enter(from); if (!from) hud.ribbon(C.free ? 'The whole map' : `Mission ${c + 1}`, C.name); walkers.fresh(); if (stepI === from && !from) onEvent({ type:'begin', chapter:c });
   }
@@ -418,6 +435,7 @@ export async function createStory({ stage, audio, motion, play, onEvent, report 
     phys.step(dt); for (const o of things) { if (o.body) { phys.pose(o.body, t1, q1); m1.compose(t1, q1, one).multiply(o.d.fix); } else m1.makeScale(0, 0, 0); o.d.im.setMatrixAt(o.i, m1); } for (const k in kinds) kinds[k].im.instanceMatrix.needsUpdate = true;
     for (let i = fly.length; i--;) { const b = fly[i]; b.t -= dt; b.v.y -= 11 * dt; const l = b.v.length() * dt; if (l > .001) { t1.copy(b.v).normalize(); const r = solid.ray(b.m.position, t1, l + .1); if (r < l + .08) { const p = b.m.position, g = land.ground(p.x, p.z, p.y + .1); if (p.y - g < .35 && b.v.y < 0) { b.v.y *= -.36; b.v.x *= .62; b.v.z *= .62; p.y = g + .1; } else { b.v.x *= -.4; b.v.z *= -.4; } if (l / dt > 1.5) sound('bounce', p, .6); } else b.m.position.addScaledVector(b.v, dt); } const g = land.ground(b.m.position.x, b.m.position.z, b.m.position.y + .2) + .09; if (b.m.position.y < g) { b.m.position.y = g; b.v.y = Math.abs(b.v.y) * .3; b.v.x *= .9; b.v.z *= .9; } b.m.rotation.x += b.v.length() * dt * 3; if (b.t < 0) { group.remove(b.m); fly.splice(i, 1); explode(b.m.position, 6.2); } }
     pend = null; if (step && !S.dead && !ended) { goal = step.at?.() || null; hud.task(step.text, step.count?.() || '', step.kind || ''); if (!S.ride && step.tick?.(dt)) { step.done?.(); score += step.pay || 0; enter(stepI + 1); } }
+    if (flag) { goal = flag; if (Math.hypot(P.x - flag.x, P.z - flag.z) < 6) { flag = null; routeT = 0; onEvent({ type:'note', text:'You are there' }); } }
     if (P.x > FAR || S.rest) { const busy = S.drive || S.air || S.ride || S.lift || S.dead, on = !busy && calm && P.y < 40 && !!away.city?.famous.calm(P.x - CX, P.z); if (on !== !!S.rest) { S.rest = on; if (!S.drive) { onEvent({ type:'rest', on }); if (!busy) stage.gun.show(!on); } if (on) onEvent({ type:'note', text:'A holy place. Your gun rests here.' }); } }
     { const u = S.dead || ended ? null : pend || offer(); useNow = u && u[1]; hud.use(u ? u[0] : ''); }
     dots.length = 0; for (const f of foes) if (f.on && (f.alert || f.p.distanceTo(P) < 24)) dots.push([f.p.x, f.p.z, 'foe']); for (const k in folk) if (folk[k].on && !(k === 'kasun' && (S.drive || S.air))) dots.push([folk[k].h.root.position.x, folk[k].h.root.position.z, 'friend']);
@@ -427,7 +445,7 @@ export async function createStory({ stage, audio, motion, play, onEvent, report 
   const dots = [], ST = { x:0, z:0, yaw:0, camera, goal:null, dots, place:'' };
 
   const api = {
-    world:true, night:false, game, hud, get score() { return score; }, get P() { return P; }, get S() { return S; }, get step() { return step; }, get stepI() { return stepI; }, get foes() { return foes; }, get street() { return { walkers, people, fleet, traffic, life }; },
+    world:true, night:false, game, hud, bigMap, get score() { return score; }, get P() { return P; }, get S() { return S; }, get step() { return step; }, get stepI() { return stepI; }, get foes() { return foes; }, get street() { return { walkers, people, fleet, traffic, life }; },
     /** Gets the pictures and shaders onto the graphics chip, so the first look round does not stutter. */
     async warm() { stage.setWorld(land); for (const h of [...foes, ...Object.values(folk), ...crowd]) h.h.root.visible = true; camera.position.set(-42, 1.6, -6.3); land.update(camera.position, .016); try { await stage.renderer.compileAsync(scene, camera); street ||= streetPhoto(stage.renderer, scene, V(-14, 1.3, -.5), [group, camera]); for (const [m] of fleet.kinds.tuk.l) m.material.envMap = street.texture; for (const t of [mine]) t.g.traverse(o => { if (o.material?.customProgramCacheKey?.() === 'tuk') o.material.envMap = street.texture; }); } catch (e) { console.warn('street photo', e); } for (const h of [...foes, ...Object.values(folk), ...crowd]) h.h.root.visible = false; },
     start(c) { stage.setWorld(land); scene.add(group, land.group); running = true; score = kills = 0; fresh = true; begin(c, 0); },
@@ -443,7 +461,7 @@ export async function createStory({ stage, audio, motion, play, onEvent, report 
     kick(g) { const k = S.duck ? .7 : 1; motion.nudge((Math.random() - .5) * .006 * g.recoil * k, .0062 * g.recoil * k * (1 - stage.gun.adsAmount * .35)); },
     throwBomb() { if (!bombs || S.ride || S.lift || S.dead || S.drive || S.air) return false; bombs--; onEvent({ type:'bombs', n:bombs }); const m = M.bomb.clone(true); m.position.copy(camera.position).addScaledVector(look, .5); m.scale.setScalar(.8); const v = look.clone().multiplyScalar(13); v.y += 3.6; v.x += S.vx * .5; v.z += S.vz * .5; group.add(m); fly.push({ m, v, t:2.1 }); return true; },
     aim() { if (S.dead || S.ride || S.lift || S.drive || S.air) return null; camera.getWorldDirection(t2); const o = camera.position; let best = 60, part = null; for (const f of foes) if (f.on) { t1.subVectors(f.p, o); if (t1.x * t2.x + t1.z * t2.z < 0) continue; const t = f.h.ray(o, t2.clone(), .02); if (t >= 0 && t < best) { best = t; part = f.h.part; } } if (!part) return null; return solid.ray(o, t2, best) < best - .1 ? null : part === 'head' ? 'head' : 'body'; },
-    dispose() { street?.dispose(); api.stop(); place.dispose(); sky.dispose(); hud.dispose(); stage.setWorld(null); stage.gun.walk(0, 0, 0); land.dispose(); scene.remove(group); group.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.isSkinnedMesh) { o.skeleton.dispose(); o.material.dispose(); } }); for (const k in M) if (M[k].isTexture) M[k].dispose(); else M[k].traverse(o => { if (o.isMesh && k !== 'tuk') { o.geometry.dispose(); for (const m of [].concat(o.material)) { m.map?.dispose(); m.normalMap?.dispose(); m.roughnessMap?.dispose(); m.dispose(); } } }); phys.dispose(); near2(false); },
+    dispose() { street?.dispose(); api.stop(); place.dispose(); bigMap.dispose(); sky.dispose(); hud.dispose(); stage.setWorld(null); stage.gun.walk(0, 0, 0); land.dispose(); scene.remove(group); group.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.isSkinnedMesh) { o.skeleton.dispose(); o.material.dispose(); } }); for (const k in M) if (M[k].isTexture) M[k].dispose(); else M[k].traverse(o => { if (o.isMesh && k !== 'tuk') { o.geometry.dispose(); for (const m of [].concat(o.material)) { m.map?.dispose(); m.normalMap?.dispose(); m.roughnessMap?.dispose(); m.dispose(); } } }); phys.dispose(); near2(false); },
   };
   report(1); return api;
 }

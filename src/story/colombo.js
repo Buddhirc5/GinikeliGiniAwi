@@ -154,10 +154,9 @@ export async function createColombo({ stage, land, group, report = () => {} }) {
   const root = new THREE.Group(); root.position.set(CX, 0, 0); root.updateMatrix(); root.matrixAutoUpdate = false; group.add(root); const skin = skinOf(arr, nor), tall = skinOf(arr, nor, { haze:.62 }), lines = skinOf(arr, nor, { polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-6 }), under = skinOf(arr, nor, { polygonOffset:true, polygonOffsetFactor:3, polygonOffsetUnits:12 }), hard = new Hard(), W = tint(0xffffff);
 
   // a small picture of the map tells what is under your feet: 0 ground, 1 grass, 2 pavement, 3 road, 9 water
-  const RS = 1.6, RW = Math.round((X1 - X0) / RS), RH = Math.round((Z1 - Z0) / RS), kinds = new Uint8Array(RW * RH), mapC = document.createElement('canvas'); mapC.width = 1024; mapC.height = Math.round(1024 * RH / RW);
+  const RS = 1.6, RW = Math.round((X1 - X0) / RS), RH = Math.round((Z1 - Z0) / RS), kinds = new Uint8Array(RW * RH);
   { const c = document.createElement('canvas'); c.width = RW; c.height = RH; const g = c.getContext('2d', { willReadFrequently:true }), draw = (cx, k, ps, f) => { cx.fillStyle = f; for (const q of ps) { cx.beginPath(); for (const ring of q) { ring.forEach(([x, z], i) => i ? cx.lineTo((x - X0) * k, (z - Z0) * k) : cx.moveTo((x - X0) * k, (z - Z0) * k)); cx.closePath(); } cx.fill('evenodd'); } };
-    const all = k => map.tiles.flatMap(t => t[k]), mg = mapC.getContext('2d'), mk = 1024 / (X1 - X0); g.imageSmoothingEnabled = false; for (const [k, v] of [['green', 40], ['side', 90], ['road', 140]]) draw(g, 1 / RS, all(k), `rgb(${v},0,0)`); draw(g, 1 / RS, map.water, 'rgb(250,0,0)'); const d = g.getImageData(0, 0, RW, RH).data; for (let i = 0; i < kinds.length; i++) { const v = d[i * 4]; kinds[i] = v > 195 ? 9 : v > 115 ? 3 : v > 65 ? 2 : v > 20 ? 1 : 0; }
-    mg.fillStyle = '#5b6262'; mg.fillRect(0, 0, mapC.width, mapC.height); draw(mg, mk, all('green'), '#4a6a40'); draw(mg, mk, all('side'), '#7d8484'); draw(mg, mk, all('road'), '#b4baba'); draw(mg, mk, map.water, '#4d7f8f'); draw(mg, mk, map.houses.map(b => [b.p]), '#8f8a80'); draw(mg, mk, Object.values(map.hand).flat().map(p => [p]), '#e8b04a'); }
+    const all = k => map.tiles.flatMap(t => t[k]); g.imageSmoothingEnabled = false; for (const [k, v] of [['green', 40], ['side', 90], ['road', 140]]) draw(g, 1 / RS, all(k), `rgb(${v},0,0)`); draw(g, 1 / RS, map.water, 'rgb(250,0,0)'); const d = g.getImageData(0, 0, RW, RH).data; for (let i = 0; i < kinds.length; i++) { const v = d[i * 4]; kinds[i] = v > 195 ? 9 : v > 115 ? 3 : v > 65 ? 2 : v > 20 ? 1 : 0; } }
   const kind = (x, z) => { const i = Math.floor((x - X0) / RS), j = Math.floor((z - Z0) / RS); return i < 0 || j < 0 || i >= RW || j >= RH ? 9 : kinds[j * RW + i]; }; report(.5); await wait();
 
   // ground
@@ -213,7 +212,7 @@ export async function createColombo({ stage, land, group, report = () => {} }) {
   }
   const road = (x, z) => { let best = 26, n = ''; for (const e of map.edges) if (e.name) for (let i = 1; i < e.p.length; i++) { const a = e.p[i - 1], b = e.p[i], ex = b[0] - a[0], ez = b[1] - a[1], t = clamp(((x - a[0]) * ex + (z - a[1]) * ez) / (ex * ex + ez * ez || 1), 0, 1), d = Math.hypot(a[0] + ex * t - x, a[1] + ez * t - z); if (d < best) { best = d; n = e.name; } } return n; };
   const city = {
-    root, hard, skin, kind, map:mapC, box:[CX + X0, CX + X1, Z0, Z1], famous, edges:map.edges, spot, next, roadsNear, get place() { return place; },
+    root, hard, skin, kind, box:[CX + X0, CX + X1, Z0, Z1], famous, edges:map.edges, spot, next, roadsNear, get place() { return place; },
     height:(x, z) => { const k = kind(x - CX, z); return k === 9 ? famous.dry(x - CX, z) ? 0 : DEEP : k === 2 ? PAVE : 0; }, water:(x, z) => kind(x - CX, z) === 9 && !famous.dry(x - CX, z) ? WET : -99,
     /** The edge of the world, with some metres to spare. */
     out:(x, z, m = 0) => x < CX + X0 + m || x > CX + X1 - m || z < Z0 + m || z > Z1 - m, free:(x, z) => kind(x - CX, z) !== 9 && !hard.at(x, 1, z, .4), paved:(x, z) => kind(x - CX, z) === 2, look,

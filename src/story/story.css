@@ -68,3 +68,17 @@
 .sty .pick button b{display:block;font:700 21px/1.1 var(--txt)}.sty .pick button span{font:500 15px/1.2 var(--txt)}.sty .pick button.no{min-height:44px;background:rgba(255,255,255,.12);color:#fff}
 .sty .pick.guns{width:min(640px,88vw);max-height:86vh;overflow:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.sty .pick.guns h3{grid-column:1/-1;margin:0}.sty .pick.guns button{margin:0}
 @media (orientation:portrait){.sty .pick.guns{grid-template-columns:repeat(2,1fr)}.sty .film{border-width:22vh 0}.sty .film p b{font-size:36px}}
+/* the big map */
+.sty button.mm{appearance:none;padding:0;border:0;background:none;color:inherit;font:inherit;pointer-events:auto;cursor:pointer}
+.bigmap{position:absolute;inset:0;z-index:30;background:#173a42;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;overflow:hidden}.bigmap[hidden],.bigmap [hidden]{display:none!important}
+.bigmap canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.bigmap button{pointer-events:auto;border:0;cursor:pointer;color:#fff}
+.bigmap .tabs{position:absolute;left:calc(var(--sl) + 14px);top:calc(var(--st) + 12px);display:flex;gap:3px;padding:3px;border-radius:12px;background:rgba(8,20,26,.86)}
+.bigmap .tabs button{height:42px;padding:0 18px;border-radius:9px;background:none;white-space:nowrap;font:700 18px/1 var(--txt)}.bigmap .tabs button[aria-selected=true]{background:#ffc531;color:#0a1418}
+.bigmap .x{position:absolute;right:calc(var(--sr) + 14px);top:calc(var(--st) + 12px);width:48px;height:48px;border-radius:12px;background:rgba(8,20,26,.86);display:grid;place-items:center}.bigmap .x svg{width:22px;height:22px;fill:none}
+.bigmap .zoom{position:absolute;right:calc(var(--sr) + 14px);bottom:calc(var(--sb) + 16px);display:grid;gap:2px;border-radius:12px;overflow:hidden}.bigmap .zoom button{width:48px;height:46px;background:rgba(8,20,26,.86);font:700 26px/1 var(--txt)}
+.bigmap .spot{position:absolute;left:50%;bottom:calc(var(--sb) + 16px);translate:-50% 0;display:flex;align-items:center;gap:10px;max-width:min(560px,calc(100% - 190px));padding:10px 10px 10px 18px;border-radius:14px;background:rgba(8,20,26,.92);color:#fff}
+.bigmap .spot div{min-width:150px;flex:1}.bigmap .spot b{display:block;font:700 23px/1.05 var(--txt)}.bigmap .spot span{display:block;margin-top:3px;font:500 16px/1.2 var(--txt);color:#c9d6d8}
+.bigmap .spot button{height:50px;padding:0 20px;border-radius:10px;font:700 20px/1 var(--txt);white-space:nowrap;background:rgba(255,255,255,.14)}.bigmap .spot .go{background:#ffc531;color:#0a1418}
+.bigmap .wait{position:absolute;left:50%;top:50%;translate:-50% -50%;margin:0;padding:14px 22px;border-radius:12px;background:rgba(8,20,26,.92);color:#fff;font:600 20px/1.2 var(--txt)}
+@media (orientation:portrait){.bigmap .spot{left:12px;right:74px;translate:none;max-width:none;flex-wrap:wrap}.bigmap .spot div{flex-basis:100%}}

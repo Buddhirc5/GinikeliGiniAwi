@@ -514,7 +514,7 @@ const say = (act, t) => { for (const x of $$(`[data-act=${act}] span`)) x.textCo
   document.addEventListener('gesturestart', e => e.preventDefault());
   if (window.visualViewport) visualViewport.addEventListener('resize', () => { if (document.activeElement?.tagName !== 'INPUT') scrollTo(0, 0); });
 
-  return {
+  return { release,
     get at() { return screen; }, near, knock, ping, closeScan, show, error, toast, lobby, results, hud, invite,
     setProfile(p) {
       if (p.name != null) { profile.name = p.name; nameIn.value = p.name; }
