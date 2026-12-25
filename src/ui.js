@@ -386,12 +386,14 @@ const say = (act, t) => { for (const x of $$(`[data-act=${act}] span`)) x.textCo
     b.addEventListener('touchstart', e => e.preventDefault(), { passive:false });
     const end = e => { if (!held.has(b) || held.get(b).id !== e.pointerId) return; const h = held.get(b); held.delete(b); b.classList.remove('dn'); h.ms = e.timeStamp - h.t; up?.(h); };   // measured by the finger, so a slow frame cannot turn a tap into a hold
     b.addEventListener('pointerdown', e => {
-      if (e.button > 0 || held.has(b)) return; e.preventDefault(); held.set(b, { id:e.pointerId, t:e.timeStamp, up }); b.classList.add('dn');
+      if (e.button > 0 || held.has(b) && e.pointerType !== 'touch') return; e.preventDefault(); held.set(b, { id:e.pointerId, t:e.timeStamp, up, touch:e.pointerType === 'touch' }); b.classList.add('dn');
       try { b.setPointerCapture(e.pointerId); } catch {} down();
     });
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(t, end);
     b.addEventListener('click', e => { if (e.detail === 0) { down(); up?.({ ms:0 }); } });          // keyboard and screen readers
   }
+  // an iPhone can lose the end of a touch when the button disappears under the finger: the list of fingers on the glass decides
+  for (const n of ['touchstart', 'touchend', 'touchcancel']) addEventListener(n, e => { const t = [...e.touches]; for (const [b, h] of [...held]) if (h.touch && !t.some(f => b.contains(f.target))) { held.delete(b); b.classList.remove('dn'); h.ms = 999; h.up?.(h); } }, { capture:true, passive:true });
   let latched = false, wasLatched = false;
   const adsOn = on => { $('.ads').classList.toggle('on', on); call('ads', on); };
   press('fire', () => call('fire', true), () => call('fire', false));

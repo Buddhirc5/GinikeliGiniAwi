@@ -145,7 +145,7 @@ export async function createStory({ stage, audio, motion, play, onEvent, report 
     jump() { if (S.drive || S.air || S.dead || S.down) return; if (S.duck) { duck(false); return; } if (S.ground) { S.vy = 4.7; S.ground = false; } }, duck() { if (!S.drive && !S.air && !S.dead && !S.down) duck(!S.duck); },
     use() { if (!S.dead) useNow?.(); },
     skip() { train.skip(); },
-    map() { if (S.dead || S.down || S.ride || S.lift || ended || hud.picking) return; onEvent({ type:'map', on:true }); S.mx = S.my = 0; bigMap.open(); },
+    map() { if (S.dead || S.down || S.ride || S.lift || ended || hud.picking) return; onEvent({ type:'map', on:true }); hud.free(); S.mx = S.my = 0; bigMap.open(); },
   }); let useNow = null;
   function duck(on) { S.duck = on; hud.duck(on); }
   const air = createAir({ P, S, land, camera, motion, audio, hud, fx, sound, hurt:n => hurt(n), explode:(p, n) => explode(p, n), group, onEvent, me, look, stage, duck, later, lose:t => lose(t), leave:() => leaveRide(), quiet:(x, z) => Math.hypot(x - 75, z - 25) < 34 || x > FAR && !!away.city?.famous.calm(x - CX, z), get T() { return T; }, get yaw() { return yaw; },
@@ -239,7 +239,7 @@ export async function createStory({ stage, audio, motion, play, onEvent, report 
   function hurt(n, from) {
     if (S.dead || ended) return; S.hp = Math.max(0, S.hp - n); S.hurtAt = T; onEvent({ type:'hurt', hp:S.hp }); if (from) { t3.set(P.x - from.x, 0, P.z - from.z).normalize(); S.hx = t3.x; S.hz = t3.z; const k = clamp(n / 14, .35, 1.6), f = t3.x * Math.sin(yaw) + t3.z * Math.cos(yaw), l = t3.x * Math.cos(yaw) - t3.z * Math.sin(yaw); S.pv = (S.pv || 0) + f * 1.5 * k + rnd(-.4, .4); S.qv = (S.qv || 0) + l * 2.1 * k; if (!S.drive && !S.air) { S.vx += t3.x * 1.1 * k; S.vz += t3.z * 1.1 * k; S.slow = .4; } } if (from) hud.hurtFrom(wrap(yaw - Math.atan2(from.x - P.x, from.z - P.z))); if (S.hp <= 0) lose('They got you. Have some tea and try again.');
   }
-  function lose(text) { if (S.dead || ended) return; S.dead = .001; leaveRide(); if (S.air) { air.drop(); hud.drive(false); } crash.fling(V((S.hx || 0) * 2.4, .5, (S.hz || 0) * 2.4), { dead:true, how:false, at:V(P.x, P.y + 1.2, P.z) }); S.brake = S.up = S.dn = false; near2(false); hud.use(''); hud.hush(); S.mx = S.my = 0; onEvent({ type:'dead', text }); later(3.4, () => { restart(); onEvent({ type:'back', hp:100 }); }); }
+  function lose(text) { if (S.dead || ended) return; S.dead = .001; leaveRide(); if (S.air) { air.drop(); hud.drive(false); } crash.fling(V((S.hx || 0) * 2.4, .5, (S.hz || 0) * 2.4), { dead:true, how:false, at:V(P.x, P.y + 1.2, P.z) }); S.brake = S.up = S.dn = false; near2(false); hud.use(''); hud.hush(); hud.free(); S.mx = S.my = 0; onEvent({ type:'dead', text }); later(3.4, () => { restart(); onEvent({ type:'back', hp:100 }); }); }
 
   /* ---------- explosions ---------- */
   function explode(p, r = 6, by) {
@@ -327,9 +327,9 @@ export async function createStory({ stage, audio, motion, play, onEvent, report 
   function tickets() { hud.pick('Where to?', CITIES.filter(c => c !== train.at && (c.id !== 'nuwara' || CHAPTERS[chapter].free)).map(c => [c.name, c.line, () => { near2(true); train.go(c); }])); }
 
   /* ---------- driving ---------- */
-  function enterRide(t) { if (S.air?.mode === 'swim') swim.out(); if (S.drive || S.air || S.dead || S.down) return; S.drive = t; t.loose = t.fallen = 0; t.stand = 1; crash.loosen(t); if (t.kind !== 'plane') t.roll = 0; S.up = S.dn = false; duck(false); motion.face(t.yaw - PI, t.spec?.tilt ?? -.24); S.lookAt = -9; S.arm = 0; near2(true); hud.drive(true); hud.fly(t.kind === 'plane'); play.classList.toggle('armed', !!t.rockets); stage.gun.show(false); me.reset(); onEvent({ type:'drive', on:true }); audio.play('rack', { volume:.4 }); if (t.kind === 'plane') onEvent({ type:'note', text:t.craft ? 'Hold the up arrow to go up' : 'Hold the up arrow to speed up' }); }
+  function enterRide(t) { if (S.air?.mode === 'swim') swim.out(); if (S.drive || S.air || S.dead || S.down) return; S.drive = t; t.loose = t.fallen = 0; t.stand = 1; crash.loosen(t); if (t.kind !== 'plane') t.roll = 0; S.up = S.dn = S.brake = false; duck(false); motion.face(t.yaw - PI, t.spec?.tilt ?? -.24); S.lookAt = -9; S.arm = 0; near2(true); hud.drive(true); hud.fly(t.kind === 'plane'); play.classList.toggle('armed', !!t.rockets); stage.gun.show(false); me.reset(); onEvent({ type:'drive', on:true }); audio.play('rack', { volume:.4 }); if (t.kind === 'plane') onEvent({ type:'note', text:t.craft ? 'Hold the up arrow to go up' : 'Hold the up arrow to speed up' }); }
   function leaveRide() {
-    const t = S.drive; if (!t) return; S.drive = null; S.up = S.dn = false; me.root.visible = false; hud.drive(false); hud.fly(false); play.classList.remove('armed'); near2(false); audio.engine(null); if (!S.dead) stage.gun.show(true); onEvent({ type:'drive', on:false }); const s = Math.sin(t.yaw + PI / 2), c = Math.cos(t.yaw + PI / 2), p = t.g.position, k = t.hw + .75;
+    const t = S.drive; if (!t) return; S.drive = null; S.up = S.dn = S.brake = false; me.root.visible = false; hud.drive(false); hud.fly(false); play.classList.remove('armed'); near2(false); audio.engine(null); if (!S.dead) stage.gun.show(true); onEvent({ type:'drive', on:false }); const s = Math.sin(t.yaw + PI / 2), c = Math.cos(t.yaw + PI / 2), p = t.g.position, k = t.hw + .75;
     if (t.fly) { t.lost = true; P.copy(p); return; } if (t.kind !== 'plane' && Math.abs(t.v) < 3) t.v = 0; else if (t.kind !== 'plane' && t.kind !== 'boat') t.loose = T; P.set(p.x + s * k, p.y, p.z + c * k); solid.push(P, .35, P.y, .5); P.y = land.ground(P.x, P.z, P.y + .1); S.vx = S.vz = S.vy = 0; S.ground = true;
   }
   /** Out of the door, high up. */
@@ -499,7 +499,7 @@ export async function createStory({ stage, audio, motion, play, onEvent, report 
     /** Where you are, to come back here if the phone closes the page. */
     mark:() => ({ c:chapter, cp:checkpoint, x:P.x, y:P.y, z:P.z, w:P.x > FAR ? away.city?.key || '' : '', n:ST.place || '' }),
     back:m => bigMap.travel(['', 0, 0, m.x, m.z, null, '', m.y], m.w || 'home'),
-    stop() { running = false; hud.hush(); audio.engine(null); audio.air(null); audio.rain(); S.mx = S.my = 0; }, weather(m, quick) { sky.set(m, quick); }, get sky() { return sky; }, pause(on) { if (on) { audio.engine(null); audio.air(null); audio.rain(); S.mx = S.my = 0; } },
+    stop() { running = false; hud.free(); hud.hush(); audio.engine(null); audio.air(null); audio.rain(); S.mx = S.my = 0; }, weather(m, quick) { sky.set(m, quick); }, get sky() { return sky; }, pause(on) { if (on) { hud.free(); audio.engine(null); audio.air(null); audio.rain(); S.mx = S.my = 0; } },
     update, use() { useNow?.(); }, shoot({ origin, dir, gun }) {
       noise = T; S.shotAt = T; S.trig = .25; wake(P, gun.quiet ? 9 : 48); for (const b of birds) b.scare(P); const h = trace(origin, dir, .05); if (!h.what) return null; const point = t1.copy(dir).multiplyScalar(h.t).add(origin).clone(), out = { point, part:h.part, killed:false };
       if (h.what === 'foe') out.killed = hitFoe(h.who, damage(gun, h.part, h.t), dir, h.part, undefined, { at:point });

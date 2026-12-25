@@ -36,13 +36,21 @@ export function createStoryHud(P, on) {
 
   /* thumb stick: it appears where the thumb lands */
   let id = null, ox = 0, oy = 0; const R = 46;
-  const drop = e => { if (e && e.pointerId !== id) return; id = null; ring.style.transform = knob.style.transform = ''; stick.classList.remove('on'); on.move(0, 0); };
+  const drop = e => { if (e?.pointerId !== undefined && e.pointerId !== id) return; id = null; ring.style.transform = knob.style.transform = ''; stick.classList.remove('on'); on.move(0, 0); };
   listen(stick, 'touchstart', e => e.preventDefault(), { passive:false });
-  listen(stick, 'pointerdown', e => { if (id !== null) return; e.preventDefault(); id = e.pointerId; const r = stick.getBoundingClientRect(); ox = Math.max(r.left + 52, Math.min(r.right - 40, e.clientX)); oy = Math.max(r.top + 40, Math.min(r.bottom - 52, e.clientY)); try { stick.setPointerCapture(id); } catch {} ring.style.transform = `translate(${ox - r.left - 52}px,${oy - r.bottom + 52}px)`; stick.classList.add('on'); on.move(0, 0); });
-  listen(stick, 'pointermove', e => { if (e.pointerId !== id) return; let x = e.clientX - ox, y = e.clientY - oy; const l = Math.hypot(x, y), k = l > R ? R / l : 1; x *= k; y *= k; knob.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; const n = Math.max(0, Math.min(1, (l - 7) / (R - 12))), q = l ? n / Math.min(l, R) : 0; on.move(x * q, -y * q, l > R * 1.25 && y < -R * .6); });
+  let late = null; const grab = e => { late = null; id = e.pointerId; const r = stick.getBoundingClientRect(); ox = Math.max(r.left + 52, Math.min(r.right - 40, e.clientX)); oy = Math.max(r.top + 40, Math.min(r.bottom - 52, e.clientY)); try { stick.setPointerCapture(id); } catch {} ring.style.transform = `translate(${ox - r.left - 52}px,${oy - r.bottom + 52}px)`; stick.classList.add('on'); on.move(0, 0); };
+  listen(stick, 'pointerdown', e => { e.preventDefault(); if (id === null) grab(e); else late = e; });
+  // a thumb that is still down after the stick was let go (a map, a film, a fall) takes hold of it again
+  listen(stick, 'pointermove', e => { if (id === null && (e.pointerType === 'touch' || e.buttons)) grab(e); if (e.pointerId !== id) return; let x = e.clientX - ox, y = e.clientY - oy; const l = Math.hypot(x, y), k = l > R ? R / l : 1; x *= k; y *= k; knob.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; const n = Math.max(0, Math.min(1, (l - 7) / (R - 12))), q = l ? n / Math.min(l, R) : 0; on.move(x * q, -y * q, l > R * 1.25 && y < -R * .6); });
   for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) listen(stick, n, drop);
+  for (const n of ['pointerup', 'pointercancel']) listen(window, n, e => { if (e.pointerId === id) drop(e); }, true);
+  // iPhones can lose the end of a touch when a button or the stick disappears under it. The list of fingers on the glass is always right.
+  const holds = new Map(), letGo = b => { const k = holds.get(b); if (!k) return; holds.delete(b); b.classList.remove('dn'); on.hold(k, false); }, freeAll = () => { drop(); for (const b of [...holds.keys()]) letGo(b); };
+  const fingers = e => { const t = [...e.touches], on1 = el1 => t.some(f => el1.contains(f.target)); if (id !== null && touch && !on1(stick)) drop(); if (late && e.type === 'touchstart') { if (t.filter(f => stick.contains(f.target)).length < 2) { const n = late; drop(); grab(n); } late = null; } for (const b of [...holds.keys()]) if (touch && !on1(b)) letGo(b); }; let touch = false;
+  listen(window, 'pointerdown', e => { touch = e.pointerType === 'touch'; }, true); for (const n of ['touchstart', 'touchend', 'touchcancel']) listen(window, n, fingers, { capture:true, passive:true });
+  for (const n of ['blur', 'pagehide', 'orientationchange']) listen(window, n, freeAll); listen(document, 'visibilitychange', () => { if (document.hidden) freeAll(); });
   for (const [s, f] of [['.use', 'use'], ['.jump', 'jump'], ['.duck', 'duck'], ['.mm', 'map']]) { const b = $(s); listen(b, 'touchstart', e => e.preventDefault(), { passive:false }); listen(b, 'pointerdown', e => { e.preventDefault(); b.classList.add('dn'); on[f](); }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) listen(b, n, () => b.classList.remove('dn')); listen(b, 'click', e => { if (e.detail === 0) on[f](); }); }
-  for (const [s, k] of [['.up', 'up'], ['.dn2', 'dn'], ['.hbk', 'brake']]) { const b = $(s); listen(b, 'touchstart', e => e.preventDefault(), { passive:false }); listen(b, 'pointerdown', e => { e.preventDefault(); b.classList.add('dn'); on.hold(k, true); }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) listen(b, n, () => { b.classList.remove('dn'); on.hold(k, false); }); }
+  for (const [s, k] of [['.up', 'up'], ['.dn2', 'dn'], ['.hbk', 'brake']]) { const b = $(s); listen(b, 'touchstart', e => e.preventDefault(), { passive:false }); listen(b, 'pointerdown', e => { e.preventDefault(); b.classList.add('dn'); holds.set(b, k); on.hold(k, true); }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) listen(b, n, () => letGo(b)); }
   listen($('.film button'), 'click', () => on.skip?.());
   /* the fire button also turns the view, so you can follow a target while shooting */
   const fire = P.querySelector('.fire'); let fx = 0, fy = 0;
@@ -65,9 +73,11 @@ export function createStoryHud(P, on) {
     /** Speed in km/h, height in metres and engine power 0..1; null hides the last two. */
     gauge(v, h, p) { const c = gauge.children; v = Math.round(v); if (set('gv', v)) c[1].textContent = v; h = h == null ? null : Math.max(0, Math.round(h)); if (set('gh', h)) { c[3].textContent = h ?? ''; c[3].hidden = c[4].hidden = h == null; } p = p == null ? null : Math.round(p * 25) / 25; if (set('gp', p)) { c[0].hidden = p == null; c[0].firstElementChild.style.transform = `scaleY(${p || 0})`; } },
     /** A choice of buttons: [[big, small, what to do], ...], or null to close it. */
-    pick(title, list, kind = '') { const b = $('.pick'); b.className = 'pick ' + kind; hud.picking = !!title; b.hidden = !title; b.textContent = ''; if (!title) return; const h = document.createElement('h3'); h.textContent = title; b.append(h); for (const [t, s, f] of [...list, [kind ? 'Close' : 'Stay here', '', null]]) { const q = document.createElement('button'), i = document.createElement('b'), m = document.createElement('span'); i.textContent = t; m.textContent = s; q.append(i); if (s) q.append(m); if (!f) q.className = 'no'; q.onclick = () => { hud.pick(null); f?.(); }; b.append(q); } on.move(0, 0); },
+    pick(title, list, kind = '') { const b = $('.pick'); b.className = 'pick ' + kind; hud.picking = !!title; if (title) freeAll(); b.hidden = !title; b.textContent = ''; if (!title) return; const h = document.createElement('h3'); h.textContent = title; b.append(h); for (const [t, s, f] of [...list, [kind ? 'Close' : 'Stay here', '', null]]) { const q = document.createElement('button'), i = document.createElement('b'), m = document.createElement('span'); i.textContent = t; m.textContent = s; q.append(i); if (s) q.append(m); if (!f) q.className = 'no'; q.onclick = () => { hud.pick(null); f?.(); }; b.append(q); } on.move(0, 0); },
     picking:false,
-    film(on) { last.film = on; P.classList.toggle('cine', on); $('.film').hidden = !on; },
+    /** Lets go of the stick and of every button that is held. */
+    free:freeAll,
+    film(on) { if (on) freeAll(); last.film = on; P.classList.toggle('cine', on); $('.film').hidden = !on; },
     title(t, s = '') { const b = $('.film p'); b.children[0].textContent = t; b.children[1].textContent = s; if (t) b.animate([{ opacity:0, transform:'translateY(14px)' }, { opacity:1, transform:'none' }], { duration:700, delay:500, fill:'both', easing:'cubic-bezier(.2,.8,.3,1)' }); },
     /** The picture comes out of black. */
     shade(s) { const b = $('.shade'); b.getAnimations().forEach(a => a.cancel()); b.animate({ opacity:[1, 0] }, { duration:s * 1000 }); },

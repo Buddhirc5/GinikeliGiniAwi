@@ -22,12 +22,23 @@ function studio(renderer) {
 }
 
 const SMALL = 768;
+/** Pictures inside models arrive as image bitmaps. three.js sets no direction for those and trusts the browser, but a bitmap it has to shrink, and any
+ *  bitmap on an iPhone, then takes the direction of the picture before it: clothes land on the wrong part of the body. So: shrink them here, and set it. */
+let most = 1e9; { const load = THREE.ImageBitmapLoader.prototype.load; THREE.ImageBitmapLoader.prototype.load = function (url, done, ...more) { return load.call(this, url, async im => { try { im = await smaller(im, most); } catch {} done?.(im); }, ...more); }; }
+async function smaller(im, max) {
+  const k = max / Math.max(im?.width || 0, im?.height || 0); if (!im || k >= 1) return im; const c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+  if (!globalThis.createImageBitmap) return c; const out = await createImageBitmap(c); c.width = c.height = 0; im.close?.(); return out;
+}
+/** A bitmap goes to the graphics chip the way it is, whatever was set for the picture before. */
+function upright(gl) {
+  let flip = false; const set = gl.pixelStorei; gl.pixelStorei = function (n, v) { if (n === gl.UNPACK_FLIP_Y_WEBGL) flip = !!v; set.call(gl, n, v); };
+  for (const n of ['texImage2D', 'texSubImage2D', 'texSubImage3D']) { const f = gl[n]; gl[n] = function (...a) { if (!flip || !(globalThis.ImageBitmap && a[a.length - 1] instanceof ImageBitmap)) return f.apply(gl, a); set.call(gl, gl.UNPACK_FLIP_Y_WEBGL, false); f.apply(gl, a); set.call(gl, gl.UNPACK_FLIP_Y_WEBGL, true); }; }
+}
 /** The pictures of a model at the size a tired phone can hold. */
 async function shrink(root) {
   const all = new Set(); root.traverse(o => { for (const m of [].concat(o.material || [])) for (const k in m) if (m[k]?.isTexture) all.add(m[k].source); });
   await Promise.all([...all].map(async s => {
-    const im = s.data, k = SMALL / Math.max(im?.width || 0, im?.height || 0); if (!im || k >= 1) return; const c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
-    s.data = globalThis.createImageBitmap ? await createImageBitmap(c) : c; s.needsUpdate = true; if (s.data !== c) c.width = c.height = 0; im.close?.();
+    const im = s.data, o = await smaller(im, SMALL); if (o !== im) { s.data = o; s.needsUpdate = true; }
   }));
 }
 
@@ -37,6 +48,7 @@ export async function createStage({ canvas, light = false }) {
   const renderer = new THREE.WebGLRenderer({ canvas, alpha:true, antialias:(window.devicePixelRatio || 1) < 2, powerPreference:'high-performance', stencil:false });
   renderer.setClearColor(0, 0); renderer.autoClear = false; renderer.info.autoReset = false;
   renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.08;
+  upright(renderer.getContext()); most = light ? SMALL : 1e9;
   if (light) renderer.capabilities.maxTextureSize = SMALL;            // three makes bigger pictures smaller by itself
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(65, 1, .05, 400);
   let env = studio(renderer); scene.environment = env.texture; scene.environmentIntensity = .55;
