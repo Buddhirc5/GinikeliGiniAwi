@@ -60,6 +60,7 @@ export function createStoryHud(P, on) {
     use(t) { if (!set('use', t || '')) return; use.hidden = !t; if (t) use.lastElementChild.textContent = t; },
     duck(on) { if (set('duck', on)) $('.duck').classList.toggle('on', on); },
     drive(on) { if (set('drive', on)) P.classList.toggle('driving', on); },
+    swim(on) { if (set('swim', on)) P.classList.toggle('swimming', on); },
     fly(on) { if (set('fly', on)) P.classList.toggle('flying', on); if (!on) for (const b of [$('.up'), $('.dn2')]) b.classList.remove('dn'); },
     /** Speed in km/h, height in metres and engine power 0..1; null hides the last two. */
     gauge(v, h, p) { const c = gauge.children; v = Math.round(v); if (set('gv', v)) c[1].textContent = v; h = h == null ? null : Math.max(0, Math.round(h)); if (set('gh', h)) { c[3].textContent = h ?? ''; c[3].hidden = c[4].hidden = h == null; } p = p == null ? null : Math.round(p * 25) / 25; if (set('gp', p)) { c[0].hidden = p == null; c[0].firstElementChild.style.transform = `scaleY(${p || 0})`; } },

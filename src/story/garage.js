@@ -40,6 +40,7 @@ export function createGarage({ land, group, stage, P, S, ride, air, cars }) {
   async function dress(t) {
     const m = await fetch1(t.key), y = -(t.spec.sink || 0), n = t.near, F = t.spec; copy(m.far, t.b, y); t.away = t.b.children.at(-1); t.b.add(n);
     for (const k of ['body', 'glass']) if (m[k]) copy(m[k], n, y);
+    if (t.dressed) for (const o of [t.away, ...n.children]) if (o.name === 'body' || o.name === 'far') o.material = t.dressed(o);
     if (m.gear) t.gear = copy(m.gear, n);
     if (F.kind === 'car') { t.wheels = []; for (const k of ['Wheel_FL', 'Wheel_RL']) for (const s of [0, 1]) { const w = hub(m[k], n); w.front = k === 'Wheel_FL'; t.wr = w.o.position.y; if (s) { w.o.position.x *= -1; w.c.rotation.y += PI; } t.wheels.push(w); } }
     if (F.kind === 'bike') t.wheels = ['Wheel_Rear', 'Wheel_Front'].map(k => { const w = hub(m[k], n); t.wr = w.o.position.y; return w; });
@@ -49,16 +50,16 @@ export function createGarage({ land, group, stage, P, S, ride, air, cars }) {
     try { n.visible = t.away.visible = true; await stage.renderer.compileAsync(t.b, stage.camera, stage.scene); } catch (e) { console.warn('garage', e); } t.ready = true;
   }
   /** One more of a kind. It is a ride at once, but nobody sees it before the model is here. */
-  function make(key, home) {
+  function make(key, home, own = false) {
     const F = FLEET[key], g = new THREE.Group(), b = new THREE.Group(); g.add(b); g.visible = false; group.add(g); const t = { g, b, key, near:new THREE.Group(), yaw:0, v:0, roll:0, steer:0, hl:F.hl, hw:F.hw, h:F.h, snd:F.snd, motor:none(), screw:none(), ready:false, asked:false };
-    if (F.kind === 'plane') { Object.assign(t, { home:home || F.home, spec:F, seat:F.seat, q:F.q, craft:F.craft, label:F.label, rockets:F.rockets }); air.add(t); t.air = true; } else { ride(F.kind, t, home || F.home, F); cars.push(t); } g.visible = false; all.push(t); return t;
+    if (F.kind === 'plane') { Object.assign(t, { home:home || F.home, spec:F, seat:F.seat, q:F.q, craft:F.craft, label:F.label, rockets:F.rockets }); air.add(t); t.air = true; } else { ride(F.kind, t, own ? null : home || F.home, F); cars.push(t); } g.visible = false; all.push(t); return t;
   }
   for (const k in FLEET) make(k); let busy = 0;
   return {
     all, make,
     update() {
       let best = null, bd = 260; for (const t of all) {
-        const p = t.g.position, mine = S.drive === t, d = Math.hypot(p.x - P.x, p.z - P.z) - t.hl; if (!t.asked && d < bd) { bd = d; best = t; } if (!t.ready || t.gone > 0) { t.g.visible = false; continue; }
+        const p = t.g.position, mine = S.drive === t, d = t.want && !t.ready ? -1 : Math.hypot(p.x - P.x, p.z - P.z) - t.hl; if (!t.asked && d < bd) { bd = d; best = t; } if (!t.ready || t.gone > 0) { t.g.visible = false; continue; }
         t.g.visible = mine || d < (t.hl > 5 ? 330 : 170); if (!t.g.visible) continue; const n = mine || d < (t.near.visible ? 17 : 15) + t.hl * 1.6; t.near.visible = n; t.away.visible = !n;
       }
       if (best && busy < 2) { best.asked = true; busy++; dress(best).catch(e => { console.warn('garage', e); delete got[best.key]; setTimeout(() => best.asked = false, 6000); }).finally(() => busy--); }

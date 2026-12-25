@@ -51,7 +51,7 @@
 .sty .up,.sty .dn2,.sty .gauge{display:none}
 .flying .sty .up,.flying .sty .dn2{display:grid;width:62px;height:62px;inset-inline-end:calc(var(--e) + 4px)}.sty .up .i,.sty .dn2 .i{width:28px;height:28px}
 .sty .up{bottom:calc(var(--b) + 78px)}.sty .dn2{bottom:var(--b)}
-.driving .hp.full{visibility:hidden}
+.driving .hp.full{visibility:hidden}.swimming .sty .gauge,.swimming .sty .hbk{display:none}
 .driving .sty .gauge{position:absolute;inset-inline-end:var(--e);bottom:calc(var(--b) + 2px);display:flex;align-items:baseline;gap:5px;color:#fff;text-shadow:var(--shadow)}
 .sty .gauge b{min-width:34px;text-align:right;font:700 28px/1 var(--txt);font-variant-numeric:tabular-nums}.sty .gauge small{font:500 15px/1 var(--txt);margin-right:8px}.sty .gauge [hidden]{display:none}
 .flying .sty .gauge{inset-inline-end:calc(var(--e) + 82px)}

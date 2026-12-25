@@ -74,7 +74,7 @@ export function createAir(k) {
   }
   /** Puts the driver on the seat, whatever way the machine leans. */
   function pose(t, dt) { const h = me, r = h.root, G = t.spec?.grip; h.want.sit = h.want.wheel = 1; h.want.fall = h.want.hang = 0; r.rotation.order = 'YXZ'; r.rotation.copy(t.g.rotation); r.position.set(t.seat[2], t.seat[1], t.seat[0]).applyEuler(t.g.rotation).add(t.g.position); h.update(dt, 0, { far:false, skip:false });
-    if (G) { const s = Math.abs(t.v), x = t.seat, K = t.spec, y = x[1], g = t.hold ||= { grip:[G[0] - x[0], G[1] - y, G[2]], peg:[K.peg[0] - x[0], K.peg[1] - y, K.peg[2]], foot:[.12, -y, .34], bend:K.bend }; t.stand = (t.stand || 0) + ((s < 1.6 ? 1 : 0) - (t.stand || 0)) * ease(7, dt); const u = t.stand, q0 = t.toe ||= [0, 0, 0]; for (let i = 0; i < 3; i++) q0[i] = lerp(g.peg[i], g.foot[i], u); q0[1] += Math.sin(u * PI) * .1; g.drop = u > .02 ? q0 : null; h.mount(g, clamp(t.steer * s * .05, -1, 1), -t.steer); }
+    if (G) { const s = Math.abs(t.v), x = t.seat, K = t.spec, y = x[1], g = t.hold ||= { grip:[G[0] - x[0], G[1] - y, G[2]], peg:[K.peg[0] - x[0], K.peg[1] - y, K.peg[2]], foot:[.12, -y, .34], bend:K.bend }; t.stand = (t.stand || 0) + ((s < 1.6 ? 1 : 0) - (t.stand || 0)) * ease(7, dt); const u = t.stand, q0 = t.toe ||= [0, 0, 0]; for (let i = 0; i < 3; i++) q0[i] = lerp(g.peg[i], g.foot[i], u); q0[1] += Math.sin(u * PI) * .1; g.drop = u > .02 ? q0 : null; if (K.crank) { const a = t.turn || 0, r = K.crank, y0 = K.peg[1] - y, f0 = K.peg[0] - x[0], up = Math.cos(a) * r, on = Math.sin(a) * r; g.peg[0] = f0 + on; g.peg[1] = y0 + up; const L = [f0 - on, y0 - up, K.peg[2]]; for (let i = 0; i < 3; i++) q0[i] = lerp(L[i], g.foot[i], u); g.drop = q0; } h.mount(g, clamp(t.steer * s * .05, -1, 1), -t.steer); }
   }
   /** The camera on its arm. It swings back behind you when you leave the view alone. */
   function camAt(at, far, dt, yaw, pitch, wait) {
@@ -149,7 +149,8 @@ export function createAir(k) {
       let on = false; for (let i = 0; i < RN; i++) { const r = rs[i]; r.t += dt; const u = r.t / 1.5; if (u < 1) { on = true; const s = r.s * (.15 + u * .9); m4.makeScale(s, 1, s); m4.setPosition(r.x, r.y - (u > .7 ? (u - .7) * .12 : 0), r.z); } else m4.makeScale(0, 0, 0); rings.setMatrixAt(i, m4); } rings.visible = on; rings.instanceMatrix.needsUpdate = on;
     },
     /** You were shot in the air. */
-    drop() { k.stage.wide = 0; S.air = null; S.rush = 0; me.root.visible = pack.visible = chute.mesh.visible = false; hud.fly(false); },
-    clear() { k.stage.wide = 0; old = 0; chute.mesh.visible = pack.visible = false; S.air = null; S.rush = 0; all.forEach(home); for (const s of shots) { s.t = 0; s.m.visible = false; } hud.fly(false); },
+    camAt, ring,
+    drop() { k.stage.wide = 0; hud.swim(false); S.air = null; S.rush = 0; me.root.visible = pack.visible = chute.mesh.visible = false; hud.fly(false); },
+    clear() { k.stage.wide = 0; hud.swim(false); old = 0; chute.mesh.visible = pack.visible = false; S.air = null; S.rush = 0; all.forEach(home); for (const s of shots) { s.t = 0; s.m.visible = false; } hud.fly(false); },
   };
 }

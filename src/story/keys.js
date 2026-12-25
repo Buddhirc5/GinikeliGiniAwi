@@ -7,6 +7,7 @@ const HELP = {
   car:[['W S', 'Drive, brake'], ['A D', 'Steer'], ['Space', 'Handbrake'], ['E', 'Get out']],
   plane:[['Mouse', 'Point the nose'], ['W S', 'Power'], ['A D', 'Roll'], ['Click', 'Rockets'], ['E', 'Get out']],
   heli:[['Space', 'Up'], ['C', 'Down'], ['W S', 'Forward, back'], ['Mouse', 'Turn'], ['E', 'Get out']],
+  swim:[['W A S D', 'Swim'], ['Mouse', 'Look'], ['E', 'Get in a boat']],
   air:[['W', 'Faster'], ['S', 'Slower'], ['A D', 'Turn'], ['Space', 'Open the parachute']],
 };
 
