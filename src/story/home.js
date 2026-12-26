@@ -50,7 +50,7 @@ export function createHome({ land, group, stage, hud, P, S, onEvent, audio, fill
     await Promise.all([...RACK.map(async ([id, c, row]) => {
       const m = (await L.loadAsync(`${BASE}models/${id}.glb`)).scene, h = new THREE.Group(); land.lit(m); box.setFromObject(m); box.getSize(sz); box.getCenter(at); const k = LONG[id] ? LONG[id] / Math.max(sz.x, sz.z) : 1.05; m.position.sub(at); h.add(m); if (sz.z > sz.x) m.position.applyAxisAngle(UPV, W), m.rotation.y = W; h.scale.setScalar(k * 1.3); h.position.set(X + LX[c], F + 2.72 - row * .72, -125.72); guns.add(h);
     }), L.loadAsync(`${BASE}models/polbomba.glb`).then(({ scene:m }) => { land.lit(m); for (let i = 0; i < 6; i++) { const c = m.clone(true); c.position.set(X + 16.7 + (i % 3) * .3, F + .95 + .1, -117.1 + (i / 3 | 0) * .3); c.rotation.y = i * 1.3; c.scale.setScalar(1.25); guns.add(c); } })]);
-    root.traverse(o => { o.updateMatrix?.(); }); try { root.visible = low.visible = up.visible = yard.visible = guns.visible = true; await stage.renderer.compileAsync(root, stage.camera, stage.scene); } catch (e) { console.warn('home shaders', e); }
+    root.traverse(o => { o.updateMatrix?.(); }); try { root.visible = low.visible = up.visible = yard.visible = guns.visible = true; await stage.ready(root); } catch (e) { console.warn('home shaders', e); }
   }
   const near = (x, z, r, y) => Math.abs(P.y - y) < 1.4 && Math.hypot(P.x - X - x, P.z - z) < r;
   function armoury() { hud.pick('Your armoury', [['Bombs and bullets', 'Fill up', () => { fill(); onEvent({ type:'note', text:'Everything is full' }); }], ...PLAYABLE.map(g => [g.name, g.cls, () => { fill(true); onEvent({ type:'gun', id:g.id }); }])], 'guns'); }

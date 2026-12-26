@@ -1,4 +1,5 @@
 // Renderer, cameras, lights, model cache and adaptive resolution. Draws the world, then the gun on top.
+import { createPost, POST } from './post.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
@@ -50,6 +51,7 @@ export async function createStage({ canvas, light = false }) {
   renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.08;
   upright(renderer.getContext()); most = light ? SMALL : 1e9;
   if (light) renderer.capabilities.maxTextureSize = SMALL;            // three makes bigger pictures smaller by itself
+  const post = light ? null : createPost(renderer, { smooth:(window.devicePixelRatio || 1) >= 2 }); POST.on = !!post;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(65, 1, .05, 400);
   let env = studio(renderer); scene.environment = env.texture; scene.environmentIntensity = .55;
   const hemi = new THREE.HemisphereLight(0xdfeaff, 0x6b5a48, 1.1), sun = new THREE.DirectionalLight(0xfff0d8, 2.2); sun.position.set(-3, 6, 3); scene.add(hemi, sun);
@@ -75,7 +77,8 @@ export async function createStage({ canvas, light = false }) {
     if (!t0) t0 = now; if (++frames < 50) return;
     const fps = frames * 1000 / (now - t0); frames = 0; t0 = now; stage.fps = fps; if (frozen) return;
     if (before) { if (fps < before * 1.06) useless++; else useless = 0; before = 0; if (useless >= 2) { scale = 1; frozen = true; applySize(); return; } }  // capped by the system (low power mode): resolution is not the limit
-    if (fps < 50 && scale > .55) { before = fps; ceiling = Math.max(.6, scale - .08); scale = Math.max(.55, scale - .15); good = 0; applySize(); }
+    if (fps < 50 && stage.world && post && post.level > 1 && scale < .9) { post.level = 1; good = 0; }      // first without the costly light, then a smaller picture
+    else if (fps < 50 && scale > .55) { before = fps; ceiling = Math.max(.6, scale - .08); scale = Math.max(.55, scale - .15); good = 0; applySize(); }
     else if (fps > 57 && scale < ceiling) { if (++good > 9) { good = 0; scale = Math.min(ceiling, scale + .08); applySize(); } }
   }
 
@@ -85,10 +88,10 @@ export async function createStage({ canvas, light = false }) {
     anchored:false, world:null, light,
     /** Story mode brings its own sky, sun and fog. null puts the usual lights back. */
     setWorld(land) {
-      stage.world = land; camera.far = land ? 1500 : 400; camera.updateProjectionMatrix(); hemi.visible = sun.visible = !land; scene.environment = land ? null : env.texture; scene.fog = land ? land.fog : null; stage.gun.setEnv(land ? land.env : env.texture);
+      stage.world = land; if (!land) post?.rest(); camera.far = land ? 1500 : 400; camera.updateProjectionMatrix(); hemi.visible = sun.visible = !land; scene.environment = land ? null : env.texture; scene.fog = land ? land.fog : null; stage.gun.setEnv(land ? land.env : env.texture);
       renderer.shadowMap.enabled = !!land; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.type = THREE.PCFShadowMap; stage.fx.brass.material.envMap = land ? land.env : null; stage.fx.floor(land ? 0 : undefined); if (!land) { camera.position.set(0, 0, 0); stage.fx.setLight(1); } else stage.fx.setLight(1);
     },
-    renderer, scene, camera, fovY:LONG_FOV, zoom:1, fps:60, wide:0,
+    post, renderer, scene, camera, fovY:LONG_FOV, zoom:1, fps:60, wide:0,
     /** Height of the picture in CSS pixels. innerHeight can be too small on an iPhone that was turned. */
     get h() { return h; },
     get quality() { return scale; },
@@ -99,6 +102,8 @@ export async function createStage({ canvas, light = false }) {
       camera.aspect = w / h; stage.fovY = h >= w ? LONG_FOV : 2 * Math.atan(Math.tan(LONG_FOV / 2) * h / w); applySize(); lens(); stage.gun?.resize(w, h);
     },
     setLight(b, n = night) { brightTo = clamp(+b || 0, 0, 1); night = !!n; },
+    /** Makes shaders ready for the way the story is drawn. */
+    async ready(root) { const nice = post && stage.world; if (nice) post.begin(); const p = renderer.compileAsync(root, camera, root === scene ? undefined : scene); if (nice) renderer.setRenderTarget(null); return p; },
     async loadModel(name) { return (await load(name)).clone(true); },
     update(dt) {
       dt = Math.min(dt, .1);
@@ -112,7 +117,7 @@ export async function createStage({ canvas, light = false }) {
     render() {
       renderer.info.reset(); renderer.clear();
       _q.copy(camera.quaternion); if (!stage.anchored) camera.quaternion.multiply(stage.fx.shakeQ); camera.updateMatrixWorld();
-      renderer.render(scene, camera);
+      const nice = post && stage.world; if (nice) { post.begin(); renderer.clear(); } renderer.render(scene, camera); if (nice) post.end(camera);
       camera.quaternion.copy(_q); camera.updateMatrixWorld();
       if (stage.gun.visible) { renderer.clearDepth(); renderer.render(stage.gun.scene, stage.gun.camera); }
     },

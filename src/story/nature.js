@@ -1,4 +1,5 @@
 // Nature: trees, long grass, rocks and mountains, made from real scans. Trees near you are full models, far ones are pictures of the same tree.
+import { wideShade, POST } from '../post.js';
 import * as THREE from 'three';
 import { wind, seeded } from './wind.js';
 import { FLORA, PLANTS, BEDS, grown, farFlora, bush, COCONUT, KITHUL, BAMBOO } from './flora.js';
@@ -118,7 +119,7 @@ export async function createNature({ T, load, group, fog, trees, height, net = h
   const root = new THREE.Group(), S = treeSkins(T), files = await Promise.all([...NEAR, ...ROCKS].map(load)), r = seeded(20261), rocks = [], c3 = [0, 0, 0]; group.add(root);
   /* trees */
   const near = NEAR.map((_, i) => new Copies(treeParts(files[i], S, false), few ? 30 : 44, root)), farM = S.far([R0, R1]), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), UP = V(0, 1, 0), farT = [], kinds = [...new Set(trees.map(t => t[4]))], farF = S.far([R0, R1], T.flora, 0xb9bfa8); for (const k of kinds) if (k > 4) near[k] = new Copies(floraParts(k, S, T, false), few ? 26 : 40, root);
-  for (let k = 0; k < FLORA.length; k++) { const l = trees.filter(t => t[4] === k); if (!l.length) continue; const im = new THREE.InstancedMesh(k > 4 ? farFlora(k) : farShape(k), k > 4 ? farF : farM, l.length); l.forEach((t, i) => im.setMatrixAt(i, m4.compose(V(t[0], t[1], t[2]), q.setFromAxisAngle(UP, t[5]), V(t[3], t[3], t[3])))); im.frustumCulled = false; im.receiveShadow = false; im.matrixAutoUpdate = false; root.add(im); farT.push(im); }
+  for (let k = 0; k < FLORA.length; k++) { const l = trees.filter(t => t[4] === k); if (!l.length) continue; const im = new THREE.InstancedMesh(k > 4 ? farFlora(k) : farShape(k), k > 4 ? farF : farM, l.length); l.forEach((t, i) => im.setMatrixAt(i, m4.compose(V(t[0], t[1], t[2]), q.setFromAxisAngle(UP, t[5]), V(t[3], t[3], t[3])))); im.frustumCulled = false; im.receiveShadow = false; im.matrixAutoUpdate = false; if (POST.on) wideShade(im); root.add(im); farT.push(im); }
   /* bushes, ferns, reeds, flowers: only those near you */
   const GR = few ? 46 : 68, G2 = (GR + 3) ** 2, green = PLANTS.map(n => new Copies([[bush(n, n === 'vines' ? 2 : 3), S.leaf(false, T.flora, 0xd6dcc6, GR - 9, GR)]], few ? 60 : 130, root, !few)); { const bed = S.leaf(false, T.garden, 0xd2d2c8, GR - 9, GR); for (const n of BEDS) green.push(new Copies([[bush(n, 3), bed]], few ? 30 : 60, root, !few)); }
   /* rocks: on the shores, in the forest, over the country */

@@ -47,7 +47,7 @@ export function createGarage({ land, group, stage, P, S, ride, air, cars }) {
     if (m.motor) { const h = hub(m.motor, n, y); t.motor = h.o; } if (m.screw) t.screw = hub(m.screw, n, y).w;
     if (m.rotor) { t.rotor = hub(m.rotor, n).o; t.tail = hub(m.tail, n).o; t.disc = new THREE.Mesh(new THREE.CircleGeometry(5.1, 40).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color:0x20262a, transparent:true, opacity:.16, depthWrite:false, side:THREE.DoubleSide })); t.disc.position.copy(t.rotor.position); t.disc.position.y += .06; t.disc.visible = false; t.b.add(t.disc); }
     if (F.flame) { const [z, h, x] = F.flame, g = new THREE.ConeGeometry(.4, 3.6, 16, 6, true).rotateX(-PI / 2).translate(0, 0, -1.8), at = g.attributes.position, c0 = []; for (let i = 0; i < at.count; i++) { const u = 1 + at.getZ(i) / 3.6; c0.push(u * .95, u * u * .5, u ** 4 * .35); } g.setAttribute('color', new THREE.Float32BufferAttribute(c0, 3)); t.flame = new THREE.Group(); for (const s of [-1, 1]) { const c = new THREE.Mesh(g, FLAME); c.position.x = x * s; t.flame.add(c); } t.flame.position.set(0, h, z); t.flame.visible = false; t.b.add(t.flame); }
-    try { n.visible = t.away.visible = true; await stage.renderer.compileAsync(t.b, stage.camera, stage.scene); } catch (e) { console.warn('garage', e); } t.ready = true;
+    try { n.visible = t.away.visible = true; await stage.ready(t.b); } catch (e) { console.warn('garage', e); } t.ready = true;
   }
   /** One more of a kind. It is a ride at once, but nobody sees it before the model is here. */
   function make(key, home, own = false) {

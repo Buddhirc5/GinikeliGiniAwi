@@ -1,4 +1,5 @@
 // The beach at Fort Beach: sand that gets wet, waves that break and run up, sunshades, a tea hut, boats on the sand and fishermen on stilts.
+import { mirrorBlend } from '../post.js';
 import * as THREE from 'three';
 import { SEA } from './south.js';
 import { wind, seeded } from './wind.js';
@@ -27,7 +28,7 @@ export function buildBeach({ B, solid, prop, height, sheet, line, T, group, box,
     s.fragmentShader = 'uniform float uT; uniform vec4 uWind; uniform sampler2D uSand; varying vec3 P;\n' + s.fragmentShader.replace('#include <map_fragment>', `${WAVE} float n1 = texture2D(uSand, P.xz * vec2(.07, .045) + vec2(uT * .012, 0.)).g, n2 = texture2D(uSand, P.zx * .19 + vec2(0., uT * .03)).g, ns = clamp(((n1 + n2) * .5 - .15) * 14., 0., 1.);
       float back = pow(.5 + .5 * sin(ph - .9), 1.6), foam = smoothstep(.72, .98, cr) * smoothstep(34., 9., d) * smoothstep(-1., 3., d) * (.55 + .6 * ns) + ns * back * smoothstep(20., 3., d) * .75 + ns * smoothstep(9., 0., d) * .5; float edge = d + run; foam += smoothstep(.75, .0, abs(edge - .3)) * .9 * (.4 + ns); foam = clamp(foam, 0., 1.);
       float deep = smoothstep(0., 22., d); vec3 sea = mix(vec3(.17, .31, .27), vec3(.03, .15, .19), deep); diffuseColor.rgb = mix(sea * (1. + cr * .5), vec3(.93, .96, .96), foam); diffuseColor.a = max(foam * .95, mix(.12, .84, smoothstep(-1., 9., d))) * smoothstep(0., .5, edge) * smoothstep(110., 60., d) * smoothstep(${(z0 - 58).toFixed(1)}, ${(z0 - 20).toFixed(1)}, P.z) * smoothstep(${(z1 + 58).toFixed(1)}, ${(z1 + 20).toFixed(1)}, P.z);`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(.12, .9, foam);').replace('#include <normal_fragment_maps>', 'vec3 w1 = texture2D(normalMap, vNormalMapUv + vec2(uT * .03, uT * .011)).xyz + texture2D(normalMap, vNormalMapUv * 1.9 - vec2(-uT * .02, uT * .017)).xyz - 1.; w1.xy *= normalScale * smoothstep(90., 10., length(vViewPosition)); normal = normalize(tbn * vec3(w1.xy + vec2(-cos(ph) * am * .55 * smoothstep(22., 3., length(vViewPosition)), 0.), 1.));'); }; surf.customProgramCacheKey = () => 'surf';
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(.12, .9, foam);').replace('#include <normal_fragment_maps>', 'vec3 w1 = texture2D(normalMap, vNormalMapUv + vec2(uT * .03, uT * .011)).xyz + texture2D(normalMap, vNormalMapUv * 1.9 - vec2(-uT * .02, uT * .017)).xyz - 1.; w1.xy *= normalScale * smoothstep(90., 10., length(vViewPosition)); normal = normalize(tbn * vec3(w1.xy + vec2(-cos(ph) * am * .55 * smoothstep(22., 3., length(vViewPosition)), 0.), 1.));'); }; surf.customProgramCacheKey = () => 'surf'; mirrorBlend(surf);
   const wm = new THREE.Mesh(wg, surf); wm.renderOrder = 2; wm.frustumCulled = false; group.add(wm);
 
   /* ---------- things on the sand ---------- */
