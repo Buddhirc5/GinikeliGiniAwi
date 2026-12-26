@@ -16,8 +16,8 @@ const TOP = { coconut:[4, .64, .7], kithul:[4, .66, .55], jak:[0, .66, 1], mangr
 /** cells of boughs.webp, where the trunk forks, how thick it is, the crown: middle, half width, half height, how far down it goes; clusters. */
 const FORM = {
   mango:{ cell:[0, 1], fork:.3, r:.05, c:.6, w:.5, h:.33, low:-.72, n:52 }, jak:{ cell:[4, 5], fork:.36, r:.045, c:.63, w:.46, h:.32, low:-.6, n:50, fruit:1 },
-  bo:{ cell:[2, 3, 14], fork:.38, r:.085, c:.62, w:.62, h:.32, low:-.5, n:60, root:1 }, araliya:{ cell:[6, 7], fork:.26, r:.042, c:.6, w:.62, h:.32, low:-.45, n:48 },
-  mara:{ cell:[10, 11, 15], fork:.34, r:.055, c:.56, w:.86, h:.36, low:-.12, n:66 }, flamboyant:{ cell:[8, 9], fork:.34, r:.045, c:.55, w:.8, h:.38, low:-.12, n:60 },
+  bo:{ bole:[.8, 1.6], cell:[2, 3, 14], fork:.38, r:.085, c:.62, w:.62, h:.32, low:-.5, n:60, root:1 }, araliya:{ cell:[6, 7], fork:.26, r:.042, c:.6, w:.62, h:.32, low:-.45, n:48 },
+  mara:{ bole:[.62, 1.7], cell:[10, 11, 15], fork:.34, r:.055, c:.56, w:.86, h:.36, low:-.12, n:66 }, flamboyant:{ cell:[8, 9], fork:.34, r:.045, c:.55, w:.8, h:.38, low:-.12, n:60 },
   mangrove:{ cell:[13], fork:.5, r:.03, c:.74, w:.46, h:.21, low:-.6, n:40, stilts:1 },
 };
 const cellUv = i => { const c = i % 4, r = i >> 2, e = .004; return [c / 4 + e, 1 - (r + 1) / 5 + e, (c + 1) / 4 - e, 1 - r / 5 - e]; }, FROND = [.002, .004, .498, .196], KFROND = [.503, .052, .997, .197];
@@ -46,16 +46,26 @@ function frond(L, from, yaw, pitch, len, wide, droop, uv, g, parts = 6, fold = .
     p = q; a -= droop / parts * (.5 + i / parts);
   }
 }
-const ball = (L, p, r, sy, col, uv) => { const n = 6; for (let j = 0; j < 3; j++) for (let i = 0; i < n; i++) { const P = (a, b) => { const t = a / n * 6.2832, e = b / 3 * Math.PI, k = [Math.sin(e) * Math.cos(t), Math.cos(e), Math.sin(e) * Math.sin(t)]; return [[p[0] + k[0] * r, p[1] + k[1] * r * sy, p[2] + k[2] * r], k]; }, Q = [P(i, j + 1), P(i + 1, j + 1), P(i + 1, j), P(i, j)]; L.quad(Q.map(q => q[0]), Q.map(q => q[1]), [uv, uv, uv, uv], Q.map(q => { const g = .55 + .45 * (q[1][1] * .5 + .5); return [col[0] * g, col[1] * g, col[2] * g, .2]; })); } };
+/** A round fruit. bump: how rough its skin is. */
+const ball = (L, p, r, sy, col, uv, bump = 0, n = 6, m = 3) => { const P = (a, b) => { const t = a / n * 6.2832, e = b / m * Math.PI, k = [Math.sin(e) * Math.cos(t), Math.cos(e), Math.sin(e) * Math.sin(t)], h = b && b < m ? 1 + bump * (((a % n) + b & 1) - .5) : 1, g = (.5 + .5 * (k[1] * .5 + .5)) * (bump ? h * h * h * h : 1); return [[p[0] + k[0] * r * h, p[1] + k[1] * r * sy, p[2] + k[2] * r * h], norm([k[0], k[1] / sy, k[2]]), [col[0] * g, col[1] * g, col[2] * g, .1]]; }; for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const Q = [P(i, j + 1), P(i + 1, j + 1), P(i + 1, j), P(i, j)]; L.quad(Q.map(q => q[0]), Q.map(q => q[1]), [uv, uv, uv, uv], Q.map(q => q[2])); } };
+
+/** Real shapes made from pictures: a big trunk with roots, and the coconuts with their dry husks. */
+const REAL = {};
+export async function loadParts() {
+  if (REAL.bole) return; const b = await fetch('/story/treeparts.bin').then(r => { if (!r.ok) throw new Error('trees ' + r.status); return r.arrayBuffer(); }); let o = 0;
+  for (const name of ['bole', 'nuts']) { const [n, m] = new Uint32Array(b, o, 2); o += 8; const take = (A, l) => { const a = new A(b, o, l); o += a.byteLength; return a; }; REAL[name] = { p:take(Int16Array, n * 3), u:take(Int16Array, n * 2), i:take(Uint16Array, m), n:take(Int8Array, n * 3), c:take(Uint8Array, n * 3) }; o += -o & 3; }
+}
+/** Puts a real shape into S. at: its place. sx, sy: how wide and how high. */
+function real(S, g, at, sx, sy, turn = 0) { const b = S.p.length / 3, c = Math.cos(turn), s = Math.sin(turn); for (let i = 0; i < g.p.length; i += 3) { const x = g.p[i] / 32767 * sx, z = g.p[i + 2] / 32767 * sx, k = norm([g.n[i] / sx, g.n[i + 1] / sy, g.n[i + 2] / sx]); S.p.push(at[0] + x * c + z * s, at[1] + g.p[i + 1] / 32767 * sy, at[2] - x * s + z * c); S.n.push(k[0] * c + k[2] * s, k[1], k[2] * c - k[0] * s); S.u.push(g.u[i / 3 * 2] / 1024, g.u[i / 3 * 2 + 1] / 1024); S.c.push(g.c[i] / 48, g.c[i + 1] / 48, g.c[i + 2] / 48, .05); } for (const v of g.i) S.i.push(b + v); }
 
 /** A tree 1 m high for close by: [wood, leaves]. */
 export function grown(kind) {
-  const name = FLORA[kind], W = new Shape(), L = new Shape(), r = seeded(kind * 131 + 7), STALK = [.03, .1];
+  const name = FLORA[kind], W = new Shape(), L = new Shape(), r = seeded(kind * 131 + 7), STALK = [.6914, .1148];
   if (name === 'coconut' || name === 'kithul') {
     const co = name === 'coconut', top = co ? .64 : .6, lean = co ? .075 : .012, at = t => [lean * t * t, top * t, lean * .4 * t * t], P = [], R = [], n = co ? 8 : 5; for (let i = 0; i <= n; i++) { P.push(at(i / n)); R.push(i ? (co ? .0135 : .0145) - i / n * .0035 : co ? .026 : .021); } P[0][1] = -.03; W.path(P, R, 9, 1, 2.4); const T = at(1);
     if (co) {
       for (let i = 0; i < 26; i++) { const k = i / 26; frond(L, [T[0], T[1] + .004, T[2]], i * 2.4 + r() * .3, 1.32 - k * 1.75 + r() * .14, .33 + r() * .05 - (k > .85 ? .05 : 0), .125, 1.0 + (1 - k) * .75 + r() * .25, FROND, .98 - k * .24 + r() * .08); }
-      for (let i = 0; i < 16; i++) { const a = i * 2.4, q = .021 + (i % 3) * .009; ball(L, [T[0] + Math.sin(a) * q, T[1] - .02 - (i % 4) * .008, T[2] + Math.cos(a) * q], .0098, 1.25, i % 5 ? [2.1, .95, .3] : [1.1, 1.1, .35], STALK); }
+      if (REAL.nuts) real(L, REAL.nuts, [T[0], T[1] + .012, T[2]], .72, .72); else for (let i = 0; i < 16; i++) { const a = i * 2.4, q = .021 + (i % 3) * .009; ball(L, [T[0] + Math.sin(a) * q, T[1] - .02 - (i % 4) * .008, T[2] + Math.cos(a) * q], .0098, 1.25, i % 5 ? [2.1, .95, .3] : [1.1, 1.1, .35], STALK); }
     } else {
       for (let i = 0; i < 17; i++) { const k = i / 17, y = T[1] + .1 - k * .16; frond(L, [T[0], y, T[2]], i * 2.4 + r() * .4, 1.2 - k * 1.05 + r() * .15, .27 + r() * .05, .125, .95 + r() * .4, KFROND, 1.25 - k * .3, 5, .3); } W.tube(T, [T[0], T[1] + .13, T[2]], .011, .003, 7, 0, .3);
       for (let i = 0; i < 4; i++) { const a = i * 1.7, x = T[0] + Math.sin(a) * .03, z = T[2] + Math.cos(a) * .03; for (const b of [0, 1.57]) { const s = Math.sin(a + b) * .024, c = Math.cos(a + b) * .024, y1 = T[1] - .02 - i * .035, y0 = y1 - .19, u0 = .503, u1 = .745, v0 = .003, v1 = .044; L.quad([[x - c, y0, z + s], [x + c, y0, z - s], [x + c, y1, z - s], [x - c, y1, z + s]], Array(4).fill([s * 8, .8, c * 8]), [[u0, v0], [u0, v1], [u1, v1], [u1, v0]], Array(4).fill([1.1, 1.1, .9, .3])); } }
@@ -71,13 +81,14 @@ export function grown(kind) {
   }
   const f = FORM[name], F = [(r() - .5) * .04, f.fork, (r() - .5) * .04], wob = () => (r() - .5) * .05, tips = [];
   if (f.stilts) for (let i = 0; i < 17; i++) { const a = i * 2.4, R = .16 + (i % 4) * .085 + r() * .04, y = .27 + (i % 3) * .07, m = [Math.sin(a) * R * .55, y * .78, Math.cos(a) * R * .55], e = [Math.sin(a) * R * .9, y * .34, Math.cos(a) * R * .9], z = [Math.sin(a) * R, -.05, Math.cos(a) * R]; W.path([[0, y + .05, 0], m, e, z], [.015, .012, .009, .007], 5, 1); if (i % 2) W.tube(m, [m[0] * 1.15, -.05, m[2] * 1.15], .007, .005, 4, 0, 1); }
+  else if (f.bole && REAL.bole) real(W, REAL.bole, [0, -.025, 0], ...f.bole);
   else for (let i = 0; i < (f.root ? 11 : 6); i++) { const n = f.root ? 11 : 6, a = i / n * 6.283 + r() * .3, R = f.r * (f.root ? 3.2 : 2.3) * (.8 + r() * .4); W.path([[Math.sin(a) * R, -.03, Math.cos(a) * R], [Math.sin(a) * R * .5, f.r * .5, Math.cos(a) * R * .5], [Math.sin(a) * f.r * .55, f.r * (f.root ? 3 : 2.1), Math.cos(a) * f.r * .55], [F[0] * .5, f.fork * .72, F[2] * .5]], [f.r * .2, f.r * .36, f.r * .5, f.r * .45], 5, 1); }
-  W.path([[0, f.stilts ? .2 : -.03, 0], [F[0] * .4, f.fork * .5, F[2] * .4], F], [f.r * 1.12, f.r * .86, f.r * .8], 9, 2);
+  if (!f.bole || !REAL.bole) W.path([[0, f.stilts ? .2 : -.03, 0], [F[0] * .4, f.fork * .5, F[2] * .4], F], [f.r * 1.12, f.r * .86, f.r * .8], 9, 2);
   const limbs = f.w > .7 ? 9 : 7; for (let i = 0; i < limbs; i++) { const a = i / limbs * 6.283 + r() * .5, e = i % 2 ? .72 : .46, E = [Math.sin(a) * f.w * e, f.c + f.h * (e > .6 ? .12 : .5) + wob(), Math.cos(a) * f.w * e], M = mix(F, E, .5); M[1] += (f.w > .7 ? .05 : .01) + wob() * .4; W.path([[F[0] * .8, f.fork * .86, F[2] * .8], M, E], [f.r * .6, f.r * .36, f.r * .14], 6, 1); for (const s of [-1, 1]) { const q = a + s * (.35 + r() * .3), G = [Math.sin(q) * f.w * (e + .16), E[1] + .06 + wob(), Math.cos(q) * f.w * (e + .16)]; W.tube(M, G, f.r * .24, f.r * .07, 4, 0, 1); tips.push(G); } tips.push(E); }
   const size = Math.min(.21, f.w * .3), put = (N, k, g) => { const p = [N[0] * f.w * k + F[0], f.c + N[1] * f.h * k, N[2] * f.w * k + F[2]], O = norm([N[0] / f.w, N[1] / f.h + .3, N[2] / f.w]), s = size * (.82 + r() * .4), uv = cellUv(f.cell[r() * f.cell.length | 0]), t = norm(cross([0, 1, 0], [O[0] + 1e-4, 0, O[2]])), u = norm(cross(O, t)), up = norm([u[0] * .8 + (r() - .5) * .4, u[1] * .8 + .35, u[2] * .8 + (r() - .5) * .4]); leafCard(L, p, t.map(v => v * s), up.map(v => v * s), uv, O, g, .55, r() < .5); const b = r() * 3.14, q = [Math.cos(b) * s, 0, -Math.sin(b) * s]; leafCard(L, p, q, [Math.sin(b) * s * .2, s, Math.cos(b) * s * .2], uv, O, g * .92, .55, r() < .5); };
   for (let i = 0; i < f.n; i++) { const y = 1 - (i + .5) / f.n * (1 - f.low), a = i * 2.39996, q = Math.sqrt(Math.max(0, 1 - y * y)); put([Math.sin(a) * q, y, Math.cos(a) * q], .74 + r() * .14, .74 + .36 * Math.max(0, y * .6 + .4) + r() * .1); }
   for (let i = 0; i < f.n / 5; i++) { const a = i * 2.39996; put([Math.sin(a) * .8, .1 + r() * .5, Math.cos(a) * .8], .5, .55); }
-  if (f.fruit) for (let i = 0; i < 13; i++) { const a = i * 2.4, y = .16 + i * .022, q = f.r * 1.15 + .012; ball(L, [Math.sin(a) * q, y, Math.cos(a) * q], .017, 1.55, [.95, .85, .25], STALK); }
+  if (f.fruit) for (let i = 0; i < 8; i++) { const a = i * 2.4, y = .17 + i * .024, z = .0125 + (i % 3) * .0022, q = f.r * .95 + z; W.tube([Math.sin(a) * f.r * .5, y + z * 2.4, Math.cos(a) * f.r * .5], [Math.sin(a) * q, y + z * 1.2, Math.cos(a) * q], .0022, .0016, 4); ball(L, [Math.sin(a) * q, y, Math.cos(a) * q], z, 1.4, i % 3 ? [.95, .72, .28] : [1.25, .8, .26], STALK, .07, 12, 9); }
   if (f.root) for (let i = 0; i < 16; i++) { const a = i * 2.4, R = f.w * (.2 + r() * .4), x = Math.sin(a) * R, z = Math.cos(a) * R; W.tube([x, .5, z], [x + wob() * .3, .2 + r() * .12, z], .0028, .0016, 3, 0, 2); }
   return [W.done(), L.done(true)];
 }
