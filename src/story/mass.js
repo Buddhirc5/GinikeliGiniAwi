@@ -14,7 +14,7 @@ const KHAKI = new THREE.Color(0xa89464);
 
 /** How much of each point is shirt or dress, from the bones that move it. */
 export function dyeable(g, bones, all) {
-  if (g.attributes.aDye) return; const J = g.attributes.skinIndex, W = g.attributes.skinWeight, n = J.count, o = new Float32Array(n), top = /chest|spine|clav|arm/, low = /hips|thigh|shin/, ok = bones.map(b => top.test(b.name) ? 1 : all && low.test(b.name) ? 1 : 0);
+  if (g.attributes.aDye) return; if (g.attributes._dye) { g.setAttribute('aDye', g.attributes._dye); return; } const J = g.attributes.skinIndex, W = g.attributes.skinWeight, n = J.count, o = new Float32Array(n), top = /chest|spine|clav|arm/, low = /hips|thigh|shin/, ok = bones.map(b => top.test(b.name) ? 1 : all && low.test(b.name) ? 1 : 0);
   for (let i = 0; i < n; i++) { let s = 0; for (let k = 0; k < 4; k++) s += W.getComponent(i, k) * ok[J.getComponent(i, k)]; o[i] = s; } g.setAttribute('aDye', new THREE.BufferAttribute(o, 1));
 }
 /** Dye that leaves skin alone. */

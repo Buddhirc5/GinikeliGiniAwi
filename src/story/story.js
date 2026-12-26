@@ -44,7 +44,7 @@ const FOE = {
 };
 const GUN = { klb:['gun_klb', .57, 'klb56', 95], smg:['gun_smg', .38, 'bambara', 70], shot:['gun_shot', .62, 'mama12', 900], lmg:['gun_lmg', .67, 'kadala', 85] };
 /** These four have a real portrait on their face; the files are named after them. */
-const PORTRAIT = { uncle:'uncle2', aunty:'aunty2', man2:'kasun', boss:'redsarong' };
+const PORTRAIT = { man3:'bandu', uncle:'uncle2', aunty:'aunty2', man2:'kasun', boss:'redsarong' };
 const PEOPLE = ['thug1', 'thug2', 'thug3', 'boss', 'uncle', 'aunty', 'man', 'man2', 'man3', 'woman', 'woman2'];
 const TUK_Y = .864, TUK = 2.7;
 
@@ -59,7 +59,7 @@ function loop(x0, x1, z0, z1, back) {
 export async function createStory({ stage, audio, motion, play, onEvent, report = () => {} }) {
   const { scene, camera, fx } = stage, land = await createLand(stage, v => report(v * .55)), { solid, way } = land;
   let got = 0; const load = (n, base) => (base || loadStory)(n).then(g => { report(.55 + .3 * ++got / 40); return land.lit(g); }), M = {};
-  await Promise.all([...PEOPLE.flatMap(n => [n, n + '-far']), 'cow', 'streetdog', 'elephant', 'crow', 'bomb', 'drum', 'crate', 'carton', ...Object.values(GUN).map(g => g[0])].map(async n => { M[n] = await load(n.replace(/^(uncle|aunty|man2|boss)(?=-far|$)/, k => PORTRAIT[k])); }).concat([load('tuk', stage.loadModel).then(g => { mirrors(g, 'tuk'); M.tuk = g; }), load('scooter').then(g => { mirrors(g, 'scooter'); M.scooter = g; }), load('tuk-lite').then(g => { mirrors(g, 'tuk', false); M.tuks = g; }), load('bicycle').then(g => { M.bicycle = g; }), load('scooter-lite').then(g => { mirrors(g, 'scooter', false); M.scooters = g; }), new THREE.TextureLoader().loadAsync('/story/cars2.webp').then(t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; M.cars = t; }), new THREE.TextureLoader().loadAsync('/story/hide.webp').then(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; M.hide = t; })]));
+  await Promise.all([...PEOPLE.flatMap(n => [n, n + '-far']), 'cow', 'streetdog', 'elephant', 'crow', 'bomb', 'drum', 'crate', 'carton', ...Object.values(GUN).map(g => g[0])].map(async n => { M[n] = await load(n.replace(/^(uncle|aunty|man2|man3|boss)(?=-far|$)/, k => PORTRAIT[k])); }).concat([load('tuk', stage.loadModel).then(g => { mirrors(g, 'tuk'); M.tuk = g; }), load('scooter').then(g => { mirrors(g, 'scooter'); M.scooter = g; }), load('tuk-lite').then(g => { mirrors(g, 'tuk', false); M.tuks = g; }), load('bicycle').then(g => { M.bicycle = g; }), load('scooter-lite').then(g => { mirrors(g, 'scooter', false); M.scooters = g; }), new THREE.TextureLoader().loadAsync('/story/cars2.webp').then(t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; M.cars = t; }), new THREE.TextureLoader().loadAsync('/story/hide.webp').then(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; M.hide = t; })]));
   const under = (x, z, y) => Math.max(height(x, z), solid.top(x, z, y), water(x, z) - .25), rest = y => ({ height:(x, z) => under(x, z, y), push:(p, r) => solid.push(p, r), thud(p, v) { if (v > 1.6) { sound('land', p, clamp(v * .13, .15, .8), .8); if (v > 2.6) fx.dust(p.x, p.y, p.z, 1.1, 0xb9a98a, .2); } } }), group = new THREE.Group(); scene.add(group);
   const t1 = V(), t2 = V(), t3 = V(), eye = V(), look = V(), q1 = new THREE.Quaternion(), m1 = new THREE.Matrix4(), one = V(1, 1, 1);
 
