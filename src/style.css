@@ -15,7 +15,7 @@ img{-webkit-user-drag:none}
 html:not([data-screen=play]) #cam,body.no-cam #cam{opacity:0}
 html:not([data-screen=play]):not([data-screen=armory]) #gl{opacity:0}
 html[data-screen=armory] body{background:#0a1418}
-html[data-screen=armory] body::before{content:'';position:fixed;inset:-4%;background:linear-gradient(90deg,rgba(8,16,20,.1),rgba(8,16,20,.72)),linear-gradient(#c98a58,#87705f 45%,#26343b 80%),url(/art/bg_colombo.webp) 50% 38%/cover;background-blend-mode:normal,multiply,normal}
+html[data-screen=armory] body::before{content:'';position:fixed;inset:-4%;background:linear-gradient(90deg,rgba(8,16,20,.1),rgba(8,16,20,.72)),linear-gradient(#c98a58,#87705f 45%,#26343b 80%),url(/art/bg_gunroom.webp) 50% 38%/cover;background-blend-mode:normal,multiply,normal}
 
 .scr{position:absolute;inset:0;overflow:hidden;color:var(--paper)}
 .scr:not(.play)>*{animation:in .26s cubic-bezier(.2,.8,.3,1) backwards}

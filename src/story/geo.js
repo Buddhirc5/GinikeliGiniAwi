@@ -3,7 +3,11 @@ import * as THREE from 'three';
 import { wet, moon } from './wind.js';
 
 /** Layers up to FACADES are walls from photos (see WALLS); the rest are plain materials. */
-const F = 52; export const FACADES = F, LAYERS = F + 18, L = { roof:F, tiles:F + 1, iron:F + 2, plain:F + 3, shiny:F + 4, road:F + 5, pave:F + 6, grass:F + 7, dirt:F + 8, stone:F + 9, yard:F + 10, sign:F + 11, brick:F + 12, lime:F + 13, carved:F + 14, carving:F + 15, room1:F + 16, room2:F + 17, bank:42, hotel:43, mall:44, old1:45, old2:46, old3:47, arches:48, eaves:49, pharmacy:50, market:51, mosque:32, stoneHall:33, whiteHall:34, station:35, triGlass:36, pink:37, ribs:38, greenGlass:39, scales:40, panels:41 };
+const F = 67; export const FACADES = F, LAYERS = F + 21, L = { roof:F, tiles:F + 1, iron:F + 2, plain:F + 3, shiny:F + 4, road:F + 5, pave:F + 6, grass:F + 7, dirt:F + 8, stone:F + 9, yard:F + 10, sign:F + 11, brick:F + 12, lime:F + 13, carved:F + 14, carving:F + 15, room1:F + 16, room2:F + 17, bank:42, hotel:43, mall:44, old1:45, old2:46, old3:47, arches:48, eaves:49, pharmacy:50, market:51, mosque:32, stoneHall:33, whiteHall:34, station:35, triGlass:36, pink:37, ribs:38, greenGlass:39, scales:40, panels:41,
+  cobble:F + 18, ballast:F + 19, fort:F + 20, bakery:52, phones:53, salon:54,
+  // the same places in the stack, filled by whichever world is loaded: first the island, then Colombo
+  galle1:55, galle2:56, galle3:57, kandy1:58, kandy2:59, nuwara1:60, teafactory:61, jaffna1:62, fishhouse:63, villagehouse:64, mudhouse:65, nuwara2:66,
+  hospital:55, police:56, fire:57, busstand:58, cinema:59, gym:60, showroom:61, flats2:62, rising:63, warehouse:64, box:65, manor:66 };
 const LIN = new Map(), c0 = new THREE.Color();
 /** A colour as three bytes, ready for the light sums. */
 export const tint = hex => { let v = LIN.get(hex); if (!v) { c0.set(hex); LIN.set(hex, v = [c0.r * 255, c0.g * 255, c0.b * 255]); } return v; };
