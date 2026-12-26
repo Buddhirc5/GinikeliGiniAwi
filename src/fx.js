@@ -34,9 +34,9 @@ function makeAtlas() {
   return atlas;
 }
 
-/** Photographed fire, smoke, flashes and water, 8 x 12. Until it has come, the painted ones are used. Numbers go on after the painted ones. */
-const BLAST = 16, BLAZE = 25, CLOUD = 34, BURST = 43, WATER = 52, SPARK = 64, HIT = 73, EMBER = 81, VOLT = 86, GATE = 93, WAVE = 102, SHIELD = 109, photo = { value:null }; let asked = false;
-function film() { if (asked) return; asked = true; new THREE.TextureLoader().load(`${import.meta.env?.BASE_URL || '/'}tex/fx2.webp`, t => { t.colorSpace = THREE.NoColorSpace; t.anisotropy = 2; t.premultiplyAlpha = false; photo.value = t; }, undefined, () => { asked = false; }); }
+/** Photographed fire, smoke, flashes and water, 8 x 18. Until it has come, the painted ones are used. Numbers go on after the painted ones. */
+const BLAST = 16, BLAZE = 25, CLOUD = 34, BURST = 43, WATER = 52, SPARK = 64, HIT = 73, EMBER = 81, VOLT = 86, GATE = 93, WAVE = 102, SHIELD = 109, HEAD = 112, HEAL = 120, LEVEL = 128, ARRIVE = 136, FIRE = 144, TRACE = 152, photo = { value:null }; let asked = false;
+function film() { if (asked) return; asked = true; new THREE.TextureLoader().load(`${import.meta.env?.BASE_URL || '/'}tex/fx3.webp`, t => { t.colorSpace = THREE.NoColorSpace; t.anisotropy = 2; t.premultiplyAlpha = false; photo.value = t; }, undefined, () => { asked = false; }); }
 const cloud = () => photo.value ? CLOUD + (Math.random() * 9 | 0) : F.puff;
 
 /** Ring buffer of GPU particles. add() writes 20 floats, the shader does the rest. */
@@ -53,11 +53,11 @@ export class Particles {
       transparent:true, depthWrite:false, side:THREE.DoubleSide, blending:THREE.CustomBlending, blendSrc:THREE.OneFactor, blendDst:THREE.OneMinusSrcAlphaFactor, blendSrcAlpha:THREE.OneFactor, blendDstAlpha:THREE.OneMinusSrcAlphaFactor,
       vertexShader:`
 attribute vec4 aPos,aVel,aCol,aSize,aMisc; uniform float uTime,uLight,uFloor,uThin,uOver; varying vec2 vUv; varying vec3 vF; varying vec4 vC; varying float vA;
-vec2 shot(float c, vec2 q){ return vec2((mod(c,8.)+q.x*.49+.5)/8., 1.-(floor(c/8.)-q.y*.49+.5)/12.); }
+vec2 shot(float c, vec2 q){ return vec2((mod(c,8.)+q.x*.49+.5)/8., 1.-(floor(c/8.)-q.y*.49+.5)/18.); }
 void main(){
   float t=uTime-aPos.w, life=aVel.w, k=t/life;
   if(t<0.||k>=1.){ gl_Position=vec4(2.,2.,2.,1.); return; }
-  float mode=floor(aMisc.x/128.), fr=aMisc.x-mode*128., dr=aMisc.y, gr=aMisc.z;
+  float mode=floor(aMisc.x/256.), fr=aMisc.x-mode*256., dr=aMisc.y, gr=aMisc.z;
   float ex=exp(-dr*t), e=dr>.001?(1.-ex)/dr:t;
   vec3 p=aPos.xyz+aVel.xyz*e, v=aVel.xyz*ex;
   if(dr>.001&&gr>0.){ float vt=gr/dr; p.y-=vt*(t-e); v.y-=vt*(1.-ex); } else { p.y-=.5*gr*t*t; v.y-=gr*t; }
@@ -75,7 +75,7 @@ void main(){
   }
   gl_Position=projectionMatrix*m;
   vUv=(vec2(mod(fr,4.),floor(fr/4.))+vec2(position.x,-position.y)*.48+.5)/4.; vUv.y=1.-vUv.y; vF=vec3(0.);
-  if(fr>15.5){ float c=fr-16., at=c<.5?k*8.:c>8.5&&c<9.5?3.+abs(mod(t*9.+aSize.z*3.,10.)-5.):c>76.5&&c<77.5?min(8.,min(k*26.,(1.-k)*26.)):c>85.5&&c<86.5?k*6.:0., f=floor(at); vUv=shot(c+f,position.xy); vF=vec3(shot(c+min(8.,f+1.),position.xy),1.+(at-f)); }
+  if(fr>15.5){ float c=fr-16., at=c<.5?k*8.:c>8.5&&c<9.5?3.+abs(mod(t*9.+aSize.z*3.,10.)-5.):c>76.5&&c<77.5?min(8.,min(k*26.,(1.-k)*26.)):c>85.5&&c<86.5?k*6.:c>95.5&&c<96.5?4.+k*2.9:c==104.||c==112.||c==120.?k*6.99:0., f=floor(at); vUv=shot(c+f,position.xy); vF=vec3(shot(c+min(8.,f+1.),position.xy),1.+(at-f)); }
   vC=vec4(aCol.rgb*(mode==1.?1.:uLight),aCol.a*a); vA=mode==1.?uOver:1.;
 }`,
       fragmentShader:`uniform sampler2D uMap; uniform sampler2D uFilm; varying vec3 vF; varying vec2 vUv; varying vec4 vC; varying float vA;
@@ -87,7 +87,7 @@ void main(){ vec4 t; if(vF.z>.5){ vec4 a1=texture2D(uFilm,vUv),a2=texture2D(uFil
     const i = this.i, d = this.d, o = i * 20; this.i = (i + 1) % this.cap;
     d[o] = x; d[o+1] = y; d[o+2] = z; d[o+3] = this.time + delay; d[o+4] = vx; d[o+5] = vy; d[o+6] = vz; d[o+7] = life;
     d[o+8] = (hex >> 16 & 255) / 255; d[o+9] = (hex >> 8 & 255) / 255; d[o+10] = (hex & 255) / 255; d[o+11] = alpha;
-    d[o+12] = s0; d[o+13] = s1; d[o+14] = stretch ? 0 : Math.random() * 6.283; d[o+15] = spin; d[o+16] = frame + mode * 128; d[o+17] = drag; d[o+18] = grav; d[o+19] = stretch;
+    d[o+12] = s0; d[o+13] = s1; d[o+14] = stretch ? 0 : Math.random() * 6.283; d[o+15] = spin; d[o+16] = frame + mode * 256; d[o+17] = drag; d[o+18] = grav; d[o+19] = stretch;
     if (i < this.lo) this.lo = i; if (i > this.hi) this.hi = i;
     this.until = Math.max(this.until, this.time + delay + life);
   }
@@ -97,7 +97,7 @@ void main(){ vec4 t; if(vF.z>.5){ vec4 a1=texture2D(uFilm,vUv),a2=texture2D(uFil
   }
   clear() { this.d.fill(-99); this.lo = 0; this.hi = this.cap - 1; this.until = 0; }
 }
-Particles.F = F; Particles.photo = photo; Particles.cloud = cloud; Particles.P = { BLAST, BLAZE, CLOUD, BURST, WATER, SPARK, HIT, EMBER, VOLT, GATE, WAVE, SHIELD }; Particles.SMOKE = SMOKE; Particles.ADD = ADD; Particles.SOLID = SOLID; Particles.TUMBLE = TUMBLE;
+Particles.F = F; Particles.photo = photo; Particles.cloud = cloud; Particles.P = { BLAST, BLAZE, CLOUD, BURST, WATER, SPARK, HIT, EMBER, VOLT, GATE, WAVE, SHIELD, HEAD, HEAL, LEVEL, ARRIVE, FIRE, TRACE }; Particles.SMOKE = SMOKE; Particles.ADD = ADD; Particles.SOLID = SOLID; Particles.TUMBLE = TUMBLE;
 
 const PARTY = [0xff3b5c, 0xffc21f, 0x2fd6c3, 0x8a5bff, 0xff7a1a, 0x5fe05a, 0xffffff];
 const _v = new THREE.Vector3(), _n = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _s = new THREE.Vector3(), _e = new THREE.Euler(), _c = new THREE.Color();
@@ -127,11 +127,13 @@ export function createFx({ scene, camera }) {
     /** Height of the ground that sparks and cases fall on. */
     floor(y = FLOOR) { floor = y; P.mat.uniforms.uFloor.value = y; },
     muzzle(power = 1, hex = 0xffb060) { if (!camera) return; _v.set(.1, -.1, -1).applyQuaternion(camera.quaternion).add(camera.position); flash(_v, hex, 5 * power); trauma = Math.min(1, trauma + .05 * power); },
-    tracer(from, to, hex = 0xffd890) {
+    /** look: 0 white, 1 yellow, 2 orange, 3 red, 4 ice, 5 blue, 6 green, 7 amber. */
+    tracer(from, to, hex = 0xffd890, look = 1) {
       _v.copy(to).sub(from); const d = _v.length(); if (d < .4) return; const sp = Math.max(70, d / .16); _v.multiplyScalar(sp / d);
+      if (photo.value) P.add(TRACE + look, ADD, from.x, from.y, from.z, _v.x, _v.y, _v.z, d / sp, .16, .42, 0xffffff, 1, 0, 0, .06); else
       P.add(F.streak, ADD, from.x, from.y, from.z, _v.x, _v.y, _v.z, d / sp, .06, .11, hex, 1, 0, 0, .06);
       P.add(F.streak, ADD, from.x, from.y, from.z, _v.x, _v.y, _v.z, d / sp, .03, .05, 0xffffff, 1, 0, 0, .04);
-      P.add(F.glow, ADD, from.x, from.y, from.z, _v.x, _v.y, _v.z, d / sp, .14, .3, hex, .9);
+      if (!photo.value) P.add(F.glow, ADD, from.x, from.y, from.z, _v.x, _v.y, _v.z, d / sp, .14, .3, hex, .9);
     },
     impact(p, kind = 'dust') {
       const n = back(p), x = p.x, y = p.y, z = p.z, k = Math.min(2.2, .6 + p.distanceTo(camera.position) * .09);  // far hits stay readable
@@ -146,6 +148,7 @@ export function createFx({ scene, camera }) {
         // Headshot: one white crack, a fast red spray out of the back, then dark drops. Over in half a second.
         const bx = -n.x, bz = -n.z;
         P.add(F.star, ADD, x, y, z, 0, 0, 0, .05, .2 * k, .42 * k, 0xffffff, 1); P.add(F.ring, ADD, x, y, z, 0, 0, 0, .13, .05 * k, .42 * k, 0xffd8c8, .5);
+        if (photo.value) P.add(HEAD, ADD, x, y, z, bx * .5, .1, bz * .5, .34, .3 * k, .62 * k, 0xffffff, 1, 3);
         for (let i = 0; i < 7; i++) P.add(F.puff, SMOKE, x, y, z, bx * rnd(.6, 2.2) + rs(.8), rnd(.1, 1.3), bz * rnd(.6, 2.2) + rs(.8), rnd(.22, .42), .04 * k, rnd(.14, .24) * k, i % 2 ? 0x8d0a18 : 0xb30f1f, .8, 4, .6, 0, rs(2));
         for (let i = 0; i < 16; i++) P.add(F.streak, SOLID, x, y, z, bx * rnd(1, 4.5) + rs(2.2), rnd(-.3, 3.4), bz * rnd(1, 4.5) + rs(2.2), rnd(.25, .55), .014 * k, .005 * k, i % 3 ? 0xa00d1c : 0x5e0610, 1, .8, 10, .03);
         for (let i = 0; i < 6; i++) P.add(F.streak, ADD, x, y, z, n.x * 2.5 + rs(3), rnd(0, 3), n.z * 2.5 + rs(3), rnd(.1, .2), .008 * k, .003 * k, 0xfff0d0, 1, 1, 6, .035);
@@ -165,6 +168,12 @@ export function createFx({ scene, camera }) {
     bang(p, size = 1) { if (photo.value) P.add(BURST + [0, 3, 4, 7][Math.random() * 4 | 0], ADD, p.x, p.y, p.z, 0, 0, 0, .07, .3 * size, .42 * size, 0xffffff, 1); P.add(F.star, ADD, p.x, p.y, p.z, 0, 0, 0, .06, .2 * size, .3 * size, 0xffd890, 1); P.add(F.glow, ADD, p.x, p.y, p.z, 0, 0, 0, .09, .5 * size, .2 * size, 0xff9a30, .8); },
     /** A ring of fire that opens in the air, stays for a moment and closes: something comes through. */
     portal(p, size = 1.2, life = 1.1) { if (!photo.value) return false; P.add(GATE, ADD, p.x, p.y, p.z, 0, 0, 0, life, size, size, 0xffffff, 1, 0, 0, 0, 1.6); P.add(F.glow, ADD, p.x, p.y, p.z, 0, 0, 0, life, size * .7, size * 1.1, 0xff8a30, .35); return true; },
+    /** A column of blue light stands on the ground and somebody is there. p is on the ground. */
+    arrive(p, size = 1, life = .85) { if (!photo.value) return false; P.add(ARRIVE, ADD, p.x, p.y + .74 * size, p.z, 0, 0, 0, life, size, size, 0xffffff, 1.2); upright(); return true; },
+    /** Green light for health. */
+    heal(p, size = .6) { if (!photo.value) return; P.add(HEAL, ADD, p.x, p.y + .2 * size, p.z, 0, .25, 0, .95, size, size * 1.15, 0xffffff, 1.2); upright(); },
+    /** A ring of golden sparks opens: a wave is done. */
+    level(p, size = 1) { if (!photo.value) return; P.add(LEVEL, ADD, p.x, p.y, p.z, 0, 0, 0, .9, size, size * 1.1, 0xffffff, 1.1, 0, 0, 0, .5); },
     /** Electricity jumps out of a broken machine. */
     volt(p, size = .6, n = 3) { if (!photo.value) return; for (let i = 0; i < n; i++) P.add(any(VOLT, 7), ADD, p.x + rs(.12) * size, p.y + rs(.12) * size, p.z + rs(.12) * size, 0, 0, 0, rnd(.05, .1), size * rnd(.7, 1), size * rnd(.8, 1.2), 0xffffff, 1, 0, 0, 0, 0, i * .07); },
     /** A round shield lights up where it was hit. left: how much of it is left, 0..1. */
@@ -192,11 +201,12 @@ export function createFx({ scene, camera }) {
     fireworks(p) {
       const a = PARTY[Math.random() * 6 | 0], b = PARTY[Math.random() * 6 | 0], x = p.x, y = p.y, z = p.z;
       P.add(F.glow, ADD, x, y, z, 0, 0, 0, .3, 2.2, .8, 0xffffff, .9); P.add(F.star, ADD, x, y, z, 0, 0, 0, .1, 1, 1.4, 0xffffff, 1);
-      for (let i = 0; i < 110; i++) {                         // even shell of stars, golden-angle spread
+      const film = photo.value; if (film) { P.add(any(FIRE, 8), ADD, x, y, z, 0, -.25, 0, 1.5, .5, 3.4, 0xffffff, 1.2); P.add(any(FIRE, 8), ADD, x + rs(1.6), y + rnd(.3, 1.2), z + rs(1.6), 0, -.25, 0, 1.3, .3, 2.1, 0xffffff, 1.1, 0, 0, 0, 0, .22); }
+      for (let i = 0; i < 110; i += film ? 3 : 1) {                         // even shell of stars, golden-angle spread
         const h = 1 - 2 * (i + .5) / 110, q = Math.sqrt(1 - h * h), t = i * 2.39996, sp = i % 3 ? 5.6 : 3;
         P.add(F.streak, ADD, x, y, z, Math.cos(t) * q * sp + rs(.3), h * sp + rs(.3), Math.sin(t) * q * sp + rs(.3), rnd(1, 1.7), .11, .04, i % 3 ? a : b, 1, 1.9, 1.6, .14);
       }
-      for (let i = 0; i < 44; i++) { const t = rnd(0, 6.28), f = rs(1), q = Math.sqrt(1 - f * f) * rnd(1, 2.6); P.add(F.cross, ADD, x + Math.cos(t) * q, y + f * 2.2 - .3, z + Math.sin(t) * q, 0, -.3, 0, rnd(.1, .22), .15, .04, i % 2 ? 0xffffff : b, 1, 0, 0, 0, 0, rnd(.6, 1.6)); }
+      for (let i = 0; i < (film ? 18 : 44); i++) { const t = rnd(0, 6.28), f = rs(1), q = Math.sqrt(1 - f * f) * rnd(1, 2.6); P.add(F.cross, ADD, x + Math.cos(t) * q, y + f * 2.2 - .3, z + Math.sin(t) * q, 0, -.3, 0, rnd(.1, .22), .15, .04, i % 2 ? 0xffffff : b, 1, 0, 0, 0, 0, rnd(.6, 1.6)); }
       for (let i = 0; i < 5; i++) P.add(F.puff, SMOKE, x + rs(.5), y + rs(.5), z + rs(.5), rs(.3), .2, rs(.3), 2, .5, 1.3, 0x8f8a94, .3, 1, -.1, 0, rs(.5), .1);
       flash(p, a, 40);
     },

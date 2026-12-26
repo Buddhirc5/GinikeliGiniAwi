@@ -85,7 +85,9 @@ export async function createSolo({ stage, audio, map, world = false, onEvent = (
   const cut = paint(new THREE.SphereGeometry(.62, 14, 5, 0, TAU, 0, Math.PI * .42).translate(0, .55, 0).toNonIndexed(), '#fff3dc'), cc = new THREE.Color(); cut.setIndex([...Array(cut.attributes.position.count).keys()]);
   for (let i = 0, p = cut.attributes.position; i < p.count; i += 3) { const x = p.getX(i) + p.getX(i + 1) + p.getX(i + 2), z = p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2); cc.set(Math.floor((Math.atan2(z, x) / TAU + 1) * 7) % 2 ? '#ff5a1f' : '#fff3dc'); for (let k = 0; k < 3; k++) cc.toArray(cut.attributes.color.array, (i + k) * 3); }
   const strings = [0, 1, 2, 3].map(i => { const a = i * Math.PI / 2; return paint(new THREE.CylinderGeometry(.008, .008, .78, 4).translate(0, .39, 0).rotateZ(-.62).rotateY(a).translate(0, .15, 0), '#efe6d0'); });
-  const gifts = crowd(mergeGeo([cut, ...strings, paint(new THREE.SphereGeometry(.24, 14, 10).scale(1, 1.15, 1), '#ff9320'), paint(new THREE.CylinderGeometry(.09, .13, .07, 8).translate(0, .26, 0), '#7a9a3a'), paint(new THREE.CylinderGeometry(.018, .018, .32, 6).rotateZ(-.35).translate(.12, .38, 0), '#ff3b5c'), paint(new THREE.BoxGeometry(.24, .07, .05).translate(0, 0, .245), '#ffffff'), paint(new THREE.BoxGeometry(.07, .24, .05).translate(0, 0, .245), '#ffffff')]), new THREE.MeshLambertMaterial({ vertexColors:true, side:THREE.DoubleSide }), 2);
+  const gifts = crowd(mergeGeo([cut, ...strings]), new THREE.MeshLambertMaterial({ vertexColors:true, side:THREE.DoubleSide }), 2);
+  const boxMap = new THREE.TextureLoader().load('/art/ic_powers.webp'); boxMap.colorSpace = THREE.SRGBColorSpace; boxMap.anisotropy = 4; own.push(boxMap);
+  const boxes = [0, 1, 2, 3].map(i => { const g = new THREE.PlaneGeometry(.66, .66), uv = g.attributes.uv; for (let k = 0; k < 4; k++) uv.setX(k, (i + uv.getX(k)) / 9); return crowd(g, flat({ map:boxMap, alphaTest:.4, side:THREE.DoubleSide }), 1, { lit:false }); });
   const arrowGeo = new THREE.BufferGeometry(); arrowGeo.setAttribute('position', new THREE.Float32BufferAttribute([.05, 0, 0, -.025, .062, 0, -.004, 0, 0, -.025, -.062, 0], 3)); arrowGeo.setAttribute('uv', new THREE.Float32BufferAttribute(8, 2)); arrowGeo.setIndex([0, 1, 2, 0, 2, 3]);
   const arrows = crowd(arrowGeo, flat({ side:THREE.DoubleSide, transparent:true, opacity:.92, depthTest:false, depthWrite:false }), 6, { lit:false, order:60 });
   const bars = crowd(new THREE.PlaneGeometry(1, 1), flat({ transparent:true, opacity:.9, depthWrite:false }), 6, { lit:false, order:30 });
@@ -93,7 +95,7 @@ export async function createSolo({ stage, audio, map, world = false, onEvent = (
   /* ---------- state ---------- */
   const foes = Array.from({ length:16 }, () => ({ on:false })), dead = Array.from({ length:9 }, () => ({ on:false, body:null })), shots = Array.from({ length:14 }, () => ({ on:false })), eggsL = Array.from({ length:12 }, () => ({ on:false })), bombs = Array.from({ length:3 }, () => ({ on:false, body:null })), booms = Array.from({ length:12 }, () => ({ t:-1, x:0, y:0, z:0, radius:0, dmg:0, power:0, size:0, why:'' }));
   const gift = { on:false }, things = place.props.map(([type, x, z, ry, up = 0]) => ({ type, x, z, ry, up, lx:x, lz:z, lry:ry, d:PROP[type], body:null, hp:0, fuse:-1, flash:0, hitAt:0 }));
-  let mode = 'idle', T = 0, frame = 0, hp = 100, regen = 0, score = 0, kills = 0, wave = 0, title = '', queue = [], cap = 3, gap = 1, spawnAt = 0, pause = 0, front = 0, streak = 0, streakAt = -9, nuts3 = 3, leftShown = -1, lastHurt = -9, giftAt = 1e9, humAt = 0, thudAt = 0, disposed = false, aimAt = -1, aimKind = null, charging = 0, diving = 0, threatAt = -9, lookYaw = 0;
+  let mode = 'idle', T = 0, frame = 0, hp = 100, regen = 0, score = 0, kills = 0, wave = 0, title = '', queue = [], cap = 3, gap = 1, spawnAt = 0, pause = 0, front = 0, streak = 0, streakAt = -9, nuts3 = 3, leftShown = -1, lastHurt = -9, giftAt = 1e9, humAt = 0, thudAt = 0, disposed = false, aimAt = -1, aimKind = null, charging = 0, diving = 0, armour = -1, power = -1, threatAt = -9, lookYaw = 0;
   const last = { point:new THREE.Vector3(), dist:0, name:'' };
 
   const pan = (x, z) => clamp(Math.sin(wrap(Math.atan2(x, -z) - lookYaw)), -1, 1);
@@ -105,7 +107,7 @@ export async function createSolo({ stage, audio, map, world = false, onEvent = (
 
   /* ---------- waves ---------- */
   function start() {
-    clear(); mode = world ? 'break' : 'place'; then = 'break'; hp = 100; regen = score = kills = wave = streak = 0; threatAt = -9; streakAt = lastHurt = -9; pause = .9; nuts3 = 3; leftShown = -1; giftAt = 1e9; look(); front = lookYaw;
+    clear(); mode = world ? 'break' : 'place'; then = 'break'; hp = 100; regen = score = kills = wave = streak = 0; threatAt = -9; streakAt = lastHurt = -9; armour = power = -1; pause = .9; nuts3 = 3; leftShown = -1; giftAt = 1e9; look(); front = lookYaw;
     if (!world) site();
     for (const p of things) put(p, 0);
   }
@@ -133,7 +135,7 @@ export async function createSolo({ stage, audio, map, world = false, onEvent = (
     cap = Math.min(9, 2 + Math.ceil(n * .55)); gap = Math.max(.55, 1.75 - n * .11);
   }
   function nextWave() {
-    wave++; plan(wave); mode = 'fight'; nuts3 = 3; spawnAt = 1.5; giftAt = hp < 60 || wave % 2 === 0 || wave % 5 === 0 ? rnd(5, 9) : 1e9;
+    wave++; plan(wave); mode = 'fight'; nuts3 = 3; spawnAt = 1.5; giftAt = wave > 1 || hp < 60 ? rnd(5, 9) : 1e9;
     if (Math.abs(wrap(lookYaw - front)) > .9) front = lookYaw;                // the player turned round: the front moves with them
     for (const p of things) if (!p.body) put(p, world ? 6 + Math.random() * 2 : .5);         // broken props come back from the sky
     onEvent({ type:'wave', n:wave, title, bombs:3 }); tellLeft();
@@ -155,12 +157,18 @@ export async function createSolo({ stage, audio, map, world = false, onEvent = (
     } else if (type === 'boss') {
       place.ground(front, 9, V); e.x = V.x; e.z = V.z; e.y = 14; e.ang = Math.atan2(V.x, -V.z); e.rad = Math.hypot(V.x, V.z); e.state = 'drop'; e.weak = 1; audio?.play?.('crow', { volume:1, rate:.55, pan:pan(e.x, e.z) });
     } else { place.ground(a, world ? rnd(10, 12.5) : rnd(8.5, 11), V); e.x = V.x; e.y = FLOOR; e.z = V.z; sound('cluck', e.x, 0, e.z, .8, type === 'punchi' ? 1.5 : 1); if (Math.random() < .3) sound('crow', e.x, 0, e.z, .5, type === 'punchi' ? 1.4 : 1); }
-    e.yaw = Math.atan2(-e.x, -e.z); if (type !== 'boss' && type !== 'mozzie' && type !== 'crow') { W.set(e.x, e.y + (F.fly ? 0 : .8 * e.s), e.z); fx.portal?.(W, F.fly ? 1.15 * e.s : 1.3 * e.s); } if (!world && type !== 'boss') for (let i = 0; i < 7; i++) spark('puff', 'SMOKE', e.x + rs(.3), e.y + rnd(0, .7), e.z + rs(.3), rs(1.2), rnd(.2, 1), rs(1.2), rnd(.5, .9), .3, .9, 0xe9dcc4, .55, 2.5, -.2, 0, 1);
+    e.yaw = Math.atan2(-e.x, -e.z); if (type !== 'boss' && type !== 'mozzie' && type !== 'crow') { W.set(e.x, e.y + (F.fly ? 0 : .8 * e.s), e.z); if (F.fly) fx.portal?.(W, 1.15 * e.s); else { W.y = e.y; fx.arrive?.(W, 1.5 * e.s); } } if (!world && type !== 'boss') for (let i = 0; i < 7; i++) spark('puff', 'SMOKE', e.x + rs(.3), e.y + rnd(0, .7), e.z + rs(.3), rs(1.2), rnd(.2, 1), rs(1.2), rnd(.5, .9), .3, .9, 0xe9dcc4, .55, 2.5, -.2, 0, 1);
   }
 
   /* ---------- damage ---------- */
+  /** A box from the sky was hit: health, armour, bullets or strong bullets. */
+  function take(kind) {
+    W.set(gift.x, gift.y, gift.z); if (kind === 0) { fx.heal?.(W, .9); hp = Math.min(100, hp + 35); onEvent({ type:'heal', hp }); } else fx.level?.(W, .6);
+    if (kind === 1) armour = T + 15; if (kind === 2) nuts3 = 3; if (kind === 3) power = T + 10;
+    onEvent({ type:'power', icon:kind, text:['Health', 'Armour, 15 seconds', 'Full bullets and bombs', 'Double damage, 10 seconds'][kind], ammo:kind === 2, bombs:3 });
+  }
   function hurt(n, by) {
-    if (mode !== 'fight') return; if (T - lastHurt < .5) n *= .5; lastHurt = T;
+    if (mode !== 'fight') return; if (T < armour) n *= .4; if (T - lastHurt < .5) n *= .5; lastHurt = T;
     hp = Math.max(0, Math.round(hp - n)); onEvent({ type:'hurt', hp, by:FOES[by]?.name || by, amount:n });
     if (hp > 0) return;
     mode = 'over'; queue.length = 0; for (const s of shots) s.on = false; for (const s of eggsL) s.on = false; gift.on = false; for (const e of foes) e.charge = 0; 
@@ -267,14 +275,14 @@ export async function createSolo({ stage, audio, map, world = false, onEvent = (
     }
     const t = H.t, e = H.e, at = H.at; HIT.copy(d).multiplyScalar(t).add(o);
     if (H.what === 'foe') {
-      let p = H.part === 'tank' ? 'head' : H.part, dmg = damage(g, p, t); name = e.F.name; part = p;
+      let p = H.part === 'tank' ? 'head' : H.part, dmg = damage(g, p, t) * (T < power ? 2 : 1); name = e.F.name; part = p;
       if (e.gone) { const c = dead.reduce((a, b) => (b.on && (!a || b.t < a.t) ? b : a), null); if (c?.body) phys.kick(c.body, d.x * .7, .5, d.z * .7, 2); }   // rest of the same shotgun blast
       else if (H.part === 'tank' && e.type === 'gas') { killed = hit(e, 999, 'head', d.x, d.y, d.z, 'gun'); }
       else { if (H.part === 'tank') { dmg *= 1.35; spark('streak', 'ADD', HIT.x, HIT.y, HIT.z, rs(2), rnd(1, 4), rs(2), .4, .03, .01, 0xffd060, 1, 1, 9, .05); } else if (e.type === 'boss' && p !== 'head') dmg *= .7; killed = hit(e, dmg, p, d.x, d.y, d.z); }
     } else if (H.what === 'prop') { name = at.type; shotProp(at, d, damage(g, 'body', t), HIT); }
     else if (H.what === 'bolt') { at.on = false; score += 25; part = 'body'; name = 'laser'; fx.impact?.(HIT, 'spark'); sound('hit', at.x, at.y, at.z, .6, 1.5); }
     else if (H.what === 'egg') { breakEgg(at, true); part = 'body'; name = 'egg'; }
-    else if (H.what === 'gift') { gift.on = false; hp = Math.min(100, hp + 25); score += 50; part = 'body'; name = 'thambili'; killed = true; fx.impact?.(HIT, 'spark'); audio?.play?.('bounce', { rate:1.6 }); onEvent({ type:'heal', hp, text:'Thambili! Doctor approved.' }); }
+    else if (H.what === 'gift') { gift.on = false; score += 50; part = 'body'; name = 'gift'; killed = true; take(gift.kind || 0); }
     else name = H.what === 'air' ? 'air' : HIT.y < FLOOR + .05 ? 'road' : 'wall';
     if (g.boom) { const x = HIT.x - d.x * .15, y = HIT.y - d.y * .15, z = HIT.z - d.z * .15, r = explode(x, y, z, 2.5, g.dmg * 1.05, 6, 0, 'gun'); if (r.hits && part === 'prop') { part = 'body'; name = r.name; } killed ||= r.killed > 0; }
     else if (g.chicken && H.what === 'foe' && e.on && !e.gone && e.type !== 'boss') { e.stun = Math.max(e.stun, .45); e.roll += rs(.8); if (Math.random() < .4) sound('cluck', e.x, 0, e.z, .9, 1.4); }
@@ -412,8 +420,8 @@ export async function createSolo({ stage, audio, map, world = false, onEvent = (
       let n = 0; for (const e of foes) if (e.on) n++;
       if (queue.length && n < cap + (queue[queue.length - 1] === 'boss' ? 9 : 0) && (spawnAt -= dt) <= 0) { spawn(); spawnAt = n < 2 ? gap * .55 : gap * rnd(.8, 1.3); }
       for (const e of foes) if (e.on) n = 9;                                  // counts the one that arrived just now
-      if (!queue.length && !n) { mode = 'break'; pause = 4.2; regen = wave % 5 === 4 ? 40 : 18; if (wave % 5 === 0) audio?.play?.('firework', { volume:.7 }); score += 50 * wave; }
-      if ((giftAt -= dt) < 0 && !gift.on) { giftAt = 1e9; const a = front + rs(.25); gift.on = true; gift.t = 0; gift.dir = Math.random() < .5 ? -1 : 1; gift.a = a - gift.dir * .42; gift.y = 2.6; }
+      if (!queue.length && !n) { mode = 'break'; pause = 4.2; regen = wave % 5 === 4 ? 40 : 18; if (wave % 5 === 0) audio?.play?.('firework', { volume:.7 }); score += 50 * wave; look(); W.set(Math.sin(lookYaw) * 5, .1, -Math.cos(lookYaw) * 5); fx.level?.(W, 1); }
+      if ((giftAt -= dt) < 0 && !gift.on) { giftAt = 1e9; const a = front + rs(.25); gift.on = true; gift.t = 0; gift.dir = Math.random() < .5 ? -1 : 1; gift.a = a - gift.dir * .42; gift.y = 2.6; gift.kind = hp < 65 ? 0 : 1 + (Math.random() * 3 | 0); }
       if (streak && T - streakAt > RATE) streak = 0;
     }
     charging = diving = 0; for (const e of foes) if (e.on) { if (e.charge > 0) charging++; if (e.state === 'screech' || e.state === 'dive') diving++; }
@@ -481,7 +489,7 @@ export async function createSolo({ stage, audio, map, world = false, onEvent = (
     for (const s of shots) { if (!s.on) continue; V.set(s.vx, s.vy, s.vz).normalize(); R.setFromUnitVectors(W.set(0, 0, 1), V); bolts.push(M.compose(V.set(s.x, s.y, s.z), R, S.set(1, 1, 1)), .35, 1, .22, .1); const k = .75 + .12 * Math.sin(T * 45); glow(s.x, s.y, s.z, k, 1, .22, .08); }
     for (const s of eggsL) { if (!s.on) continue; R.setFromEuler(E.set(s.t * s.spin, 0, s.t * 6, 'XYZ')); eggs.push(M.compose(V.set(s.x, s.y, s.z), R, S.set(1.5, 1.5, 1.5)), .35); glow(s.x, s.y, s.z, .85, .55, .3, .08); shade(s.x, s.y, s.z, .4); }
     for (const b of bombs) { if (!b.on) continue; phys.pose(b.body, W, R); const k = 1 + (b.t > 1.1 ? .16 * Math.abs(Math.sin(b.t * 26)) : 0); nuts.push(M.compose(W, R, S.set(k, k, k)), b.t > 1.1 ? .3 : 0); glow(W.x, W.y + .16, W.z, .3 + Math.random() * .16, 1, .7, .3); shade(W.x, W.y, W.z, .4); }
-    if (gift.on) { R.setFromEuler(E.set(0, Math.atan2(-gift.x, -gift.z), Math.sin(gift.t * 2.2) * .16, 'YXZ')); gifts.push(M.compose(V.set(gift.x, gift.y, gift.z), R, S.set(1, 1, 1))); glow(gift.x, gift.y, gift.z, 1.7, .22, .3, .12); shade(gift.x, gift.y, gift.z, .6); }
+    if (gift.on) { R.setFromEuler(E.set(0, Math.atan2(-gift.x, -gift.z), Math.sin(gift.t * 2.2) * .16, 'YXZ')); gifts.push(M.compose(V.set(gift.x, gift.y, gift.z), R, S.set(1, 1, 1))); boxes[gift.kind || 0].push(M.compose(V.set(gift.x, gift.y + .02, gift.z), R, S.set(1, 1, 1))); glow(gift.x, gift.y, gift.z, 1.7, .08, .11, .05); shade(gift.x, gift.y, gift.z, .6); }
     if (place.deco) for (const [x, z, ry] of place.deco) prop.tuk.push(M.compose(V.set(x, FLOOR + PROP.tuk.half[1] + .03, z), Q.setFromAxisAngle(Y, ry), S.set(1, 1, 1)));
     if (mode === 'fight') warn();
     for (let i = 0; i < crowds.length; i++) crowds[i].flush();

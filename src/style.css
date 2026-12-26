@@ -133,10 +133,8 @@ header h1{display:grid;place-items:center;height:48px;margin-left:-6px;padding:2
 
 .sw{display:block}
 .sw.black{background:repeating-linear-gradient(115deg,#14191a 0 9px,#23292b 9px 18px)}
-.sw.leaf{background:repeating-linear-gradient(68deg,#2d6b2e 0 7px,#4f9a3c 7px 12px,#87c04f 12px 14px)}
-.sw.sand{background:radial-gradient(circle at 30% 30%,#d9b77c 0 18%,transparent 19%),radial-gradient(circle at 74% 66%,#a67c46 0 22%,transparent 23%),#c39a5c}
-.sw.tiger{background:repeating-linear-gradient(104deg,#ff8a1f 0 11px,#1a1008 11px 17px,#ff9d35 17px 25px,#1a1008 25px 28px)}
-.sw.gold{background:linear-gradient(120deg,#8a5a0c,#ffd45e 30%,#c08a1d 48%,#fff0a8 62%,#9c6a12)}
+.sw{background-size:cover!important}.sw.jungle{background:url(/tex/skin_jungle.webp)}.sw.night{background:url(/tex/skin_night.webp)}.sw.tiger{background:url(/tex/skin_tiger2.webp)}.sw.gold{background:url(/tex/skin_gold2.webp)}.sw.carbon{background:url(/tex/skin_carbon.webp)}.sw.rust{background:url(/tex/skin_rust.webp)}.sw.lacquer{background:url(/tex/skin_lacquer.webp)}.sw.lava{background:url(/tex/skin_lava.webp)}
+.sw.batik{background-size:22px 22px!important}
 .sw.batik{background:radial-gradient(circle,#ffb627 0 3px,#7a1f3d 3.5px 7px,transparent 7.5px) 0 0/22px 22px,radial-gradient(circle,#fff3dc 0 2px,transparent 2.5px) 11px 11px/22px 22px,#1f4b6e}
 
 /* ---------- ready ---------- */
@@ -209,7 +207,7 @@ header h1{display:grid;place-items:center;height:48px;margin-left:-6px;padding:2
 .tgt{top:52px}.tgt.on,.hint.on{opacity:1}.hint{top:82px;background:var(--red);color:#fff;font:700 20px/1 var(--sign);text-transform:uppercase;padding:5px 11px 6px}
 .hint.on{animation:blink .7s steps(2,jump-none) infinite}
 @keyframes blink{from{opacity:1}to{opacity:.55}}
-.scope{background:radial-gradient(circle at center,transparent 0 min(43vw,43vh),#020a0b calc(min(43vw,43vh) + 1.5px));visibility:hidden}
+.scope{background:radial-gradient(circle at center,transparent 0 min(49vw,49vh),#020a0b calc(min(49vw,49vh) + 1.5px));visibility:hidden}
 .scope svg{position:absolute;left:50%;top:50%;width:min(86vw,86vh);height:min(86vw,86vh);transform:translate(-50%,-50%)}
 .scope b{position:absolute;left:50%;top:calc(50% + min(43vw,43vh)*.72);transform:translateX(-50%);padding:2px 8px 3px;background:var(--deep);font-size:16px}
 .scoped .scope{opacity:1;visibility:visible}.scoped .xh{opacity:0}

@@ -64,6 +64,7 @@ body{position:fixed;inset:0 0 auto;font:600 16px/1.2 'Barlow Condensed','Arial N
 #loader .sl{position:absolute;inset:0;visibility:hidden;overflow:hidden}
 #loader .sl.next{visibility:visible;z-index:0}#loader .sl.on{visibility:visible;z-index:1}
 #loader .logo,#loader .band{z-index:2}
+#loader .whole .bg{object-position:74% 50%}
 #loader .mv{position:absolute;inset:0}
 #loader .bg{--ox:50%;position:absolute;left:-9%;top:-5%;width:118%;height:110%;object-fit:cover;object-position:50% 40%}
 #loader .ch{position:absolute;top:calc(var(--top) + var(--dy,0px));left:50%;height:max(calc(var(--k)*var(--r)*1vw),calc(100% - var(--top) - 66px));width:auto;max-width:none;transform:translateX(calc(-100%*var(--c)))}
@@ -107,7 +108,7 @@ body{position:fixed;inset:0 0 auto;font:600 16px/1.2 'Barlow Condensed','Arial N
 #loader .ch{left:var(--hx,67%);height:var(--lh)}
 #loader .uncle{--lh:170%;--hx:68%}#loader .aunty{--lh:158%;--hx:66%}#loader .driver{--lh:186%;--hx:67%}
 #loader .grandma{--lh:172%;--hx:66%}#loader .conductor{--lh:168%;--hx:67%}#loader .kottu{--lh:148%;--hx:67%}#loader .lawyer{--lh:178%;--hx:70%;--dy:-5%}
-#loader .train{object-position:50% 57%}#loader .market{object-position:50% 40%}#loader .teahills{object-position:50% 36%}
+#loader .whole .bg{left:-4%;width:108%;top:-4%;height:108%;object-position:60% 42%}#loader .train{object-position:50% 57%}#loader .market{object-position:50% 40%}#loader .teahills{object-position:50% 36%}
 /* The chicken picture is cut at its left side, so flip it and hide that side behind the screen edge. */
 #loader .chicken{--lh:156%;left:auto;right:-3.5%;transform:scaleX(-1)}
 #loader .band{min-height:calc(88px + var(--sb));padding-top:21px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:24px}
@@ -146,9 +147,17 @@ body{position:fixed;inset:0 0 auto;font:600 16px/1.2 'Barlow Condensed','Arial N
     conductor: ['colombo', 'The conductor has no change. Only bullets.', 'Move to the back, please. The enemy is at the back.'],
     kottu: ['market', 'Two knives, one kottu, no survivors.', 'If you hear chopping, it is dinner or the end.'],
     lawyer: ['teahills', 'She will finish her tea first. Then you.', 'Only aim at friends who agreed. Get it in writing.'],
-    chase: ['story', 'Horn first. Brakes later.', 'Zoom with the left thumb, shoot with the right.'],      // a full picture, only for Story
-  };
-  // A shuffled bag that lives in localStorage: nobody comes back before all eight have been on screen.
+    chase: ['story', 'Horn first. Brakes later.', 'Zoom with the left thumb, shoot with the right.'],      // these are full pictures, the first one only for Story
+    team: ['team', 'Four friends. One street. No plan.', 'Stay together. The one who runs alone buys the tea.'],
+    monsoon: ['monsoon', 'Rain does not stop the match. Only your mother does.', 'Hits on the head hurt much more.'],
+    rock: ['sigiriya', 'Good view. Many stairs.', 'Look up. Trouble also comes from the sky.'],
+    fort: ['galle', 'The fort has seen worse shooters than you.', 'Shoot the boxes that fall from the sky.'],
+    bridge: ['ella', 'The train is late. The tuk-tuk is not.', 'The paint of your gun colours your bullets.'],
+    hills: ['nuwara', 'Wet road, hot tea.', 'Short bursts hit more than long ones.'],
+    harbour: ['harbour', 'No fishing here tonight.', 'Reload before you need it.'],
+    jet: ['jet', 'Window seat. No snacks.', 'In Story you can fly this one.'],
+  }, WHOLE = 'chase team monsoon rock fort bridge hills harbour jet'.split(' ');
+  // A shuffled bag that lives in localStorage: nobody comes back before all have been on screen.
   let bag = []; try { bag = JSON.parse(localStorage.getItem('gini.slides')) || []; } catch {}
   function draw(prev) {
     bag = bag.filter(k => PAIRS[k]);
@@ -162,9 +171,9 @@ body{position:fixed;inset:0 0 auto;font:600 16px/1.2 'Barlow Condensed','Arial N
   function slide(who, first) {
     const s = { who, el:document.createElement('div'), ready:!!first, tip:0 }, [bg] = PAIRS[who];
     s.el.className = 'sl' + (Object.keys(PAIRS).indexOf(who) % 2 ? ' odd' : '');
-    s.el.innerHTML = `<div class="mv back"><img class="bg ${bg}" alt=""></div><div class="mv front"><img class="ch ${who}" alt=""></div>`; if (who === 'chase') s.el.lastChild.remove();
+    s.el.innerHTML = `<div class="mv back"><img class="bg ${bg}" alt=""></div><div class="mv front"><img class="ch ${who}" alt=""></div>`; const whole = WHOLE.includes(who); if (whole) { s.el.classList.add('whole'); s.el.lastChild.remove(); }
     const [a, b = new Image()] = s.el.querySelectorAll('img'); a.decoding = b.decoding = 'async'; a.fetchPriority = b.fetchPriority = first ? 'high' : 'low';
-    a.src = `/art/bg_${bg}.webp`; if (who !== 'chase') b.src = `/art/load_${who}.webp`;
+    a.src = `/art/bg_${bg}.webp`; if (!whole) b.src = `/art/load_${who}.webp`;
     // Decode one after the other, then lie painted under the slide on screen. The cut itself only hides one layer.
     if (first) s.done = Promise.allSettled([a.decode(), b.decode()]);
     else s.done = a.decode().then(() => new Promise(r => setTimeout(r, 120))).then(() => b.decode()).then(() => { s.el.classList.add('next'); setTimeout(() => s.ready = true, 200); }, () => { if (next === s) next = null; s.el.remove(); seen = seen.filter(x => x !== s); });

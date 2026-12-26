@@ -57,7 +57,12 @@ const SPLAT_OF = { kukula:'egg', ginikeli:'boom', mama12:'holes', peek:'crack', 
 const NAMES = ['Captain Roti', 'Mr Parippu', 'Isso Vade', 'Pol Sambol', 'Punchi Boss', 'Kos Ata', 'Kottu King', 'Loku Trouble'];
 const STORY = [['Tea first', 'Mission 1'], ['Save the kottu shop', 'Mission 2'], ['Three-wheeler rush', 'Mission 3'], ['Elephants cross first', 'Mission 4'], ['Red Sarong', 'Mission 5'], ['Wings', 'Mission 6'], ['The Rock', 'Mission 7'], ['The Blue Train', 'Mission 8'], ['Lotus Sky', 'Mission 9'], ['Free roam', 'Drive, fly and jump']], PIC = [1, 2, 3, 4, 5, 7, 8, 10, 11, 9];
 const TEAMS = ['Team Machan', 'Team Malli'];
-const RANKS = [[0, 'Tourist'], [300, 'Bus passenger'], [900, 'Kottu apprentice'], [2000, 'Junction boss'], [4000, 'Rooster\'s bad dream'], [8000, 'Legend of Pettah']];
+const RANKS = [[0, 'Tourist'], [300, 'Bus passenger'], [900, 'Kottu apprentice'], [1800, 'Tuk-tuk racer'], [3000, 'Junction boss'], [4500, 'Rooster\'s bad dream'], [6500, 'Night watch'], [9000, 'Legend of Pettah'], [13000, 'Lion of the island']];
+/** One picture out of a strip of nine. */
+const strip = (n, i, cls = '') => { const e = document.createElement('i'); e.className = `nine ${n} ${cls}`; e.style.setProperty('--i', i); return e; };
+const faceOf = name => { let h = 7; for (const c of name || '') h = (h * 31 + c.codePointAt(0)) >>> 0; return h % 9; };        // everybody keeps the same mask
+/** Medals of a solo round: bronze, silver, gold. */
+const medals = s => [[s.accuracy, [35, 50, 70], 'Sharp eye', 0], [s.heads, [3, 10, 25], 'Head hunter', 1], [s.wave, [3, 6, 10], 'Survivor', 2]].map(([v, step, name, col]) => { const k = step.filter(x => (v || 0) >= x).length; return k && { i:(3 - k) * 3 + col, name }; }).filter(Boolean);
 
 /** A computer: story mode plays with keys and a mouse, AR needs a phone or a tablet. */
 const asked = new URLSearchParams(location.search); export const needsGate = () => asked.has('pc') || !asked.has('dev') && !(matchMedia('(pointer: coarse)').matches || /iPhone|iPad|Android/i.test(navigator.userAgent) || /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
@@ -156,7 +161,7 @@ export function createUI(handlers = {}) {
     <div class="stats" id="a-stats">${['Damage', 'Speed', 'Aim', 'Calm', 'Range'].map(s => `<div><span>${s}</span><i><u></u></i></div>`).join('')}<div class="nums"><span><b id="a-mag"></b> bullets</span><span><b id="a-rel"></b>s reload</span></div></div>
   </div>
   <div class="dock">
-    <div class="tabs" role="tablist">${[['gun', 'Gun'], ['optic', 'Sight'], ['muzzle', 'Muzzle'], ['mag', 'Mag'], ['under', 'Grip'], ['skin', 'Skin']].map(([k, t]) => `<button role="tab" data-tab="${k}">${t}</button>`).join('')}</div>
+    <div class="tabs" role="tablist">${[['gun', 'Gun'], ['optic', 'Sight'], ['muzzle', 'Muzzle'], ['mag', 'Mag'], ['under', 'Grip'], ['skin', 'Skin'], ['charm', 'Charm']].map(([k, t]) => `<button role="tab" data-tab="${k}">${t}</button>`).join('')}</div>
     <div class="shelf" id="a-shelf"></div>
   </div>
 </section>
@@ -169,7 +174,7 @@ export function createUI(handlers = {}) {
 
 <section class="scr play" data-scr="play">
   <div class="vig"></div><div class="lowhp"></div><div class="bubble"></div><div class="splats" aria-hidden="true"></div>
-  <div class="scope" aria-hidden="true"><svg viewBox="-100 -100 200 200"><path d="M-100 0h82M18 0h82M0-100v82M0 18v82" stroke="#061c1f" stroke-width="1.2"/><path d="M-100 0h50M50 0h50M0 50v50" stroke="#061c1f" stroke-width="3.5"/><path d="M-4 18h8M-5 30h10M-6 42h12M-30-3v6M-42-4v8M30-3v6M42-4v8" stroke="#061c1f" stroke-width="1"/><circle r="1.3" fill="#ff2d3d"/><circle r="99" fill="none" stroke="#061c1f" stroke-width="3"/></svg><b></b></div>
+  <div class="scope" aria-hidden="true"><svg viewBox="-100 -100 200 200"><path d="M-100 0h82M18 0h82M0-100v82M0 18v82" stroke="#061c1f" stroke-width="1.2"/><path d="M-100 0h50M50 0h50M0 50v50" stroke="#061c1f" stroke-width="3.5"/><path d="M-4 18h8M-5 30h10M-6 42h12M-30-3v6M-42-4v8M30-3v6M42-4v8" stroke="#061c1f" stroke-width="1"/><circle r="1.3" fill="#ff2d3d"/></svg><img src="/art/scope.webp" alt="" loading="lazy" decoding="async"><b></b></div>
   <div class="lock" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
   <div class="aimpt" aria-hidden="true">
     <div class="xh"><i></i><i></i><i></i><i></i><b></b><svg class="hd" viewBox="-20 -20 40 40"><circle r="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-dasharray="12.4 8" stroke-dashoffset="6.2"/></svg><svg class="no" viewBox="-20 -20 40 40"><circle r="14" fill="none" stroke="currentColor" stroke-width="3.5"/><path d="m-10-10 20 20" stroke="currentColor" stroke-width="3.5"/></svg></div>
@@ -183,6 +188,7 @@ export function createUI(handlers = {}) {
   <div class="left">${ico('skull')}<span></span></div>
   <div class="status" role="status"></div>
   <div class="feed" aria-live="polite"></div>
+  <div class="got" aria-live="polite"><i class="nine"></i><b></b></div>
   <div class="ban" role="status"><b></b><span></span></div>
   <div class="threat" aria-hidden="true"><svg viewBox="0 0 40 60"><path d="M30 2 6 30l24 28 6-6L18 30 36 8z" fill="currentColor"/></svg><span></span></div>
   <div class="ctl">
@@ -313,7 +319,7 @@ const say = (act, t) => { for (const x of $$(`[data-act=${act}] span`)) x.textCo
     if (shelfKey !== tab) {                                 // all text here comes from shared/guns.js
       shelfKey = tab; shelf.className = `shelf ${tab}`;
       shelf.innerHTML = tab === 'gun' ? PLAYABLE.map(o => `<button data-gun="${o.id}">${gunPic(o.id)}<b>${o.name}</b><small>${o.cls}</small></button>`).join('')
-        : ATTACH[tab].map(a => `<button data-part="${a.id}">${tab === 'skin' ? `<i class="sw ${a.id}"></i>` : partPic(tab, a.id)}<b>${a.name}</b>${tab !== 'skin' && effect(tab, a) ? `<small>${effect(tab, a)}</small>` : ''}</button>`).join('');
+        : ATTACH[tab].map(a => `<button data-part="${a.id}">${tab === 'skin' ? `<i class="sw ${a.id}"></i>` : tab === 'charm' ? `<i class="nine charms${a.id === 'none' ? ' no' : ''}" style="--i:${ATTACH.charm.indexOf(a) - 1}"></i>` : partPic(tab, a.id)}<b>${a.name}</b>${tab !== 'skin' && effect(tab, a) ? `<small>${effect(tab, a)}</small>` : ''}</button>`).join('');
     }
     const on = tab === 'gun' ? me.id : me[tab] || ATTACH[tab][0].id;
     for (const b of shelf.children) { const id = b.dataset.gun || b.dataset.part; b.setAttribute('aria-pressed', id === on); b.classList.toggle('other', tab === 'gun' && id === profile.loadout[1 - slot].id);  }
@@ -330,7 +336,7 @@ const say = (act, t) => { for (const x of $$(`[data-act=${act}] span`)) x.textCo
     $('#l-rules').textContent = `${open ? 'Shoot anyone, ' : ''}${tdm ? open ? 'two teams' : 'Two teams' : open ? 'no teams' : 'All vs all'}, ${st.limit} kills, ${st.minutes} min`;
     const crew = $('#l-crew'); const few = !tdm && ps.length < 5; crew.classList.toggle('few', few); crew.replaceChildren();
     const row = p => {
-      const li = make('li', `p${tdm ? ` t${p.team}` : ''}${p.id === id ? ' me' : ''}${p.online === false ? ' off' : ''}`); li.append(make('b', 'no', open ? ps.indexOf(p) + 1 : p.marker), make('span', 'nm', p.name));
+      const li = make('li', `p${tdm ? ` t${p.team}` : ''}${p.id === id ? ' me' : ''}${p.online === false ? ' off' : ''}`); li.append(make('b', 'no', open ? ps.indexOf(p) + 1 : p.marker), strip('masks', faceOf(p.name)), make('span', 'nm', p.name));
       if (p.id === st.host) { const c = make('span', 'cr'); c.innerHTML = ico('crown'); c.title = 'Host'; li.append(c); } if (p.id === id) { li.setAttribute('aria-label', `${p.name}, you`); if (few) li.append(make('em', '', 'You')); } return li;
     };
     if (tdm) [0, 1].forEach(t => { const h = make('li', `th t${t}`, TEAMS[t]); crew.append(h); }), [0, 1].forEach(t => { const box = make('li', 'tb'), ul = make('ul'); ps.filter(p => p.team === t).forEach(p => ul.append(row(p))); if (!ul.children.length) ul.append(make('li', 'none', 'Nobody yet')); box.append(ul); crew.append(box); });
@@ -352,7 +358,7 @@ const say = (act, t) => { for (const x of $$(`[data-act=${act}] span`)) x.textCo
   const totals = rows => rows.reduce((s, p) => (s[p.team] += p.kills, s), [0, 0]);
   function table(rows, me, teams) {
     const t = make('div', `tbl${open ? ' open' : ''}`); t.setAttribute('role', 'table');
-    const line = (cls, cells) => { const r = make('div', cls); r.setAttribute('role', 'row'); cells.forEach((c, i) => { if (open && i === 3) return; const e = make('span', ['rk', 'nm', '', '', 'pt'][i], c); e.setAttribute('role', 'cell'); r.append(e); }); return r; };
+    const line = (cls, cells) => { const r = make('div', cls); r.setAttribute('role', 'row'); cells.forEach((c, i) => { if (open && i === 3) return; const e = make('span', ['rk', 'nm', '', '', 'pt'][i], c); e.setAttribute('role', 'cell'); if (!i && cls !== 'hd' && c < 4) { e.setAttribute('aria-label', c); e.replaceChildren(strip('medals', (c - 1) * 3)); } r.append(e); }); return r; };
     t.append(line('hd', ['', 'Player', 'Kills', 'Lost', 'Points'])); rows.forEach((p, i) => t.append(line(`${teams ? `t${p.team} ` : ''}${p.id === me ? 'me' : ''}`, [i + 1, p.name, p.kills, p.deaths, p.score]))); return t;
   }
   function results({ title = '', board, me = meId, mode, solo, next } = {}) {
@@ -365,9 +371,10 @@ const say = (act, t) => { for (const x of $$(`[data-act=${act}] span`)) x.textCo
       box.append(table(board, me, teams));
     } else if (solo) {
       const score = solo.score || 0; text.textContent = solo.text || '';
-      const sc = make('div', 'sc'), n = make('b', '', calm() ? score : 0); sc.append(make('small', '', 'Points'), n, make('span', 'rank', RANKS.findLast(r => score >= r[0])[1])); if (solo.record) sc.append(make('em', '', 'New record')); box.append(sc);
+      const sc = make('div', 'sc'), n = make('b', '', calm() ? score : 0); sc.append(make('small', '', 'Points'), n, strip('ranks', RANKS.findLastIndex(r => score >= r[0]), 'badge'), make('span', 'rank', RANKS.findLast(r => score >= r[0])[1])); if (solo.record) sc.append(make('em', '', 'New record')); box.append(sc);
       const st = make('div', 'nums'), add = (v, l) => { if (v != null) { const d = make('div'); d.append(make('b', '', v), make('small', '', l)); st.append(d); } };
       add(solo.kills, 'Kills'); add(solo.wave, 'Wave'); add(solo.heads, 'Heads'); add(solo.accuracy == null ? null : `${solo.accuracy}%`, 'Aim'); if (!solo.record) add(solo.best, 'Best'); box.append(st);
+      const won = medals(solo); if (won.length) { const m = make('div', 'won'); for (const w of won) { const d = make('div'); d.append(strip('medals', w.i), make('small', '', w.name)); m.append(d); } sc.append(m); }
       if (!calm() && score) { const t0 = performance.now(), step = t => { const k = Math.min(1, Math.max(0, (t - t0 - 250) / 800)); n.textContent = Math.round(score * (1 - (1 - k) ** 3)); if (k < 1 && n.isConnected) requestAnimationFrame(step); }; requestAnimationFrame(step); }
     }
   }
@@ -410,7 +417,7 @@ const say = (act, t) => { for (const x of $$(`[data-act=${act}] span`)) x.textCo
 
   /* ---------- HUD output. Values are compared first, so calling these every frame costs nothing ---------- */
   const c = {}, set = (k, v) => c[k] !== v && (c[k] = v, true), q = s => $(s, P);
-  const E = { hp:q('.hp'), hpn:q('.hp b'), hpu:q('.hp u'), hps:q('.hp s'), low:q('.lowhp'), score:q('.score'), time:q('.time'), tc:q('.tc'), t0:q('.t0'), t1:q('.t1'), left:q('.left'), amn:q('.am b'), amm:q('.am small'), wpn:q('.wpn'), wn:q('.wn b'), wo:q('.wn small'), bomb:q('.bomb'), bn:q('.bomb em'), xh:q('.xh'), arms:$$('.xh i', P), lock:q('.lock'), lks:$$('.lock i', P), lkt:q('.lock b'), hm:q('.hm'), md:q('.medal'), mdt:q('.medal b'), mds:q('.medal svg'), mdr:q('.medal .rg'), mdf:q('.medal .fl'), ring:q('.ring'), arc:q('.arc'), hint:q('.hint'), pts:q('.pts'), tgt:q('.tgt'), feed:q('.feed'), ban:q('.ban'), status:q('.status'), vig:q('.vig'), splats:q('.splats'), scope:q('.scope'), shield:q('.shield'), bubble:q('.bubble'), dead:q('.dead'), threat:q('.threat') };
+  const E = { hp:q('.hp'), hpn:q('.hp b'), hpu:q('.hp u'), hps:q('.hp s'), low:q('.lowhp'), score:q('.score'), time:q('.time'), tc:q('.tc'), t0:q('.t0'), t1:q('.t1'), left:q('.left'), amn:q('.am b'), amm:q('.am small'), wpn:q('.wpn'), wn:q('.wn b'), wo:q('.wn small'), bomb:q('.bomb'), bn:q('.bomb em'), xh:q('.xh'), arms:$$('.xh i', P), lock:q('.lock'), lks:$$('.lock i', P), lkt:q('.lock b'), hm:q('.hm'), md:q('.medal'), mdt:q('.medal b'), mds:q('.medal svg'), mdr:q('.medal .rg'), mdf:q('.medal .fl'), ring:q('.ring'), arc:q('.arc'), hint:q('.hint'), pts:q('.pts'), tgt:q('.tgt'), feed:q('.feed'), got:q('.got'), ban:q('.ban'), status:q('.status'), vig:q('.vig'), splats:q('.splats'), scope:q('.scope'), shield:q('.shield'), bubble:q('.bubble'), dead:q('.dead'), threat:q('.threat') };
   let hudMode = 'solo', rows = null, reloadT = 0, shieldT = 0, deadT = 0, ptAt = 0, splatAt = 0, banT = null, reloadAnim = null;
   const DIR = [[0, -1], [1, 0], [0, 1], [-1, 0]], ptEls = Array.from({ length:5 }, () => { const e = make('span'); E.pts.append(e); return e; });
   const splatEls = Array.from({ length:3 }, () => { const e = make('div', 'splat'); E.splats.append(e); return e; });
@@ -481,6 +488,8 @@ const say = (act, t) => { for (const x of $$(`[data-act=${act}] span`)) x.textCo
     feed(text, mine) {
       const e = make('div', mine ? 'mine' : '', text); E.feed.prepend(e); while (E.feed.children.length > 2) E.feed.lastChild.remove(); setTimeout(() => e.remove(), 3200);
     },
+    /** Something was picked up: its picture and one line. */
+    got(set, i, text) { const e = E.got; e.firstChild.className = `nine ${set}`; e.firstChild.style.setProperty('--i', i); e.lastChild.textContent = text; e.getAnimations().forEach(a => a.cancel()); e.animate([{ opacity:0, transform:'translateX(-16px)' }, { opacity:1, transform:'none', offset:.08 }, { opacity:1, transform:'none', offset:.85 }, { opacity:0, transform:'none' }], 2300); },
     banner(title, sub = '') {
       E.ban.firstChild.textContent = title; E.ban.lastChild.textContent = sub; E.ban.classList.toggle('long', title.length > 13); banT?.cancel();
       const still = calm(); banT = E.ban.animate([{ opacity:0, transform:still ? 'none' : 'translateX(-46%) skewX(-14deg)' }, { opacity:1, transform:'none', offset:.1 }, { opacity:1, transform:still ? 'none' : 'translateX(1.5%)', offset:.82 }, { opacity:0, transform:still ? 'none' : 'translateX(46%) skewX(-14deg)' }], { duration:/^\d$/.test(title) ? 950 : 1700, easing:'cubic-bezier(.2,.8,.3,1)' });

@@ -62,6 +62,7 @@ function rayDir(out, spreadDeg) {
 const spreadNow = () => { const g = cur().gun; return (live.ads && stage.gun.adsAmount > .6 ? g.adsSpread : g.spread) * (1 + live.bloom); };
 const toPx = deg => Math.tan(deg * Math.PI / 180) / Math.tan(stage.fovY / 2) * stage.h / 2 * stage.zoom;
 
+const TRAIL = { jungle:6, night:4, tiger:2, gold:7, carbon:0, rust:1, lacquer:3, lava:2, batik:5 };   // the paint of the gun colours its bullets
 function shot() {
   const w = cur(), g = w.gun, t = now();
   if (w.ammo <= 0) { if (live.trigger && !live.clicked) { audio.play('empty'); audio.meme('empty'); live.clicked = true; } startReload(); return false; }
@@ -77,7 +78,7 @@ function shot() {
       rayDir(V.dir, spread).normalize().applyQuaternion(stage.camera.quaternion);
       const h = solo.shoot({ origin:stage.camera.position, dir:V.dir, gun:pellet });
       if (h?.point) V.to.copy(h.point); else V.to.copy(V.dir).multiplyScalar(30).add(stage.camera.position);
-      if (i < 4) stage.fx.tracer(V.muzzle, V.to);
+      if (i < 4) stage.fx.tracer(V.muzzle, V.to, undefined, TRAIL[w.kit.skin] ?? 1);
       if (h) { if (h.part !== 'prop') { points++; if (!best || h.killed || (h.part === 'head' && !best.killed)) best = h; } if (!g.boom) stage.fx.impact(h.point, h.kind || (h.part === 'prop' ? 'dust' : h.part === 'head' && !h.fly ? 'head' : plan.kind === 'story' ? 'blood' : 'spark')); }
       if (i === 0) special(g, V.to, !!h);
     }
@@ -87,7 +88,7 @@ function shot() {
     rayDir(V.dir, g.pellets ? spread * .35 : spread);
     const k = stage.h / 2 / Math.tan(stage.fovY / 2) * stage.zoom, dx = V.dir.x * k, dy = -V.dir.y * k;
     V.dir.normalize().applyQuaternion(stage.camera.quaternion); V.to.copy(V.dir).multiplyScalar(9).add(stage.camera.position);
-    stage.fx.tracer(V.muzzle, V.to); const dir = V.dir.clone(), run = live; let done = false;
+    stage.fx.tracer(V.muzzle, V.to, undefined, TRAIL[w.kit.skin] ?? 1); const dir = V.dir.clone(), run = live; let done = false;
     vision.shoot({ dx, dy }).then(h => { if (h && live === run && !done) { done = true; landed(g, h, dir); } }).catch(() => {});
     special(g, V.to, false);
   }
@@ -214,6 +215,7 @@ function onSolo(e) {
   }
   else if (e.type === 'hurt') { h.hp(e.hp); h.hurt(Math.max(5, (live.hp ?? 100) - e.hp), null); live.hp = e.hp; stage.fx.shake(2.5); audio.play('hurt'); if (navigator.vibrate) try { navigator.vibrate(60); } catch {} }
   else if (e.type === 'heal') { h.hp(e.hp); live.hp = e.hp; }
+  else if (e.type === 'power') { h.got('powers', e.icon, e.text); audio.play('bounce', { rate:1.6 }); if (e.ammo) { slots.forEach(s => s.ammo = s.gun.mag); h.ammo(cur().ammo, cur().gun.mag); h.bombs(e.bombs); audio.play('in'); } }
   else if (e.type === 'left') h.left(e.n);
   else if (e.type === 'threat') h.threat?.(e.side);
   else if (e.type === 'over') { if (!audio.meme('dead')) audio.play('lose'); finish({ title:'GAME OVER', solo:{ score:e.score, kills:e.kills, wave:e.wave, text:e.text } }); }

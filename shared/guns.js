@@ -40,8 +40,12 @@ export const ATTACH = {
     { id:'laser', name:'Laser', spread:.75, laser:true },
   ],
   skin: [
-    { id:'black', name:'Street black' }, { id:'leaf', name:'Banana leaf' }, { id:'sand', name:'Negombo sand' },
-    { id:'tiger', name:'Tiger' }, { id:'gold', name:'Pawn-shop gold' }, { id:'batik', name:'Batik' },
+    { id:'black', name:'Street black' }, { id:'jungle', name:'Jungle' }, { id:'night', name:'Night' }, { id:'tiger', name:'Tiger' }, { id:'gold', name:'Royal gold' },
+    { id:'carbon', name:'Carbon' }, { id:'rust', name:'Old bus' }, { id:'lacquer', name:'Lacquer' }, { id:'lava', name:'Hot lava' }, { id:'batik', name:'Batik' },
+  ],
+  charm: [
+    { id:'none', name:'Nothing' }, { id:'elephant', name:'Elephant' }, { id:'tuk', name:'Tuk-tuk' }, { id:'thambili', name:'Thambili' }, { id:'mask', name:'Mask' },
+    { id:'chilli', name:'Chilli' }, { id:'fish', name:'Reef fish' }, { id:'lotus', name:'Lotus' }, { id:'drum', name:'Drum' }, { id:'rooster', name:'Rooster' },
   ],
 };
 const pick = (slot, id) => ATTACH[slot].find(a => a.id === id) || ATTACH[slot][0];

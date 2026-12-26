@@ -150,10 +150,12 @@ function spine(g, p, side, width, cfg, uv) {
   h.setAttribute('position', cat('position', P, 3)); h.setAttribute('normal', cat('normal', NN, 3)); h.setAttribute('uv', cat('uv', T, 2)); return h;
 }
 
+const swing = { x:0, vx:0, r:0, vz:0, z:0, px:0 };
 /* ------------------------------------------------------------------ skins */
-const SKINS = {};
+const SKINS = {}, PAINTED = { jungle:'jungle', night:'night', tiger:'tiger2', gold:'gold2', carbon:'carbon', rust:'rust', lacquer:'lacquer', lava:'lava' };
 function skinTexture(id) {
   if (SKINS[id]) return SKINS[id];
+  if (PAINTED[id]) { const t = new THREE.TextureLoader().load(`/tex/skin_${PAINTED[id]}.webp`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return SKINS[id] = t; }
   const S = 512, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'); let seed = 91; const r = () => (seed = seed * 16807 % 2147483647) / 2147483647;
   const wrap = fn => { for (const x of [-S, 0, S]) for (const y of [-S, 0, S]) { g.save(); g.translate(x, y); fn(); g.restore(); } };
   const blob = (x, y, R, k) => { g.beginPath(); for (let i = 0; i <= 14; i++) { const t = i / 14 * 2 * PI, q = R * k[i % 14]; g[i ? 'lineTo' : 'moveTo'](x + Math.cos(t) * q * 1.5, y + Math.sin(t) * q); } g.fill(); };
@@ -180,12 +182,12 @@ function skinTexture(id) {
 const rsn = r => (r() - .5) * 1.1;
 
 const PATCH = {
-  head:'uniform sampler2D uSkin; uniform float uMix,uGold,uRef,uSkinTo,uFold,uSoft; varying vec3 vGun,vNg; float gLum;\n',
+  head:'uniform sampler2D uSkin; uniform float uMix,uGold,uHot,uRef,uSkinTo,uFold,uSoft; varying vec3 vGun,vNg; float gLum;\n',
   map:`#include <map_fragment>
   float topf=uFold*(1.-smoothstep(.5,.85,abs(normalize(vNg).x))); if(topf*uSoft>0.) { float r=vGun.z/.0052, w=1.-smoothstep(.25,.6,fwidth(r)); diffuseColor.rgb=mix(diffuseColor.rgb,mix(texture2D(map,vMapUv,5.5).rgb,vec3(.09),.22)*(1.-.45*w*smoothstep(.55,.75,fract(r))*(1.-smoothstep(.0068,.0074,abs(vGun.x)))*smoothstep(.9,.98,normalize(vNg).y)),topf*uSoft); }   // aiming: calm the folded picture right under the eye
   gLum=dot(diffuseColor.rgb,vec3(.3,.55,.15));
-  float sk=uMix*step(-uSkinTo,vGun.z);
-  if(sk>0.){ vec3 pt=texture2D(uSkin,vec2(vGun.z+vGun.x*.35,vGun.y+abs(vGun.x)*.9)*5.2).rgb; float dt=clamp(pow(gLum/uRef,.75),.1,1.2); diffuseColor.rgb=mix(diffuseColor.rgb,pt*dt*.82,sk); }`,
+  float sk=uMix*step(-uSkinTo,vGun.z); vec3 hot=vec3(0.);
+  if(sk>0.){ vec3 pt=texture2D(uSkin,vec2(vGun.z+vGun.x*.35,vGun.y+abs(vGun.x)*.9)*5.2).rgb; float dt=clamp(pow(gLum/uRef,.75),.1,1.2); diffuseColor.rgb=mix(diffuseColor.rgb,pt*dt*mix(.82,1.15,uGold),sk); hot=pt*smoothstep(.3,.75,pt.r-pt.b)*uHot*sk; }`,
 };
 function patch(mat, u) {
   mat.onBeforeCompile = s => {
@@ -194,9 +196,10 @@ function patch(mat, u) {
     s.fragmentShader = PATCH.head + s.fragmentShader.replace('#include <map_fragment>', PATCH.map)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(clamp(roughnessFactor-gLum*.35+topf*(.24+uSoft*.3),.2,1.),.2+.25*(1.-clamp(gLum/uRef,0.,1.)),uGold*sk);')
       .replace('#include <normal_fragment_maps>', 'vec3 n0=normal;\n#include <normal_fragment_maps>\nif(uFold>0.) normal=normalize(mix(n0,normal,smoothstep(.5,.85,abs(normalize(vNg).x))));')   // folded walls repeat the picture: no relief there
-      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor=mix(mix(metalnessFactor,.15,sk),1.,uGold*sk);');
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor=mix(mix(metalnessFactor,.15,sk),1.,uGold*sk);')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=hot;');
   };
-  mat.customProgramCacheKey = () => 'gun-skin';
+  mat.customProgramCacheKey = () => 'gun-skin2';
 }
 function kitMaterial(env) {
   const m = new THREE.MeshStandardMaterial({ vertexColors:true, metalness:1, roughness:1, envMap:env, envMapIntensity:1.55 });
@@ -380,12 +383,14 @@ async function prepare(id, load) {
 function under(g, f) { const p = g.attributes.position.array, y = []; for (let i = 0; i < p.length; i += 3) if (Math.abs(-p[i+2] - f) < .03) y.push(p[i+1]); y.sort((a, b) => a - b); return y.length ? y[Math.floor(y.length * .06)] : 0; }
 function joinGeo(list) { const g = new THREE.BufferGeometry(); for (const [k, n] of [['position', 3], ['normal', 3], ['uv', 2]]) { const a = []; for (const q of list) for (const v of q.attributes[k].array) a.push(v); g.setAttribute(k, new THREE.Float32BufferAttribute(a, n)); } g.computeBoundingBox(); return g; }
 
+const CHARMS = ['elephant', 'tuk', 'thambili', 'mask', 'chilli', 'fish', 'lotus', 'drum', 'rooster']; let charmM = null;
+function charmMat() { if (!charmM) { const t = new THREE.TextureLoader().load('/art/ic_charms.webp'); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; charmM = new THREE.MeshBasicMaterial({ map:t, alphaTest:.45, side:THREE.DoubleSide, color:0xffffff }); } return charmM; }
 /** Build the gun with its accessories. Everything here is disposed on the next change, shaped art is shared. */
 function assemble(id, kit, art, mats) {
   const c = CFG[id], m = c.meta, g = new THREE.Group(), own = [], K = new Kit(), Mv = new Kit(), lens = [], railY = c.railY ?? m.rail, by = c.boreY ?? m.muzzle[1], small = c.small || 1;
   const mesh = (geo, mat, parent = g) => { const o = new THREE.Mesh(geo, mat); o.frustumCulled = false; parent.add(o); return o; };
   const out = { id, cfg:c, group:g, own, kit };
-  const skin = kit.skin && kit.skin !== 'black' ? kit.skin : null, u = { uSkin:{ value:skinTexture(skin || 'gold') }, uMix:{ value:skin ? 1 : 0 }, uGold:{ value:skin === 'gold' ? 1 : 0 }, uRef:{ value:c.scan ? .12 : c.ref }, uSkinTo:{ value:c.skinTo ?? 9 }, uFold:{ value:c.scan ? 0 : 1 }, uSoft:out.soft = { value:0 } };
+  const skin = kit.skin && kit.skin !== 'black' ? kit.skin : null, u = { uSkin:{ value:skinTexture(skin || 'gold') }, uMix:{ value:skin ? 1 : 0 }, uGold:{ value:skin === 'gold' ? 1 : 0 }, uHot:{ value:skin === 'lava' ? 1.5 : 0 }, uRef:{ value:c.scan ? .12 : c.ref }, uSkinTo:{ value:c.skinTo ?? 9 }, uFold:{ value:c.scan ? 0 : 1 }, uSoft:out.soft = { value:0 } };
   const paint = mat => { const q = mat.clone(); patch(q, u); own.push(q); return q; };
   const paper = art.mat ? paint(art.mat) : paint(new THREE.MeshStandardMaterial({ map:art.map, metalness:c.metal ?? .42, roughness:c.rough ?? .56, bumpMap:art.map, bumpScale:1.5 }));
   paper.envMap = mats.env; paper.envMapIntensity = art.mat ? 1.1 : 1; if (art.mat) { paper.side = THREE.FrontSide; } out.paper = paper;
@@ -466,6 +471,10 @@ function assemble(id, kit, art, mats) {
   if (c.tubes) { out.rockets = TUBES.map(([x, y]) => { const o = mesh(mats.rocket, mats.kit); o.position.set(x, y, -.3); return o; }); }
   if (c.pump) { out.round = mesh(mats.shot, mats.kit); out.round.visible = false; }
   if (art.mag && !c.pump && !c.cyl) out.magLow = art.mag.boundingBox.min.y;
+  if (kit.charm && kit.charm !== 'none') {                     // a little thing on a ring at the left side, it swings on its own
+    const n = CHARMS.indexOf(kit.charm), geo = new THREE.PlaneGeometry(.084, .084).translate(0, -.039, 0), uv = geo.attributes.uv; for (let i = 0; i < 4; i++) uv.setX(i, (Math.max(0, n) + uv.getX(i)) / 9);
+    const o = out.charm = mesh(geo, charmMat()); own.push(geo); o.position.set(-(c.w ? Math.max(...c.w.map(q => q[1])) : c.pistol ? .014 : .024) - .012, by + .004, -(c.pistol ? m.muzzle[0] * .5 : (c.fore?.[0] ?? .2) * .5)); o.renderOrder = 4;
+  }
   out.back = m.back; out.eject = new THREE.Vector3(.02, m.eject[1], -m.eject[0]);
   const box = art.body.boundingBox.clone(); if (art.mag) box.union(art.mag.boundingBox); box.min.z = Math.min(box.min.z, out.muzzle.z); box.max.z = Math.max(box.max.z, -m.back); box.max.y = Math.max(box.max.y, out.sight); out.box = box;
   // Hands
@@ -652,6 +661,10 @@ export function createGunView({ stage, load, env }) {
         q2.setFromEuler(e1.set(.16, inspYaw + PI / 2, 0, 'XYZ')); v1.set(0, (b.min.y + b.max.y) / 2, (b.min.z + b.max.z) / 2).applyQuaternion(q2); v2.set(tall ? 0 : -d * th * camera.aspect * .14, d * th * (tall ? .4 : .22), -d).sub(v1); pos.lerp(v2, inspK); quat.slerp(q2, inspK);
       }
       rig.position.copy(pos); rig.quaternion.copy(quat);
+      if (cur.charm) {                                           // a pendulum: it hangs down, and every kick and turn swings it
+        const h = Math.min(dt, .033); swing.vx += (-90 * swing.x - 3.2 * swing.vx) * h + (S.z.x - swing.z) * 130; swing.vz += (-90 * swing.r - 3.2 * swing.vz) * h - (pos.x - swing.px) * 60; swing.z = S.z.x; swing.px = pos.x;
+        swing.x = clamp(swing.x + swing.vx * h, -1.1, 1.1); swing.r = clamp(swing.r + swing.vz * h, -1.2, 1.2); cur.charm.quaternion.copy(quat).invert().multiply(q2.setFromEuler(e1.set(swing.x, 0, swing.r, 'XYZ')));
+      }
 
       /* barrel smoke after a long burst */
       if (heat > .45 && shotT > .12 && shotT < 1.6 && !cur.scoped) { wisp -= dt; if (wisp < 0) { wisp = .05; muzzleCam(v2); puff.add(F.puff, SMOKE, v2.x, v2.y, v2.z, rs(.02), .1, 0, .9, .012, .07, 0xc8c4bd, .13 * heat, .5, -.05, 0, rs(1.5)); } }

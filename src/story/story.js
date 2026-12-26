@@ -188,7 +188,7 @@ export async function createStory({ stage, audio, motion, play, onEvent, report 
     const k = f.kind, move = S.drive || S.air ? 2.4 : clamp(S.speed / 4, 0, 1.5), odds = k.hit * .72 * hard * clamp(13 / d, .3, 1.25) * (1 - .42 * Math.min(1, move)) * (S.duck ? .7 : 1) * (S.drive || S.air ? .55 : 1); chest(); t2.copy(eye);
     const hit = f.missed && Math.random() < odds && sight(t1, eye); f.missed = true;                                   // the first bullet always goes past you
     if (!hit) { t2.x += rnd(-1, 1) * (1 + d * .04); t2.y += rnd(-.5, .9); t2.z += rnd(-1, 1) * (1 + d * .04); t3.subVectors(t2, t1).normalize(); const r = solid.ray(t1, t3, 60); t2.copy(t1).addScaledVector(t3, r); if (r < 58) fx.impact(t2, 'dust'); }
-    fx.tracer(t1, t2); if (hit) hurt(Math.round(k.dmg * (.7 + hard * .2) * (f.gun === 'shot' ? clamp(9 / d, .35, 1.2) : 1) * rnd(.85, 1.15)), f.p);
+    fx.tracer(t1, t2, undefined, 3); if (hit) hurt(Math.round(k.dmg * (.7 + hard * .2) * (f.gun === 'shot' ? clamp(9 / d, .35, 1.2) : 1) * rnd(.85, 1.15)), f.p);
   }
   function foeStep(f, dt) {
     if (f.down) { crash.down(f, dt); return; } f.sum = (f.sum || 0) * Math.exp(-dt * 2.2);
