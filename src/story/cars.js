@@ -1,4 +1,5 @@
 // The town bus and the painted lorry. Real photos of each side wrapped round simple bodies; front faces +z.
+import { lacquer } from './mass.js';
 import * as THREE from 'three';
 
 const TW = 2048, TH = 1024;
@@ -49,6 +50,6 @@ function lorry(S) {
 
 const MAKE = { bus, lorry };
 export function vehicles(map) {
-  const mat = new THREE.MeshStandardMaterial({ map, alphaTest:.5, side:THREE.DoubleSide, roughness:.5, metalness:.05, envMapIntensity:.8 });
+  const mat = new THREE.MeshStandardMaterial({ map, alphaTest:.5, side:THREE.DoubleSide, roughness:.5, metalness:.05, envMapIntensity:.8 }); mat.onBeforeCompile = s => lacquer(s, '.6');
   return kind => { const s = new Shell(), size = MAKE[kind](s), mesh = new THREE.Mesh(s.geo(), mat); mesh.castShadow = mesh.receiveShadow = true; return { mesh, ...size }; };
 }

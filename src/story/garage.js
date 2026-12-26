@@ -2,6 +2,7 @@
 // A model is fetched when you come near. Close by you see the full car, far away a light one, very far nothing.
 import * as THREE from 'three';
 import { loadStory } from './land.js';
+import { lacquered } from './mass.js';
 import { GARAGE, APRON, SHED, HELI, DOCK } from './ground.js';
 
 const PI = Math.PI, G = GARAGE[0], bay = (i, s) => [G + 4 + i * 8 + s * 1.95, -110.6, 0];
@@ -32,7 +33,7 @@ export const FLEET = {
 
 export function createGarage({ land, group, stage, P, S, ride, air, cars }) {
   const got = {}, all = [], FLAME = new THREE.MeshBasicMaterial({ vertexColors:true, transparent:true, opacity:.8, blending:THREE.AdditiveBlending, depthWrite:false }), none = () => new THREE.Object3D();
-  const fetch1 = k => got[k] ||= loadStory('v_' + k).then(g => { land.lit(g); const m = {}; g.traverse(o => { if (!o.isMesh) return; m[o.name] = o; o.castShadow = o.name !== 'glass'; o.receiveShadow = true; }); return m; });
+  const fetch1 = k => got[k] ||= loadStory('v_' + k).then(g => { land.lit(g); const m = {}; g.traverse(o => { if (!o.isMesh) return; m[o.name] = o; lacquered(o.material); o.castShadow = o.name !== 'glass'; o.receiveShadow = true; }); return m; });
   /** A mesh of the file again, in its place. */
   const copy = (o, into, y = 0) => { const c = new THREE.Mesh(o.geometry, o.material); c.name = o.name; c.castShadow = o.castShadow; c.receiveShadow = true; c.renderOrder = o.name === 'glass' ? 2 : 0; o.matrixWorld.decompose(c.position, c.quaternion, c.scale); c.position.y += y; into.add(c); return c; };
   /** Something that turns round its own middle. */

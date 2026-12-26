@@ -74,10 +74,23 @@ export function createPeople({ people, group, land, max = 90 }) {
   };
 }
 
+/** The clear lacquer on a car: a sharp picture of the sky over the paint, faint from the front and strong at the edges, and a small spark of the sun. k: where, as GLSL. */
+export const lacquer = (s, k = '1.') => { s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+  #ifdef USE_ENVMAP
+  { vec3 lqN = normalize(mix(normal, nonPerturbedNormal, .6)); float lqF = (.08 + .92 * pow(1. - clamp(dot(geometryViewDir, lqN), 0., 1.), 4.)) * clamp(${k}, 0., 1.);
+    reflectedLight.directDiffuse *= 1. - lqF * .7; reflectedLight.indirectDiffuse *= 1. - lqF * .7; // the street hides the low part of the sky: a soft dark band, and dark ground under it
+    float lqU = (vec4(reflect(-geometryViewDir, lqN), 0.) * viewMatrix).y, lqS = mix(.22, 1.55, smoothstep(.02, .34, lqU + sin(lqU * 3. + lqN.x * 5.) * .04));
+    reflectedLight.indirectSpecular += getIBLRadiance(geometryViewDir, lqN, .05) * lqF * lqS; }
+  #endif`); return s; };
+/** Lacquer for a car from a file: rubber, cloth and grilles are rough and stay dull. */
+export function lacquered(m) {
+  if (m.userData.lacquer || m.transparent || !m.isMeshStandardMaterial) return m; m.userData.lacquer = true; const was = m.onBeforeCompile;
+  m.onBeforeCompile = (s, r) => { was.call(m, s, r); lacquer(s, '1. - smoothstep(.62, .85, roughnessFactor)'); }; m.customProgramCacheKey = () => 'lacquer' + was.toString().length; m.needsUpdate = true; return m;
+}
 /** Paint for the photo cars: the alpha of the picture says where the paint is. */
 export function carPaint(map) {
   const coat = new THREE.MeshStandardMaterial({ map, vertexColors:true, roughness:.34, metalness:.12, envMapIntensity:1 });
-  coat.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'vec4 pic = texture2D(map, vMapUv);').replace('#include <color_fragment>', 'diffuseColor.rgb *= pic.rgb * mix(vec3(1.), vColor.rgb, clamp((pic.a - .4)/.55, 0., 1.));'); }; return coat;
+  coat.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'vec4 pic = texture2D(map, vMapUv);').replace('#include <color_fragment>', 'diffuseColor.rgb *= pic.rgb * mix(vec3(1.), vColor.rgb, clamp((pic.a - .4)/.55, 0., 1.));'); lacquer(s, 'mix(.6, 1., clamp((pic.a - .4) / .55, 0., 1.)) * smoothstep(-.75, -.35, normalize((vec4(normal, 0.) * viewMatrix).xyz).y)'); }; return coat;
 }
 /** Only the first `near` of them throw a shadow: the shadow picture covers just the street around you. */
 const shadeNear = (m, K) => { let all = 0; m.onBeforeShadow = () => { all = m.count; m.count = K.near; }; m.onAfterShadow = () => { m.count = all; }; };
