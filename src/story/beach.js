@@ -7,7 +7,7 @@ import { wind, seeded } from './wind.js';
 const PI = Math.PI, smooth = (a, b, v) => { v = Math.min(1, Math.max(0, (v - a) / (b - a))); return v * v * (3 - 2 * v); };
 export const SHORE = -404.6, SAND = [-405, -372, -40, 262];
 /** Men who fish on poles in the shallow water, as people did here for years: [x, y, z, yaw, look, tint]. */
-export const STILTS = [[-409.2, .55, 188, -1.7, 'uncle', 1], [-411, .7, 193.5, -1.3, 'man3', 3], [-408.6, .5, 199, -1.9, 'man', 5], [-410.6, .65, 205, -1.5, 'uncle', 7]];
+export const STILTS = [[-409.2, .55, 188, -1.7, 'uncle', 1], [-411, .7, 193.5, -1.3, 'man3', 3], [-408.6, .5, 199, -1.9, 'man3', 5], [-410.6, .65, 205, -1.5, 'uncle', 7]];
 
 export function buildBeach({ B, solid, prop, height, sheet, line, T, group, box, waves }) {
   const r = seeded(2024), q = '|v', [x0, x1, z0, z1] = SAND, uT = { value:0 };

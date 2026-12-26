@@ -9,9 +9,6 @@ const POSE = { walk:[0, 16], run:[16, 12], talk:[28, 10], idle:[38, 5], duck:[43
 /** Colours of clothes. null keeps the real picture. */
 export const DYE = [null, 0xe9e6dc, 0x9db8d4, 0x7f2f33, 0x2f5d50, 0xc98a2e, 0x34466e, 0xd7a7b0, 0x5b4a7a, null, 0x8fa36b, 0x24272c].map(h => h === null ? null : new THREE.Color(h));
 
-/** What the police wear. */
-const KHAKI = new THREE.Color(0xa89464);
-
 /** How much of each point is shirt or dress, from the bones that move it. */
 export function dyeable(g, bones, all) {
   if (g.attributes.aDye) return; if (g.attributes._dye) { g.setAttribute('aDye', g.attributes._dye); return; } const J = g.attributes.skinIndex, W = g.attributes.skinWeight, n = J.count, o = new Float32Array(n), top = /chest|spine|clav|arm/, low = /hips|thigh|shin/, ok = bones.map(b => top.test(b.name) ? 1 : all && low.test(b.name) ? 1 : 0);
@@ -67,7 +64,7 @@ export function createPeople({ people, group, land, max = 90 }) {
     add(look, pose, t, x, y, z, yaw, s = 1, tint = 0, near = false) {
       const K = kinds[look]; if (!K || K.n >= max) return; const i = slot(K, near, K.move), [at, count] = POSE[pose], M = K.m.instanceMatrix.array, o = i * 16, sn = Math.sin(yaw) * s, cs = Math.cos(yaw) * s; M[o] = cs; M[o + 1] = 0; M[o + 2] = -sn; M[o + 3] = 0; M[o + 4] = 0; M[o + 5] = s; M[o + 6] = 0; M[o + 7] = 0; M[o + 8] = sn; M[o + 9] = 0; M[o + 10] = cs; M[o + 11] = 0; M[o + 12] = x; M[o + 13] = y; M[o + 14] = z; M[o + 15] = 1;
       let a = 0, b = 0, f = 0; if (pose === 'walk' || pose === 'run') { const u = (t - Math.floor(t)) * count; a = Math.floor(u) % count; b = (a + 1) % count; f = u - Math.floor(u); } else if (count > 1) { const L = count - 1, u = t / (pose === 'talk' ? .42 : .9) % (L * 2), w = u < L ? u : L * 2 - u; a = Math.min(L - 1, Math.floor(w)); b = a + 1; f = w - a; } const A = K.anim.array; A[i * 3] = at + a; A[i * 3 + 1] = at + b; A[i * 3 + 2] = f;
-      const D = K.dye.array, q = tint < 0 ? KHAKI : DYE[tint % DYE.length]; if (q) { D[i * 4] = q.r; D[i * 4 + 1] = q.g; D[i * 4 + 2] = q.b; } D[i * 4 + 3] = q ? tint < 0 ? 2 : 1 : 0;
+      const D = K.dye.array, q = DYE[tint % DYE.length]; if (q) { D[i * 4] = q.r; D[i * 4 + 1] = q.g; D[i * 4 + 2] = q.b; } D[i * 4 + 3] = q ? 1 : 0;
     },
     helmet(look, x, y, z, yaw, s, hex) { if (hats >= 40) return; const h = kinds[look].head.drive, i = hats++, M = hat.instanceMatrix.array, o = i * 16, sn = Math.sin(yaw), cs = Math.cos(yaw); M.fill(0, o, o + 16); M[o] = cs; M[o + 2] = -sn; M[o + 5] = 1; M[o + 8] = sn; M[o + 10] = cs; M[o + 12] = x + sn * h[2] * s; M[o + 13] = y + (h[1] + .005) * s; M[o + 14] = z + cs * h[2] * s; M[o + 15] = 1; hat.setColorAt(i, c.setHex(hex)); },
     end() { for (const k in kinds) { const K = kinds[k]; K.m.count = K.n; K.m.visible = K.n > 0; if (K.n) { K.m.instanceMatrix.needsUpdate = K.anim.needsUpdate = K.dye.needsUpdate = true; } } hat.count = hats; hat.visible = hats > 0; if (hats) { hat.instanceMatrix.needsUpdate = true; hat.instanceColor.needsUpdate = true; } },

@@ -18,9 +18,6 @@ export function createPolice({ group, land, garage, cars, crash, P, S, people, s
   const K = { top:25, acc:7 }, jeep = garage.make('aliya', [-9e4, 0, 0], true), trail = []; jeep.police = true; jeep.g.position.set(-9e4, -500, 0); jeep.v = 0; loosen(jeep); jeep.dressed = o => livery(o, jeep.hl);
   const k = new Kit(); k.box(0, 0, 0, 1.15, .1, .3, 0x1a1c1f, { r:.03 }); const bar = new THREE.Group(), blue = [0, 1].map(i => { const m = new THREE.Mesh(new THREE.CapsuleGeometry(.085, .34, 4, 12).rotateZ(Math.PI / 2), new THREE.MeshBasicMaterial({ color:0x2050ff, toneMapped:false })); m.position.set(i ? .3 : -.3, .1, 0); return m; }); bar.add(k.mesh(new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.5 })), ...blue); bar.position.set(0, 2.1, -.05); jeep.b.add(bar); land.lit(bar);
   const glow = [0, 1].map(i => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.7), new THREE.ShaderMaterial({ transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, uniforms:{ k:{ value:0 } }, vertexShader:'varying vec2 u; void main(){ u = uv * 2. - 1.; vec4 p = modelViewMatrix * vec4(0., 0., 0., 1.); p.xy += position.xy; gl_Position = projectionMatrix * p; }', fragmentShader:'varying vec2 u; uniform float k; void main(){ float d = max(0., 1. - length(u)); gl_FragColor = vec4(vec3(.12, .3, 1.) * d * d * k, 1.); }' })); m.position.copy(blue[i].position); m.position.y += .02; bar.add(m); return m; });
-  // officers: a white cap with a dark band and a peak
-  const ck = new Kit(); ck.add(new THREE.CylinderGeometry(.128, .116, .06, 20).translate(0, .05, 0), 0x1b2230); ck.add(new THREE.SphereGeometry(.152, 20, 8, 0, 6.2832, 0, 1.45).scale(1, .5, 1.05).translate(0, .075, 0), 0xf3f2ec); ck.add(new THREE.CylinderGeometry(.125, .15, .012, 20, 1, false, -1.05, 2.1).rotateX(.24).translate(0, .02, .035), 0x15181c); ck.box(0, .06, .124, .04, .045, .012, 0xd9b13a, { r:.004 });
-  const cm = ck.mesh(new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.55, side:THREE.DoubleSide })), caps = new THREE.InstancedMesh(cm.geometry, cm.material, MEN), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), pos = new THREE.Vector3(); caps.frustumCulled = false; caps.castShadow = true; land.lit(caps); group.add(caps); let men = 0;
   let heat = 0, why = '', at = 0, held = 0, lost = 0, cry = 0, off = 0, park = 0;
   const near = () => Math.hypot(jeep.g.position.x - P.x, jeep.g.position.z - P.z);
   const gone = () => { jeep.g.position.set(-9e4, -500, 0); jeep.g.visible = false; heat = 0; park = 0; jeep.v = 0; trail.length = 0; };
@@ -29,7 +26,7 @@ export function createPolice({ group, land, garage, cars, crash, P, S, people, s
   return {
     call, gone, jeep, get heat() { return heat; }, get chasing() { return heat > 0 && jeep.g.position.y > -400; },
     /** Stands at a crossing: l is a list of { x, z, yaw }. */
-    officers(l) { men = 0; for (const a of l) { if (men >= MEN) break; const d = Math.hypot(a.x - P.x, a.z - P.z); if (d > 85) continue; const s = Math.sin(a.yaw), c = Math.cos(a.yaw), x = a.x + s * 1.5 + c * .5, z = a.z + c * 1.5 - s * .5, y = floor(x, z, 0), yaw = a.yaw + Math.PI + Math.sin(time() * .22 + a.x) * .7, look = 'man'; people.add(look, 'idle', time() + a.x, x, y, z, yaw, 1, -1, d < 28); const h = people.kinds[look].head.idle; q.setFromAxisAngle(UP, yaw); caps.setMatrixAt(men++, m4.compose(pos.set(x + Math.sin(yaw) * h[2], y + h[1] - .008, z + Math.cos(yaw) * h[2]), q, one)); } caps.count = men; caps.visible = men > 0; if (men) caps.instanceMatrix.needsUpdate = true; },
+    officers(l) { let men = 0; for (const a of l) { if (men >= MEN) break; const d = Math.hypot(a.x - P.x, a.z - P.z); if (d > 85) continue; const s = Math.sin(a.yaw), c = Math.cos(a.yaw), x = a.x + s * 1.5 + c * .5, z = a.z + c * 1.5 - s * .5, y = floor(x, z, 0), yaw = a.yaw + Math.PI + Math.sin(time() * .22 + a.x) * .7; people.add('police', 'idle', time() + a.x, x, y, z, yaw, 1, 0, d < 28); men++; } },
     step(dt) {
       const p = jeep.g.position, T = time(); if (S.ride || S.air || S.dead) { if (jeep.g.position.y > -400) gone(); heat = 0; trail.length = 0; return; }
       const e = trail.at(-1); if (!e || Math.hypot(e[0] - P.x, e[1] - P.z) > 1.8) { if (e && Math.hypot(e[0] - P.x, e[1] - P.z) > 30) { trail.length = 0; if (p.y > -400) gone(); } trail.push([P.x, P.z]); if (trail.length > 90) trail.shift(); }
@@ -43,6 +40,6 @@ export function createPolice({ group, land, garage, cars, crash, P, S, people, s
       if (on) { const v = S.drive ? Math.abs(S.drive.v) : S.speed; held = d < 11 && v < 2 ? held + dt : Math.max(0, held - dt * 2); lost = d > 105 ? lost + dt : 0; if (held > 1.6) { const n = heat > 1 ? 300 : 100; fine(n); onEvent({ type:'warn', text:`${why}. You pay a fine of ${n} points` }); heat = 0; why = ''; park = 1; off = T; } else if (lost > 5) { onEvent({ type:'note', text:'You got away from the police' }); gone(); why = ''; } }
       else if (d > 70 || T - off > 40 && d > 30) gone();
     },
-    dispose() { group.remove(caps); caps.dispose(); const i = cars.indexOf(jeep); if (i >= 0) cars.splice(i, 1); },
+    dispose() { const i = cars.indexOf(jeep); if (i >= 0) cars.splice(i, 1); },
   };
 }

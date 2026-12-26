@@ -43,9 +43,11 @@ const FOE = {
   boss:{ hp:950, gun:'lmg', burst:[8, 14], hit:.24, dmg:7, near:8, far:32, run:3.3 },
 };
 const GUN = { klb:['gun_klb', .57, 'klb56', 95], smg:['gun_smg', .38, 'bambara', 70], shot:['gun_shot', .62, 'mama12', 900], lmg:['gun_lmg', .67, 'kadala', 85] };
-/** These four have a real portrait on their face; the files are named after them. */
-const PORTRAIT = { man3:'bandu', woman:'saree', uncle:'uncle2', aunty:'aunty2', man2:'kasun', boss:'redsarong' };
-const PEOPLE = ['thug1', 'thug2', 'thug3', 'boss', 'uncle', 'aunty', 'man', 'man2', 'man3', 'woman', 'woman2'];
+/** Who plays whom: the names of the files. The three kinds of gang men are one man in different shirts. */
+const PORTRAIT = { man:'officeman', thug1:'gangman', thug2:'gangman', thug3:'gangman', man3:'bandu', woman:'saree', uncle:'uncle2', aunty:'oldwoman', man2:'kasun', boss:'redsarong' };
+const PEOPLE = ['thug1', 'thug2', 'thug3', 'boss', 'uncle', 'aunty', 'man', 'man2', 'man3', 'woman', 'woman2', 'police'];
+/** Shirts of the gang; null: the black one he came in. All plain. */
+const GANG = [null, 0x66252a, 0x3c4530, null, 0x2e3654, 0x575251, 0x6b3a1e];
 const TUK_Y = .864, TUK = 2.7;
 
 /** Rounded loop of road for the three-wheelers, one point every metre. */
@@ -58,20 +60,20 @@ function loop(x0, x1, z0, z1, back) {
 
 export async function createStory({ stage, audio, motion, play, onEvent, report = () => {} }) {
   const { scene, camera, fx } = stage, land = await createLand(stage, v => report(v * .55)), { solid, way } = land;
-  let got = 0; const load = (n, base) => (base || loadStory)(n).then(g => { report(.55 + .3 * ++got / 40); return land.lit(g); }), M = {};
-  await Promise.all([...PEOPLE.flatMap(n => [n, n + '-far']), 'cow', 'streetdog', 'elephant', 'crow', 'bomb', 'drum', 'crate', 'carton', ...Object.values(GUN).map(g => g[0])].map(async n => { M[n] = await load(n.replace(/^(uncle|aunty|man2|man3|woman|boss)(?=-far|$)/, k => PORTRAIT[k])); }).concat([load('tuk', stage.loadModel).then(g => { mirrors(g, 'tuk'); M.tuk = g; }), load('scooter').then(g => { mirrors(g, 'scooter'); M.scooter = g; }), load('tuk-lite').then(g => { mirrors(g, 'tuk', false); M.tuks = g; }), load('bicycle').then(g => { M.bicycle = g; }), load('scooter-lite').then(g => { mirrors(g, 'scooter', false); M.scooters = g; }), new THREE.TextureLoader().loadAsync('/story/cars2.webp').then(t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; M.cars = t; }), new THREE.TextureLoader().loadAsync('/story/hide.webp').then(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; M.hide = t; })]));
+  let got = 0; const once = new Map(), load = (n, base) => once.get(n) || once.set(n, (base || loadStory)(n).then(g => { report(.55 + .3 * ++got / 40); return land.lit(g); })).get(n), M = {};
+  await Promise.all([...PEOPLE.flatMap(n => [n, n + '-far']), 'cow', 'streetdog', 'elephant', 'crow', 'bomb', 'drum', 'crate', 'carton', ...Object.values(GUN).map(g => g[0])].map(async n => { M[n] = await load(n.replace(/^(uncle|aunty|man|man2|man3|woman|boss|thug[123])(?=-far|$)/, k => PORTRAIT[k])); }).concat([load('tuk', stage.loadModel).then(g => { mirrors(g, 'tuk'); M.tuk = g; }), load('scooter').then(g => { mirrors(g, 'scooter'); M.scooter = g; }), load('tuk-lite').then(g => { mirrors(g, 'tuk', false); M.tuks = g; }), load('bicycle').then(g => { M.bicycle = g; }), load('scooter-lite').then(g => { mirrors(g, 'scooter', false); M.scooters = g; }), new THREE.TextureLoader().loadAsync('/story/cars2.webp').then(t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; M.cars = t; }), new THREE.TextureLoader().loadAsync('/story/hide.webp').then(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; M.hide = t; })]));
   const under = (x, z, y) => Math.max(height(x, z), solid.top(x, z, y), water(x, z) - .25), rest = y => ({ height:(x, z) => under(x, z, y), push:(p, r) => solid.push(p, r), thud(p, v) { if (v > 1.6) { sound('land', p, clamp(v * .13, .15, .8), .8); if (v > 2.6) fx.dust(p.x, p.y, p.z, 1.1, 0xb9a98a, .2); } } }), group = new THREE.Group(); scene.add(group);
   const t1 = V(), t2 = V(), t3 = V(), eye = V(), look = V(), q1 = new THREE.Quaternion(), m1 = new THREE.Matrix4(), one = V(1, 1, 1);
 
   /* ---------- bodies ---------- */
   const gunFor = k => { const [file, tip] = GUN[k], o = new THREE.Group(), g = M[file].clone(true); g.rotation.y = PI; g.traverse(m => { if (m.isMesh) m.castShadow = true; }); o.add(g); o.userData.tip = tip; return o; };
   const person = (n, gun, scale = 1) => { const h = new Human({ near:M[n], far:M[n + '-far'], gun:gun ? gunFor(gun) : null, scale }); h.root.visible = false; group.add(h.root); return h; };
-  const foes = []; for (const [n, c] of [['thug1', 4], ['thug2', 3], ['thug3', 3], ['boss', 1]]) for (let i = 0; i < c; i++) { const k = n === 'thug1' && i === 3 ? 'smg' : FOE[n].gun; foes.push({ type:n, h:person(n, k, rnd(.97, 1.03)), kind:FOE[n], gun:k, on:false, dead:false, p:null, t:0 }); }
-  for (const f of foes) f.p = f.h.root.position;
+  const wear = (h, hex) => { wearable(h, false); if (hex !== null) { const c = new THREE.Color(hex); h.dye.value.set(c.r, c.g, c.b, 1); } }, foes = []; for (const [n, c] of [['thug1', 4], ['thug2', 3], ['thug3', 3], ['boss', 1]]) for (let i = 0; i < c; i++) { const k = n === 'thug1' && i === 3 ? 'smg' : FOE[n].gun; foes.push({ type:n, h:person(n, k, rnd(.97, 1.03)), kind:FOE[n], gun:k, on:false, dead:false, p:null, t:0 }); }
+  foes.forEach((f, i) => { f.p = f.h.root.position; if (f.type !== 'boss') wear(f.h, GANG[i % GANG.length]); });
   report(.9);
   const folk = {}; for (const [k, n, s] of [['uncle', 'uncle'], ['aunty', 'aunty'], ['kasun', 'man2']]) folk[k] = { key:k, h:person(n, k === 'kasun' ? 'klb' : null, s), on:false, x:0, z:0, yaw:0, speed:0, next:0, burst:0 };
   // the full bodies for the people next to you; everybody else is drawn as one of many
-  const crowd = ['man', 'woman', 'man3', 'woman2', 'man', 'aunty', 'uncle', 'man3'].map(n => { const h = person(n); wearable(h, /woman|aunty/.test(n)); return { look:n, h, dead:0, agent:null }; }), busy = new THREE.Group(); group.add(busy);
+  const crowd = ['man', 'woman', 'man3', 'woman2', 'man', 'aunty', 'uncle', 'man3', 'police'].map(n => { const h = person(n); wearable(h, /woman|aunty/.test(n)); return { look:n, h, dead:0, agent:null }; }), busy = new THREE.Group(); group.add(busy);
   const people = createPeople({ people:Object.fromEntries(crowd.map(c => [c.look, c.h])), group:busy, land }), fleet = createFleet({ group:busy, land, map:M.cars, tuk:M.tuks, scooter:M.scooters, tukPaint, people });
 
   /* ---------- three-wheelers ---------- */
@@ -90,7 +92,7 @@ export async function createStory({ stage, audio, motion, play, onEvent, report 
   const traffic = [], drive2 = (kind, way, s, zone, pace) => { const t = vehicle(kind); t.way = way; t.s = s; t.zone = zone; t.pace = pace; group.add(t.g); traffic.push(t); };
   [['tuk', 'car', 'tuk', 'moto', 'van', 'tuk', 'moto', 'car', 'tuk', 'bus', 'moto', 'tuk'], ['bus2', 'tuk', 'moto', 'car', 'tuk', 'lorry', 'moto', 'tuk', 'car', 'tuk', 'moto', 'van']].forEach((l, k) => l.forEach((kind, i) => drive2(kind, loops[k], i / l.length * loops[k].length + rnd(-3, 3) + 8, 'town', kind === 'bus2' || kind === 'lorry' ? 6.5 : rnd(6.4, 8))));
   for (const c of CITIES) if (c.id === 'beach' || c.id === 'hills') { const w = lap(c); ['tuk', 'moto', 'tuk', 'moto', 'tuk', 'tuk', 'moto'].forEach((k, i) => drive2(k, w, i / 7 * w.length, c.id, rnd(4.4, 5.6))); }
-  const me = person('man', null, .97), mine = tukAt(-14, -4.3, PI / 2, 0xe0a91c);
+  const me = person('man', null, .97), mine = tukAt(-14, -4.3, PI / 2, 0xe0a91c); wear(me, 0x1f5a45);
   /** What you can drive. pts: [along, side] spots that touch walls, r: how wide each is, seat: forward, up, side. */
   const SPEC = {
     tuk:{ top:12.5, acc:.75, turn:1.5, pts:[[.85, 0], [-.75, 0]], r:.68, seat:[.1, .24, 0], eye:1.5, arm:5.3, label:'Drive', base:2 },
