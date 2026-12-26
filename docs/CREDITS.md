@@ -2,7 +2,7 @@
 
 | What | Source | Licence |
 | --- | --- | --- |
-| Bodies, faces, clothes and hair of the people | MakeHuman data (via npm `ara3d-data`) | CC0 |
+| Bodies, faces, clothes and hair of the people in the towns and on level B14 | MakeHuman data and community clothes and hair by Margaret Toigo, Elvaerwyn, culturalibre, RehmanPolanski, aethelraed, mindfront, wdg (via npm `ara3d-data`), dressed by `tools/people` | CC0 |
 | Props, plants, ground, wall and sky photographs | Poly Haven, https://polyhaven.com (among them kloofendal_overcast_puresky, coast_sand_01, coast_rocks_05, lifebuoy, outdoor_table_chair_set_01, worn_plaster_wall, painted_plaster_wall, worn_mossy_plasterwall; for Mandiraya: marble_01, herringbone_parquet, patterned_paving, Chandelier_03, GothicBed_01, Sofa_01, sofa_03, ArmChair_01, CoffeeTable_01, ornate_mirror_01, marble_bust_01, dining_table, dining_chair_02, GothicCabinet_01, potted_plant_04, carved_wooden_elephant, brass_vase_03, television_02, chess_set, horse_statue_01, ammo_box, metal_tool_chest, tool_cart, pachira_aquatica_01, brass_diya_lantern, steel_frame_shelves_03, fancy_picture_frame_01, GothicCommode_01, lion_head, street_lamp_01, wooden_military_crate) | CC0 |
 | Map of Colombo: streets, buildings, water, railway (`public/story/colombo1.bin`, made by `tools/colombo.py`) | © OpenStreetMap contributors, Overture Maps Foundation | ODbL 1.0 |
 | Map of Sri Lanka: roads and railway (`public/story/lanka1.bin`, `map_lanka1.webp`) | © OpenStreetMap contributors, Overture Maps Foundation | ODbL 1.0 |

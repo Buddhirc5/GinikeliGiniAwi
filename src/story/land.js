@@ -20,7 +20,7 @@ export { water, END };
 
 const BASE = import.meta.env?.BASE_URL ?? '/', V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), pics = new THREE.TextureLoader();
-export const loadStory = n => loader.loadAsync(`${BASE}story/${n}.glb`).then(g => { g.scene.updateMatrixWorld(true); g.scene.clips = g.animations; return g.scene; });
+export const loadStory = n => loader.loadAsync(`${BASE}story/${n}.glb`).then(g => { g.scene.updateMatrixWorld(true); g.scene.traverse(o => { const m = o.material; if (m?.transmission > 0) { m.transmission = 0; m.transparent = true; m.opacity = .4; m.depthWrite = false; } }); g.scene.clips = g.animations; return g.scene; });
 const pic = (n, rep = true, colour = true, dir = 'story') => pics.loadAsync(`${BASE}${dir}/${n}.webp`).then(t => { if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping; if (colour) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; });
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, smooth = (a, b, v) => { v = Math.min(1, Math.max(0, (v - a) / (b - a))); return v * v * (3 - 2 * v); };
 export { seeded };

@@ -20,6 +20,7 @@ import { createHoles } from './marks.js';
 import { mirrors } from './mirrors.js';
 import { createWeather } from './weather.js';
 import { STILTS } from './beach.js';
+import { createUnder } from './under/index.js';
 import { createHome } from './home.js';
 import { createGarage } from './garage.js';
 import { createParked } from './parked.js';
@@ -43,8 +44,8 @@ const FOE = {
   boss:{ hp:950, gun:'lmg', burst:[8, 14], hit:.24, dmg:7, near:8, far:32, run:3.3 },
 };
 const GUN = { klb:['gun_klb', .57, 'klb56', 95], smg:['gun_smg', .38, 'bambara', 70], shot:['gun_shot', .62, 'mama12', 900], lmg:['gun_lmg', .67, 'kadala', 85] };
-/** Who plays whom: the names of the files. The three kinds of gang men are one man in different shirts. */
-const PORTRAIT = { man:'officeman', thug1:'gangman', thug2:'gangman', thug3:'gangman', man3:'bandu', woman:'saree', uncle:'uncle2', aunty:'oldwoman', man2:'kasun', boss:'redsarong' };
+/** Who plays whom: the names of the files. All made with tools/people. */
+const PORTRAIT = { man:'p_man', man3:'p_man3', woman:'p_woman', woman2:'p_woman2', police:'p_police', uncle:'uncle2', aunty:'p_aunty', man2:'kasun', boss:'redsarong' };
 const PEOPLE = ['thug1', 'thug2', 'thug3', 'boss', 'uncle', 'aunty', 'man', 'man2', 'man3', 'woman', 'woman2', 'police'];
 /** Shirts of the gang; null: the black one he came in. All plain. */
 const GANG = [null, 0x66252a, 0x3c4530, null, 0x2e3654, 0x575251, 0x6b3a1e];
@@ -61,7 +62,7 @@ function loop(x0, x1, z0, z1, back) {
 export async function createStory({ stage, audio, motion, play, onEvent, report = () => {} }) {
   const { scene, camera, fx } = stage, land = await createLand(stage, v => report(v * .55)), { solid, way } = land;
   let got = 0; const once = new Map(), load = (n, base) => once.get(n) || once.set(n, (base || loadStory)(n).then(g => { report(.55 + .3 * ++got / 40); return land.lit(g); })).get(n), M = {};
-  await Promise.all([...PEOPLE.flatMap(n => [n, n + '-far']), 'cow', 'streetdog', 'elephant', 'crow', 'bomb', 'drum', 'crate', 'carton', ...Object.values(GUN).map(g => g[0])].map(async n => { M[n] = await load(n.replace(/^(uncle|aunty|man|man2|man3|woman|boss|thug[123])(?=-far|$)/, k => PORTRAIT[k])); }).concat([load('tuk', stage.loadModel).then(g => { mirrors(g, 'tuk'); M.tuk = g; }), load('scooter').then(g => { mirrors(g, 'scooter'); M.scooter = g; }), load('tuk-lite').then(g => { mirrors(g, 'tuk', false); M.tuks = g; }), load('bicycle').then(g => { M.bicycle = g; }), load('scooter-lite').then(g => { mirrors(g, 'scooter', false); M.scooters = g; }), new THREE.TextureLoader().loadAsync('/story/cars2.webp').then(t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; M.cars = t; }), new THREE.TextureLoader().loadAsync('/story/hide.webp').then(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; M.hide = t; })]));
+  await Promise.all([...PEOPLE.flatMap(n => [n, n + '-far']), 'cow', 'streetdog', 'elephant', 'crow', 'bomb', 'drum', 'crate', 'carton', ...Object.values(GUN).map(g => g[0])].map(async n => { M[n] = await load(n.replace(/^(uncle|aunty|man|man2|man3|woman|woman2|police|boss)(?=-far|$)/, k => PORTRAIT[k])); }).concat([load('tuk', stage.loadModel).then(g => { mirrors(g, 'tuk'); M.tuk = g; }), load('scooter').then(g => { mirrors(g, 'scooter'); M.scooter = g; }), load('tuk-lite').then(g => { mirrors(g, 'tuk', false); M.tuks = g; }), load('bicycle').then(g => { M.bicycle = g; }), load('scooter-lite').then(g => { mirrors(g, 'scooter', false); M.scooters = g; }), new THREE.TextureLoader().loadAsync('/story/cars2.webp').then(t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; M.cars = t; }), new THREE.TextureLoader().loadAsync('/story/hide.webp').then(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; M.hide = t; })]));
   const under = (x, z, y) => Math.max(height(x, z), solid.top(x, z, y), water(x, z) - .25), rest = y => ({ height:(x, z) => under(x, z, y), push:(p, r) => solid.push(p, r), thud(p, v) { if (v > 1.6) { sound('land', p, clamp(v * .13, .15, .8), .8); if (v > 2.6) fx.dust(p.x, p.y, p.z, 1.1, 0xb9a98a, .2); } } }), group = new THREE.Group(); scene.add(group);
   const t1 = V(), t2 = V(), t3 = V(), eye = V(), look = V(), q1 = new THREE.Quaternion(), m1 = new THREE.Matrix4(), one = V(1, 1, 1);
 
@@ -142,12 +143,12 @@ export async function createStory({ stage, audio, motion, play, onEvent, report 
 
   const hud = createStoryHud(play, {
     move(x, y, run) { S.mx = x; S.my = y; S.sprint = !!run; }, look(x, y, mouse) { const k = (mouse ? .00118 : 2.1 / Math.max(innerWidth, innerHeight)) * motion.sensitivity; motion.nudge(-x * k, -y * k); S.lookAt = T; },
-    hold(k, on) { S[k] = on && (k === 'brake' ? !!S.drive && S.drive.kind !== 'plane' : S.drive?.kind === 'plane'); },
-    mode:() => S.air ? S.air.mode === 'swim' ? 'swim' : 'air' : !S.drive ? 'walk' : S.drive.kind !== 'plane' ? 'car' : S.drive.craft === 'heli' ? 'heli' : 'plane', busy:() => bigMap?.on || S.ride || S.lift || ended,
-    jump() { if (S.drive || S.air || S.dead || S.down) return; if (S.duck) { duck(false); return; } if (S.ground) { S.vy = 4.7; S.ground = false; } }, duck() { if (!S.drive && !S.air && !S.dead && !S.down) duck(!S.duck); },
+    hold(k, on) { S[k] = on && (k === 'brake' ? S.below?.racing || !!S.drive && S.drive.kind !== 'plane' : S.drive?.kind === 'plane'); },
+    mode:() => S.below?.racing ? 'car' : S.air ? S.air.mode === 'swim' ? 'swim' : 'air' : !S.drive ? 'walk' : S.drive.kind !== 'plane' ? 'car' : S.drive.craft === 'heli' ? 'heli' : 'plane', busy:() => bigMap?.on || b14?.film || S.ride || S.lift || ended,
+    jump() { if (S.below || S.drive || S.air || S.dead || S.down) return; if (S.duck) { duck(false); return; } if (S.ground) { S.vy = 4.7; S.ground = false; } }, duck() { if (!S.below && !S.drive && !S.air && !S.dead && !S.down) duck(!S.duck); },
     use() { if (!S.dead) useNow?.(); },
-    skip() { train.skip(); },
-    map() { if (S.dead || S.down || S.ride || S.lift || ended || hud.picking) return; onEvent({ type:'map', on:true }); hud.free(); S.mx = S.my = 0; bigMap.open(); },
+    skip() { if (S.below) b14.skip(); else train.skip(); },
+    map() { if (S.below || S.dead || S.down || S.ride || S.lift || ended || hud.picking) return; onEvent({ type:'map', on:true }); hud.free(); S.mx = S.my = 0; bigMap.open(); },
   }); let useNow = null;
   function duck(on) { S.duck = on; hud.duck(on); }
   const air = createAir({ P, S, land, camera, motion, audio, hud, fx, sound, hurt:n => hurt(n), explode:(p, n) => explode(p, n), group, onEvent, me, look, stage, duck, later, lose:t => lose(t), leave:() => leaveRide(), quiet:(x, z) => Math.hypot(x - 75, z - 25) < 34 || x > FAR && !!away.city?.famous.calm(x - CX, z), get T() { return T; }, get yaw() { return yaw; },
@@ -277,6 +278,7 @@ export async function createStory({ stage, audio, motion, play, onEvent, report 
 
   /* ---------- Mandiraya, your home ---------- */
   const place = createHome({ land, group, stage, hud, P, S, onEvent, audio, rides, calm:() => calm, rest() { game.heal(); fill(); audio.play('respawn'); onEvent({ type:'note', text:'You slept well' }); }, fill });
+  const b14 = createUnder({ group, stage, hud, audio, motion, S, P, onEvent, near2, loadStory, calm:() => calm && !S.dead && !S.drive && !S.air, yaw:() => yaw, st:() => ST });
   function fill(quiet) { bombs = 5; onEvent({ type:'bombs', n:5 }); if (!quiet) onEvent({ type:'ammo' }); }
 
   /* ---------- the train and the other cities ---------- */
@@ -340,7 +342,7 @@ export async function createStory({ stage, audio, motion, play, onEvent, report 
   function offer() {
     if (S.ride || S.lift || S.down || hud.picking) return null; if (!S.drive && !S.air && train.near()) return calm ? ['Take the train', tickets] : null; const t = S.drive; if (S.air && S.air.mode !== 'swim') return S.air.mode === 'fall' ? ['Open parachute', air.pull] : null;
     if (t) return t.fly ? P.y - Math.max(height(P.x, P.z), 0) > 28 ? ['Jump out', jumpOut] : null : Math.abs(t.v) < 1.8 ? ['Get out', leaveRide] : null;
-    if (P.x > FAR && away.city) { const c = cityOffer(); if (c) return c; } { const h = P.x < -300 && place.offer(); if (h) return h; }
+    if (P.x > FAR && away.city) { const c = cityOffer(); if (c) return c; } { const h = P.x < -300 && (b14.offer() || place.offer()); if (h) return h; }
     let b = null, d = 1.7; for (const r of rides) if (r.g.visible && Math.abs(r.g.position.y - P.y) < 1.6 && !r.fly) { const l = beside(r, P.x, P.z); if (l < d) { d = l; b = r; } } if (P.x > FAR && life) for (const r of life.parked) if (r.g.visible && Math.abs(r.g.position.y - P.y) < 1.6) { const l = beside(r, P.x, P.z); if (l < d) { d = l; b = r; } } return b ? [b.spec?.label || b.label || (b.kind === 'moto' ? 'Ride' : 'Drive'), () => enterRide(b.parked ? parked.take(b, away.city.key) : b)] : null;
   }
   /** The sea lifts a boat. */
@@ -459,10 +461,10 @@ export async function createStory({ stage, audio, motion, play, onEvent, report 
 
   /* ---------- missions ---------- */
   let fightX = 0, fightZ = 0, checkpoint = 0, pend = null;
-  const game = { V, P, S, land, group, M, foes, folk, traffic, mine, mother, calf, beasts, hud, onEvent, audio, fx, spawn, wake, alive, put, explode, later, free, enterRide, leaveRide, plane, rides, garage, wild, air, swimmer:me, lose, train, loadCity:w => loadCity(w), get life() { return life; }, parked, police, lights, loadModel:n => loadStory(n), lift:up => lift(up), city:() => cityAt(P.x, P.z)?.id, place:(x, z, a, y = 0) => { crash.stand(); leaveRide(); P.set(x, height(x, z), z); P.y = Math.max(land.ground(x, z, y + .5), onPave(x, z) ? .12 : -9); S.wade = 0; S.ground = true; motion.face(a - PI); S.vx = S.vz = S.vy = 0; }, parkTuk(x, z, a) { leaveRide(); park(mine, x, z, a); }, heal() { S.hp = 100; onEvent({ type:'heal', hp:100 }); }, setUse(label, f) { pend = label ? [label, f] : null; }, get t() { return T; }, get score() { return score; }, set score(v) { score = v; }, get kills() { return kills; }, set hard(v) { hard = v; }, sight, dist:(x, z) => Math.hypot(P.x - x, P.z - z) };
+  const game = { V, P, S, land, group, M, foes, folk, traffic, mine, mother, calf, beasts, hud, onEvent, audio, fx, spawn, wake, alive, put, explode, later, free, enterRide, leaveRide, plane, rides, garage, wild, air, swimmer:me, lose, train, loadCity:w => loadCity(w), get life() { return life; }, b14, parked, police, lights, loadModel:n => loadStory(n), lift:up => lift(up), city:() => cityAt(P.x, P.z)?.id, place:(x, z, a, y = 0) => { crash.stand(); leaveRide(); P.set(x, height(x, z), z); P.y = Math.max(land.ground(x, z, y + .5), onPave(x, z) ? .12 : -9); S.wade = 0; S.ground = true; motion.face(a - PI); S.vx = S.vz = S.vy = 0; }, parkTuk(x, z, a) { leaveRide(); park(mine, x, z, a); }, heal() { S.hp = 100; onEvent({ type:'heal', hp:100 }); }, setUse(label, f) { pend = label ? [label, f] : null; }, get t() { return T; }, get score() { return score; }, set score(v) { score = v; }, get kills() { return kills; }, set hard(v) { hard = v; }, sight, dist:(x, z) => Math.hypot(P.x - x, P.z - z) };
   /** In Colombo the plane waits on Galle Face Green. */
   const flyer = () => { for (const t of air.all) if (S.drive !== t) air.home(t); };
-  function clearAll() { flag = null; stage.wide = 0; crash.stand(); for (const c of crowd) { c.up = 0; c.keep = null; } for (const t of traffic) { t.loose = 0; t.off = null; if (t.k) t.k.x = t.k.z = t.w = t.harm = 0; } S.pv = S.qv = S.pp = S.qq = 0; train.clear(); life?.hide(); S.lift = null; hud.pick(null); leaveRide(); if (S.air) { hud.drive(false); onEvent({ type:'drive', on:false }); } air.clear(); near2(false); S.up = S.dn = false; S.wade = 0; me.root.visible = false; for (const t of rides) if (t.home) park(t, ...t.home); for (const f of foes) { f.on = f.dead = false; f.h.root.visible = false; } for (const k in folk) { folk[k].on = false; folk[k].h.root.visible = false; } gone.length = 0; for (const b of fly) group.remove(b.m); fly.length = 0; for (const b of beasts) { b.wild = false; b.walkTo = null; b.fall = 0; b.root.rotation.z = 0; b.health = b.full; } hud.hush(); stack(); goal = null; useNow = null; hud.use(''); noise = -99; shame = 0; steps.forEach(s => s.tidy?.()); }
+  function clearAll() { if (S.below) b14.leave(true); flag = null; stage.wide = 0; crash.stand(); for (const c of crowd) { c.up = 0; c.keep = null; } for (const t of traffic) { t.loose = 0; t.off = null; if (t.k) t.k.x = t.k.z = t.w = t.harm = 0; } S.pv = S.qv = S.pp = S.qq = 0; train.clear(); life?.hide(); S.lift = null; hud.pick(null); leaveRide(); if (S.air) { hud.drive(false); onEvent({ type:'drive', on:false }); } air.clear(); near2(false); S.up = S.dn = false; S.wade = 0; me.root.visible = false; for (const t of rides) if (t.home) park(t, ...t.home); for (const f of foes) { f.on = f.dead = false; f.h.root.visible = false; } for (const k in folk) { folk[k].on = false; folk[k].h.root.visible = false; } gone.length = 0; for (const b of fly) group.remove(b.m); fly.length = 0; for (const b of beasts) { b.wild = false; b.walkTo = null; b.fall = 0; b.root.rotation.z = 0; b.health = b.full; } hud.hush(); stack(); goal = null; useNow = null; hud.use(''); noise = -99; shame = 0; steps.forEach(s => s.tidy?.()); }
   function begin(c, from = 0) {
     clearAll(); chapter = c; ended = false; const C = CHAPTERS[c]; steps = C.steps(game); hard = C.hard; S.dead = 0; duck(false); bombs = 3; onEvent({ type:'bombs', n:3 }); game.heal(); checkpoint = from; C.scene?.(game, from); enter(from); if (!from) hud.ribbon(C.free ? 'The whole map' : `Mission ${c + 1}`, C.name); walkers.fresh(); if (stepI === from && !from) onEvent({ type:'begin', chapter:c });
   }
@@ -474,6 +476,7 @@ export async function createStory({ stage, audio, motion, play, onEvent, report 
   /* ---------- the frame ---------- */
   function update(dt) {
     if (!running) return; T += dt; blow(dt); camera.getWorldDirection(look); yaw = Math.atan2(look.x, look.z); for (let i = gone.length; i--;) if (T >= gone[i]?.[0]) { const [, f] = gone.splice(i, 1)[0]; f(); }
+    if (S.below) { const u = b14.step(dt); useNow = u && u[1]; hud.use(u ? u[0] : ''); hud.tick(dt, ST); return; } if (P.x < -250) b14.watch();
     if (S.down) { if (S.dead) S.dead += dt; crash.tumble(dt); } else if (S.dead) { S.dead += dt; const k = Math.min(1, S.dead * 1.8); camera.position.set(P.x, P.y + lerp(S.eye, .28, k * k), P.z); q1.setFromAxisAngle(t1.set(0, 0, 1), k * k * 1.1); camera.quaternion.multiply(q1); } else if (S.ride) train.step(dt); else if (S.lift) liftStep(dt); else if (S.air?.mode === 'swim') swim.step(dt); else if (S.air) air.drift(dt); else if (S.drive?.kind === 'plane') air.fly(S.drive, dt, true); else if (S.drive) driveStep(S.drive, dt); else { walk(dt); if (!S.air && !S.down && S.wade > 1.1) swim.enter(); if (!S.air) assist(dt); } S.trig -= dt; air.update(dt);
     if (Math.abs(P.x - wayX) + Math.abs(P.z - wayZ) > 1.6 && (alive() || folk.kasun.on)) { wayX = P.x; wayZ = P.z; const [x, z] = free(P.x, P.z); way.from(x, z, 80); }
     for (let i = flames.length; i--;) { const f = flames[i]; if (T > f[3]) { flames.splice(i, 1); continue; } if (T > f[4]) { f[4] = T + .5; const k = f[5] * Math.min(1, (f[3] - T) * .7 + .25); fx.blaze(f[0], f[1], f[2], k, .62); if (Math.random() < .5) fx.dust(f[0], f[1] + k * 1.6, f[2], 1.6, 0x2a2826, .4); } }
@@ -501,7 +504,7 @@ export async function createStory({ stage, audio, motion, play, onEvent, report 
     /** Where you are, to come back here if the phone closes the page. */
     mark:() => ({ c:chapter, cp:checkpoint, x:P.x, y:P.y, z:P.z, w:P.x > FAR ? away.city?.key || '' : '', n:ST.place || '' }),
     back:m => bigMap.travel(['', 0, 0, m.x, m.z, null, '', m.y], m.w || 'home'),
-    stop() { running = false; hud.free(); hud.hush(); audio.engine(null); audio.air(null); audio.rain(); S.mx = S.my = 0; }, weather(m, quick) { sky.set(m, quick); }, get sky() { return sky; }, pause(on) { if (on) { hud.free(); audio.engine(null); audio.air(null); audio.rain(); S.mx = S.my = 0; } },
+    stop() { running = false; b14.quiet(); hud.free(); hud.hush(); audio.engine(null); audio.air(null); audio.rain(); S.mx = S.my = 0; }, weather(m, quick) { sky.set(m, quick); }, get sky() { return sky; }, pause(on) { if (on) { b14.quiet(); hud.free(); audio.engine(null); audio.air(null); audio.rain(); S.mx = S.my = 0; } },
     update, use() { useNow?.(); }, shoot({ origin, dir, gun }) {
       noise = T; S.shotAt = T; S.trig = .25; wake(P, gun.quiet ? 9 : 48); for (const b of birds) b.scare(P); const h = trace(origin, dir, .05); if (!h.what) return null; const point = t1.copy(dir).multiplyScalar(h.t).add(origin).clone(), out = { point, part:h.part, killed:false };
       if (h.what === 'foe') out.killed = hitFoe(h.who, damage(gun, h.part, h.t), dir, h.part, undefined, { at:point });
@@ -514,9 +517,9 @@ export async function createStory({ stage, audio, motion, play, onEvent, report 
     kick(g) { const k = S.duck ? .7 : 1; motion.nudge((Math.random() - .5) * .006 * g.recoil * k, .0062 * g.recoil * k * (1 - stage.gun.adsAmount * .35)); },
     /** The fighter fires. */
     rocket:() => air.rocket(),
-    throwBomb() { if (!bombs || S.ride || S.lift || S.dead || S.drive || S.air || S.down) return false; bombs--; onEvent({ type:'bombs', n:bombs }); const m = M.bomb.clone(true); m.position.copy(camera.position).addScaledVector(look, .5); m.scale.setScalar(.8); const v = look.clone().multiplyScalar(13); v.y += 3.6; v.x += S.vx * .5; v.z += S.vz * .5; group.add(m); fly.push({ m, v, t:2.1 }); return true; },
-    aim() { if (S.dead || S.ride || S.lift || S.drive || S.air || S.down) return null; camera.getWorldDirection(t2); const o = camera.position; let best = 60, part = null; for (const f of foes) if (f.on) { t1.subVectors(f.p, o); if (t1.x * t2.x + t1.z * t2.z < 0) continue; const t = f.h.ray(o, t2.clone(), .02); if (t >= 0 && t < best) { best = t; part = f.h.part; } } if (!part) return null; return solid.ray(o, t2, best) < best - .1 ? null : part === 'head' ? 'head' : 'body'; },
-    dispose() { street?.dispose(); api.stop(); place.dispose(); garage.dispose(); parked.dispose(); police.dispose(); lights.dispose(); wild.dispose(); bigMap.dispose(); sky.dispose(); hud.dispose(); stage.setWorld(null); stage.gun.walk(0, 0, 0); land.dispose(); scene.remove(group); group.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.isSkinnedMesh) { o.skeleton.dispose(); o.material.dispose(); } }); for (const k in M) if (M[k].isTexture) M[k].dispose(); else M[k].traverse(o => { if (o.isMesh && k !== 'tuk') { o.geometry.dispose(); for (const m of [].concat(o.material)) { m.map?.dispose(); m.normalMap?.dispose(); m.roughnessMap?.dispose(); m.dispose(); } } }); phys.dispose(); near2(false); },
+    throwBomb() { if (S.below || !bombs || S.ride || S.lift || S.dead || S.drive || S.air || S.down) return false; bombs--; onEvent({ type:'bombs', n:bombs }); const m = M.bomb.clone(true); m.position.copy(camera.position).addScaledVector(look, .5); m.scale.setScalar(.8); const v = look.clone().multiplyScalar(13); v.y += 3.6; v.x += S.vx * .5; v.z += S.vz * .5; group.add(m); fly.push({ m, v, t:2.1 }); return true; },
+    aim() { if (S.below || S.dead || S.ride || S.lift || S.drive || S.air || S.down) return null; camera.getWorldDirection(t2); const o = camera.position; let best = 60, part = null; for (const f of foes) if (f.on) { t1.subVectors(f.p, o); if (t1.x * t2.x + t1.z * t2.z < 0) continue; const t = f.h.ray(o, t2.clone(), .02); if (t >= 0 && t < best) { best = t; part = f.h.part; } } if (!part) return null; return solid.ray(o, t2, best) < best - .1 ? null : part === 'head' ? 'head' : 'body'; },
+    dispose() { street?.dispose(); api.stop(); b14.dispose(); place.dispose(); garage.dispose(); parked.dispose(); police.dispose(); lights.dispose(); wild.dispose(); bigMap.dispose(); sky.dispose(); hud.dispose(); stage.setWorld(null); stage.gun.walk(0, 0, 0); land.dispose(); scene.remove(group); group.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.isSkinnedMesh) { o.skeleton.dispose(); o.material.dispose(); } }); for (const k in M) if (M[k].isTexture) M[k].dispose(); else M[k].traverse(o => { if (o.isMesh && k !== 'tuk') { o.geometry.dispose(); for (const m of [].concat(o.material)) { m.map?.dispose(); m.normalMap?.dispose(); m.roughnessMap?.dispose(); m.dispose(); } } }); phys.dispose(); near2(false); },
   };
   report(1); return api;
 }

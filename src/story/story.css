@@ -94,3 +94,5 @@
 /* you wake up in the hospital */
 .story .dead{background:linear-gradient(90deg,rgba(6,28,31,.92),rgba(6,28,31,.25) 80%),url(/art/bg_ward.webp) 50%/cover}.story .dead .who{display:none}
 .sty .pick.cabin{background:linear-gradient(rgba(8,18,23,.72),rgba(8,18,23,.9)),url(/art/bg_cabin.webp) 50%/cover}
+.below .mm canvas,.below .cmp,.below .mark{visibility:hidden}
+.below .fire,.below .ads,.below .bomb,.below .rel,.below .wpn,.below .aimpt,.below .sty .jump,.below .sty .duck,.below .hp.full{display:none}

@@ -77,7 +77,7 @@ const gunFile = g => g.quiet ? `q_${QUIET[g.id][0]}` : `g_${g.id}`;
 
 export function createAudio() {
   const AC = window.AudioContext || window.webkitAudioContext;
-  let ctx = null, master = null, sfx = null, on = true, music = null, want = 0, motor = null, air = null, pour = null, lanka = false, clip = null, clipEnd = -99, held = null, side = 1, waiting = false, show = null;
+  const tunes = {}; let ctx = null, master = null, sfx = null, on = true, music = null, want = 0, motor = null, air = null, pour = null, lanka = false, clip = null, clipEnd = -99, held = null, side = 1, waiting = false, show = null;
   const bufs = new Map(), last = new Map(), asked = new Map(), voices = [];
   const buffer = (key, fn) => {
     let b = bufs.get(key); if (b) return b;
@@ -199,6 +199,15 @@ export function createAudio() {
       }
       const [low, more, cut, loud] = { tuk:[24, 46, 420, .1], scooter:[38, 78, 620, .075], jeep:[19, 40, 300, .13], boat:[26, 58, 340, .13], bus:[13, 24, 210, .15], plane:[36, 40, 380, .15], super:[30, 118, 640, .12], electric:[46, 150, 300, .05], bike:[42, 150, 820, .09], jet:[88, 64, 1300, .13], heli:[11, 3.5, 330, .26], yacht:[13, 14, 190, .17], speedboat:[30, 78, 460, .13], train:[9, 17, 170, .24] }[kind] || [24, 46, 420, .1], r = low + speed * more; motor.a.frequency.setTargetAtTime(r * 2, t, .08); motor.b.frequency.setTargetAtTime(r, t, .08); motor.f.frequency.setTargetAtTime(cut + speed * cut * 3.5, t, .1); motor.g.gain.setTargetAtTime(loud * (1 + speed), t, .1);
     },
+    /** Music that belongs to a place: 'club' (124 beats a minute) or 'piano'. level 0 stops it. cut: how much of it comes through a wall, in Hz. */
+    tune(name, level, cut = 18000) {
+      const q = tunes[name] ||= {}; if (!ready() || !level) { if (q.s) { const { s, g } = q; q.s = null; g.gain.setTargetAtTime(0, ctx.currentTime, .15); s.stop(ctx.currentTime + 1); } return; }
+      const b = bufs.get(`f:${name}`), t = ctx.currentTime; if (!b) { load(name); return; }
+      if (!q.s) { const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = b; s.loop = true; s.loopStart = .15; s.loopEnd = name === 'club' ? .15 + 32 * 60 / 124 : b.duration - .05; f.type = 'lowpass'; f.frequency.value = cut; g.gain.value = 0; s.connect(f); f.connect(g); g.connect(master); s.start(t, .15); Object.assign(q, { s, f, g, at:t, level:-1, cut }); }
+      if (Math.abs(level - q.level) > .01) { q.level = level; q.g.gain.setTargetAtTime(level, t, .25); } if (Math.abs(cut - q.cut) > cut * .03) { q.cut = cut; q.f.frequency.setTargetAtTime(cut, t, .2); }
+    },
+    /** Where the club music is, in beats, or null when it is silent. */
+    get beat() { const q = tunes.club; return q?.s ? (ctx.currentTime - q.at) * 124 / 60 : null; },
     /** Air around you: wind always, birds and insects in the trees, far engines and voices in town. wild, wind, busy 0..1. null stops it. */
     air(wild, wind = .4, busy = 0) {
       if (!ready() || wild == null) { if (air) { const m = air, t = ctx.currentTime; air = null; m.g.gain.setTargetAtTime(0, t, .2); m.n.stop(t + 1.2); m.i.stop(t + 1.2); m.h.stop(t + 1.2); m.c.stop(t + 1.2); } return; }
@@ -227,7 +236,7 @@ export function createAudio() {
     },
     thunder() { if (ready()) emit(buffer('thunder', () => { const l = low(), m = low(), q = low(); return make(4.2, t => { const r = m(l(rnd(), .05), .05), c = q(rnd(), .3); return r * 9 * (Math.exp(-t * .9) * (.6 + .4 * Math.sin(t * 9 + Math.sin(t * 23) * 2)) + .5 * Math.exp(-((t - 1.5) ** 2) * 3)) * Math.min(1, t * 9) + c * .5 * Math.exp(-t * 7); }, .8); }), { volume:.55, pan:Math.random() * 1.2 - .6, rate:.8 + Math.random() * .3 }); },
     get on() { return on; },
-    set(v) { on = v; if (!v) { api.hush(); const w = want; api.music(false); want = w; } else if (want) api.music(want); },
+    set(v) { on = v; if (!v) { api.hush(); for (const n in tunes) api.tune(n, 0); const w = want; api.music(false); want = w; } else if (want) api.music(want); },
     /** For tests. */
     get state() { return { files:[...bufs.keys()], music:!!music, trailer:!!show, want, ctx:ctx?.state, clip:!!clip }; },
   };
