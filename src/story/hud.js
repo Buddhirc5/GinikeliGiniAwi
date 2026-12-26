@@ -79,6 +79,7 @@ export function createStoryHud(P, on) {
     free:freeAll,
     film(on) { if (on) freeAll(); last.film = on; P.classList.toggle('cine', on); $('.film').hidden = !on; },
     title(t, s = '') { const b = $('.film p'); b.children[0].textContent = t; b.children[1].textContent = s; if (t) b.animate([{ opacity:0, transform:'translateY(14px)' }, { opacity:1, transform:'none' }], { duration:700, delay:500, fill:'both', easing:'cubic-bezier(.2,.8,.3,1)' }); },
+    under(s) { $('.film p').children[1].textContent = s; },
     /** The picture comes out of black. */
     shade(s) { const b = $('.shade'); b.getAnimations().forEach(a => a.cancel()); b.animate({ opacity:[1, 0] }, { duration:s * 1000 }); },
     stars(n) { if (set('stars', n)) $('.stars').innerHTML = n ? svg('star').repeat(n) : ''; },

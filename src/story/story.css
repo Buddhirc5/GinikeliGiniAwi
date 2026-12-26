@@ -96,3 +96,5 @@
 .sty .pick.cabin{background:linear-gradient(rgba(8,18,23,.72),rgba(8,18,23,.9)),url(/art/bg_cabin.webp) 50%/cover}
 .below .mm canvas,.below .cmp,.below .mark{visibility:hidden}
 .below .fire,.below .ads,.below .bomb,.below .rel,.below .wpn,.below .aimpt,.below .sty .jump,.below .sty .duck,.below .hp.full{display:none}
+.racing .sty .use{left:auto;right:calc(var(--sr) + 60px);top:calc(var(--st) + 10px);bottom:auto;translate:0;height:38px;gap:5px;padding:0 13px 0 9px;background:rgba(8,18,23,.62);color:#fff}
+.racing .sty .use .i{width:17px;height:17px}.racing .sty .use span{font-size:16px}

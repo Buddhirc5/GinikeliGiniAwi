@@ -46,8 +46,8 @@ async function shrink(root) {
 /** light: smaller pictures, for a phone that ran out of memory before. */
 export async function createStage({ canvas, light = false }) {
   const dpr0 = Math.min(window.devicePixelRatio || 1, light ? 1.6 : 2);
-  const renderer = new THREE.WebGLRenderer({ canvas, alpha:true, antialias:(window.devicePixelRatio || 1) < 2, powerPreference:'high-performance', stencil:false });
-  renderer.setClearColor(0, 0); renderer.autoClear = false; renderer.info.autoReset = false;
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha:true, antialias:light || (window.devicePixelRatio || 1) < 2, powerPreference:'high-performance', stencil:false });
+  renderer.debug.checkShaderErrors = !!import.meta.env?.DEV; renderer.setClearColor(0, 0); renderer.autoClear = false; renderer.info.autoReset = false;
   renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.08;
   upright(renderer.getContext()); most = light ? SMALL : 1e9;
   if (light) renderer.capabilities.maxTextureSize = SMALL;            // three makes bigger pictures smaller by itself
@@ -68,17 +68,17 @@ export async function createStage({ canvas, light = false }) {
 
   let w = 1, h = 1, zoomTo = 1, bright = .7, brightTo = .7, night = false;
   // Adaptive resolution
-  let scale = 1, frames = 0, t0 = 0, good = 0, ceiling = 1, last = 0, before = 0, useless = 0, frozen = false;
+  let scale = 1, frames = 0, t0 = 0, good = 0, ceiling = 1, last = 0, before = 0, useless = 0, frozen = false, jerks = 0; const LOW = light ? .75 : .55;
   const applySize = () => { renderer.setPixelRatio(dpr0 * scale); renderer.setSize(w, h, false); };
   let wide = 0;
   const lens = () => { camera.fov = Math.min(100, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(stage.fovY / 2) / stage.zoom)) + wide); camera.updateProjectionMatrix(); };
   function adapt() {
-    const now = performance.now(); if (now - last > 250) { frames = 0; t0 = now; } last = now;      // tab was hidden or loading
+    const now = performance.now(); if (now - last > 120 && (now - last > 250 || ++jerks < 6)) { frames = 0; t0 = now; } else if (now - last < 60) jerks = 0; last = now;      // tab was hidden, or something was loading: that says nothing about the speed
     if (!t0) t0 = now; if (++frames < 50) return;
     const fps = frames * 1000 / (now - t0); frames = 0; t0 = now; stage.fps = fps; if (frozen) return;
     if (before) { if (fps < before * 1.06) useless++; else useless = 0; before = 0; if (useless >= 2) { scale = 1; frozen = true; applySize(); return; } }  // capped by the system (low power mode): resolution is not the limit
     if (fps < 50 && stage.world && post && post.level > 1 && scale < .9) { post.level = 1; good = 0; }      // first without the costly light, then a smaller picture
-    else if (fps < 50 && scale > .55) { before = fps; ceiling = Math.max(.6, scale - .08); scale = Math.max(.55, scale - .15); good = 0; applySize(); }
+    else if (fps < 50 && scale > LOW) { before = fps; ceiling = Math.max(LOW + .05, scale - .08); scale = Math.max(LOW, scale - .15); good = 0; applySize(); }
     else if (fps > 57 && scale < ceiling) { if (++good > 9) { good = 0; scale = Math.min(ceiling, scale + .08); applySize(); } }
   }
 
@@ -95,6 +95,8 @@ export async function createStage({ canvas, light = false }) {
     /** Height of the picture in CSS pixels. innerHeight can be too small on an iPhone that was turned. */
     get h() { return h; },
     get quality() { return scale; },
+    /** Another place: what was too much there may be easy here. */
+    fresh() { if (frozen) return; ceiling = 1; before = useless = good = frames = 0; t0 = 0; if (scale < .85) { scale = .85; applySize(); } },
     get info() { return renderer.info.render; },
     setZoom(z) { zoomTo = Math.max(1, z || 1); },
     resize() {
