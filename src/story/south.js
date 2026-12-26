@@ -30,9 +30,20 @@ export function fieldY(x, z) {
   const k = smooth(0, 12, offFlat(x, z)), e = lakeAt(x, z); let h = k * (.32 * Math.sin(x * .07 + 1) * Math.sin(z * .09) + .16 * Math.sin(x * .21 + z * .17) + .16);
   if (e < 1.35) h = h * smooth(1.08, 1.35, e) - 3 * smooth(1.1, .5, e); return h * smooth(3.4, 8, Math.abs(z - 84));
 }
-export function countryY(x, z) {
+function hillY(x, z) {
   if (onBridge(x, z)) return .1; if (z > -48 && z < -36 && x > SEA) return -1.6; if (inPool(x, z)) return poolBed(x, z);
   const d = Math.hypot(x, z - 60), up = smooth(300, 560, d) * smooth(-400, -290, x); return railY(x, z, up * (1 - level(x, z)) * (17 + 11 * Math.sin(x * .011 + 1) * Math.sin(z * .013 + .5) + 5 * Math.sin(x * .027 + z * .019)) - 5 * smooth(-392, -440, x));
+}
+/* The hills are drawn as triangles between these lines, close together where the ground bends. */
+const line = (a, b, s, ...extra) => { const o = []; for (let v = a; v < b - .01; v += s) o.push(v); o.push(b, ...extra); return [...new Set(o)].sort((p, q) => p - q); };
+const BANK = [2.5, 5, 7.5, 10, 12.5, 15, 17.5, 20], XS = line(-700, 700, 20, -420, -96, -70.5, 70.5, 96, 180, 430, LAWN[0], LAWN[1], AIRFIELD[1], ...BANK.flatMap(b => [LAWN[1] + b, AIRFIELD[1] + b]), DRIVE[0] - 12, DRIVE[0], DRIVE[1], DRIVE[1] + 12), ZS = line(-640, 760, 20, -204, -48, -36, -30, 74, 230, 250, 330, AIRFIELD[2], ...BANK.map(b => AIRFIELD[2] - b), -190, -170, -52, 3, 15);
+const own = (x, z) => inEstate(x, z) || (x > 180 && x < 430 && z > -30 && z < 250) || (x > -420 && x < -180 && z > 60 && z < 230) || (Math.abs(x) < 180 && z > 74 && z < 330) || (Math.abs(x) < 96 && z > -36 && z < 74) || (Math.abs(x) < 70.5 && z > -204 && z < -48) || (z > -48 && z < -36 && x > -420);
+const knots = new Float32Array(XS.length * ZS.length).fill(NaN), knot = (i, j) => { const k = j * XS.length + i; let y = knots[k]; if (y !== y) { const x = XS[i], z = ZS[j]; y = knots[k] = z >= -48 && z <= -36 ? x > -400 ? 0 : hillY(x, -49) : hillY(x, z); } return y; };
+const cell = (l, v) => { let a = 0, b = l.length - 1; while (b - a > 1) { const m = a + b >> 1; if (l[m] <= v) a = m; else b = m; } return a; };
+/** The ground of the country: exactly the triangles you see, so wheels and feet never sink into a hill. */
+export function countryY(x, z) {
+  if (own(x, z) || !(x > -700 && x < 700 && z > -640 && z < 760)) return hillY(x, z); const i = cell(XS, x), j = cell(ZS, z), u = (x - XS[i]) / (XS[i + 1] - XS[i]), v = (z - ZS[j]) / (ZS[j + 1] - ZS[j]), b = knot(i + 1, j), d = knot(i, j + 1);
+  if (u + v <= 1) { const a = knot(i, j); return a + u * (b - a) + v * (d - a); } const c = knot(i + 1, j + 1); return c + (1 - u) * (d - c) + (1 - v) * (b - c);
 }
 /** Bends the forest floor down into the elephants' pond. */
 export function pondY(x, z, h) { const p = pondAt(x, z); return p > 1.7 ? h : lerp(.02, h, smooth(1.12, 1.7, p)) - 1.35 * smooth(1.1, .35, p); }
@@ -100,11 +111,10 @@ export function buildSouth(kit) {
       float gX = step(199., vAt.x) * step(vAt.x, 253.) * step(64., vAt.z) * step(vAt.z, 170.), gH = dot(gA, vec3(.33)) - 1., gBed = gX * smoothstep(-9.6, -11.3, vAt.y + gH * .7 + (gB.g - 1.) * 1.2), gW = (1. - gX) * step(-398., vAt.x) * smoothstep(.02, -.3, vAt.y + gH * .1);
       diffuseColor.rgb *= gP * mix(mix(gA, vec3(1.), gF), gB, .35) * .86; { float gL = dot(diffuseColor.rgb, vec3(.3, .6, .1)); diffuseColor.rgb = mix(vec3(gL), diffuseColor.rgb, .72) * vec3(1.06, 1., .98); } if (gBed > .004) { vec3 q = texture2D(tBed, vMapUv * .72).rgb; diffuseColor.rgb = mix(diffuseColor.rgb, mix(q, texture2D(tBed, vMapUv * .19).rgb, gF * .5) * mix(1.05, .6, smoothstep(-11.7, -12.3, vAt.y)), gBed); } if (gW > .004) diffuseColor.rgb = mix(diffuseColor.rgb, texture2D(tWet, vMapUv * .8).rgb * 1.25, gW * .85);`); };
   M.land.customProgramCacheKey = () => 'land';
-  const sheet = (xs, zs, y, skip) => { const p = [], ix = [], id = new Int32Array(xs.length * zs.length).fill(-1), at = (i, j) => { const k = j * xs.length + i; if (id[k] < 0) { id[k] = p.length / 3; p.push(xs[i], y(xs[i], zs[j]), zs[j]); } return id[k]; }; for (let j = 0; j < zs.length - 1; j++) for (let i = 0; i < xs.length - 1; i++) { if (skip((xs[i] + xs[i + 1]) / 2, (zs[j] + zs[j + 1]) / 2)) continue; const a = at(i, j), b = at(i + 1, j), c = at(i + 1, j + 1), d = at(i, j + 1); ix.push(a, d, b, b, d, c); }
+  const sheet = (xs, zs, y, skip) => { const p = [], ix = [], id = new Int32Array(xs.length * zs.length).fill(-1), at = (i, j) => { const k = j * xs.length + i; if (id[k] < 0) { id[k] = p.length / 3; p.push(xs[i], y ? y(xs[i], zs[j]) : knot(i, j) - .05, zs[j]); } return id[k]; }; for (let j = 0; j < zs.length - 1; j++) for (let i = 0; i < xs.length - 1; i++) { if (skip((xs[i] + xs[i + 1]) / 2, (zs[j] + zs[j + 1]) / 2)) continue; const a = at(i, j), b = at(i + 1, j), c = at(i + 1, j + 1), d = at(i, j + 1); ix.push(a, d, b, b, d, c); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(p.filter((_, i) => i % 3 !== 1).map(v => v / 3.1), 2)); g.setIndex(ix); g.computeVertexNormals(); return g; };
-  const line = (a, b, s, ...extra) => { const o = []; for (let v = a; v < b - .01; v += s) o.push(v); o.push(b, ...extra); return [...new Set(o)].sort((p, q) => p - q); };
   const near = new THREE.Mesh(sheet(line(-180, 180, 4), line(74, 330, 4), (x, z) => fieldY(x, z) - .035, () => false), M.land); near.receiveShadow = true; south.add(near);
-  const land = new THREE.Mesh(sheet(line(-700, 700, 35, -420, -180, -96, -70.5, 70.5, 96, 180, 430, LAWN[0], LAWN[1], LAWN[1] + 20, AIRFIELD[1], AIRFIELD[1] + 20, DRIVE[0] - 12, DRIVE[0], DRIVE[1], DRIVE[1] + 12), line(-640, 760, 35, -204, -48, -36, -30, 60, 74, 230, 250, 330, AIRFIELD[2], AIRFIELD[2] - 20, -190, -170, -52, 3, 15), (x, z) => z >= -48 && z <= -36 && x > -400 ? 0 : (z >= -48 && z <= -36 ? countryY(x, -49) : countryY(x, z)) - .05, (x, z) => inEstate(x, z) || (x > 180 && x < 430 && z > -30 && z < 250) || (x > -420 && x < -180 && z > 60 && z < 230) || (Math.abs(x) < 180 && z > 74 && z < 330) || (Math.abs(x) < 96 && z > -36 && z < 74) || (Math.abs(x) < 70.5 && z > -204 && z < -48) || (z > -48 && z < -36 && x > -420)), M.land); far.add(land);
+  const land = new THREE.Mesh(sheet(XS, ZS, null, own), M.land); far.add(land);
   for (const s of [-1, 1]) for (const [a, b] of s > 0 ? [[96, 404], [404, 700]] : [[96, 396]]) { const x0 = s > 0 ? a : -b, x1 = s > 0 ? b : -a; B.quad('mud|c', [x1, -1.6, -39], [x0, -1.6, -39], [x0, 0, -36], [x1, 0, -36], [x0 / 4, 0, x1 / 4, 1], [.75, .7, .6], [0, .8, -.6]); B.quad('mud|c', [x0, -1.6, -45], [x1, -1.6, -45], [x1, 0, -48], [x0, 0, -48], [x0 / 4, 0, x1 / 4, 1], [.75, .7, .6], [0, .8, .6]); }
 
   /* ---------- water: the shallow edge is clear, the deep part is dark and shows the sky ---------- */

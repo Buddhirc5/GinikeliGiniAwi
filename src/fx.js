@@ -213,6 +213,8 @@ export function createFx({ scene, camera }) {
       for (let i = 0; i < 80; i++) P.add(F.square, TUMBLE, p.x, p.y, p.z, rs(3.4), rnd(1.4, 6), rs(3.4), rnd(1.8, 3.4), rnd(.024, .045), .035, PARTY[i % 7], 1, 1.7, 3, 0, rs(8));
     },
     shake(a) { trauma = Math.min(1, trauma + a); },
+    /** A steady tremble, for every frame. It never adds up. */
+    hum(a) { trauma = Math.max(trauma, a); },
     /** One spent case. kind: brass | shot | none. Position and velocity in world space. */
     shell(p, v, kind = 'brass', size = 1) {
       const o = sh[si]; brass.setColorAt(si, _c.set(kind === 'shot' ? 0xd0281c : 0xe0ab48)); brass.instanceColor.needsUpdate = true; si = (si + 1) % N;

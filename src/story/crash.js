@@ -53,12 +53,20 @@ export function createCrash({ P, S, cars, fx, sound, me, camera, hurt, onEvent, 
   /** A broken engine smokes. */
   const smoke = t => { const p = t.g.position, f = t.hl * .7; fx.dust(p.x + Math.sin(t.yaw) * f, p.y + t.h * .55, p.z + Math.cos(t.yaw) * f, 1.3 + t.harm * .008, t.harm > 80 ? 0x2a2a2a : 0x8a8d8f, .34); };
 
+  /** Puts the wheels on the ground: the body tips with a hill, forward and to the side. hold: a bike keeps its own lean. */
+  function lie(t, dt, hold = false) {
+    const p = t.g.position, s = Math.sin(t.yaw), k = Math.cos(t.yaw), B = (t.spec?.base || t.hl * 1.24) / 2, W = t.hw * .85, y = p.y, f = floor(p.x + s * B, p.z + k * B, y), r = floor(p.x - s * B, p.z - k * B, y); let to = Math.max((f + r) / 2, floor(p.x, p.z, y));
+    t.pitch = (t.pitch || 0) + (clamp(Math.atan2(r - f, B * 2), -.75, .75) - (t.pitch || 0)) * ease(12, dt);
+    if (!hold) { const l = floor(p.x + k * W, p.z - s * W, y), g = floor(p.x - k * W, p.z + s * W, y); to = Math.max(to, (l + g) / 2); t.roll = (t.roll || 0) + (clamp(Math.atan2(l - g, W * 2), -.75, .75) - (t.roll || 0)) * ease(12, dt); }
+    p.y += (to - p.y) * ease(12, dt); if (p.y < to - .1) p.y = to - .1;
+  }
+
   /* ---------- a vehicle nobody steers for a moment ---------- */
   function slide(t, dt) {
     loosen(t); const p = t.g.position, s = Math.sin(t.yaw), k = Math.cos(t.yaw); p.x += (s * t.v + t.k.x) * dt; p.z += (k * t.v + t.k.z) * dt; t.yaw += t.w * dt;
     const side = Math.hypot(t.k.x, t.k.z), grip = 7.2 * dt; if (side > grip) { t.k.x *= 1 - grip / side; t.k.z *= 1 - grip / side; } else t.k.x = t.k.z = 0; t.v -= clamp(t.v, -5.5 * dt, 5.5 * dt); t.w *= Math.exp(-dt * (1.5 + 3 / (1 + side))); if (Math.abs(t.w) < .05) t.w = 0;
     wall(t); against(t); mow(t, dt); if (t.harm > 26 && Math.random() < dt * 9) smoke(t);
-    if (side + Math.abs(t.w) > 1.5 && Math.random() < dt * 30) fx.dust(p.x + rnd(-.6, .6), p.y, p.z + rnd(-.6, .6), 1.5, 0xb8b2aa, .25); p.y += (floor(p.x, p.z, p.y) - p.y) * ease(12, dt); springs(t, dt); if (t.fallen) t.roll += (t.fallen * 1.34 - (t.roll || 0)) * ease(6, dt); if (t.spec) t.g.rotation.set((t.pitch || 0) + t.sp, t.yaw, (t.roll || 0) + t.rp, 'YXZ');
+    if (side + Math.abs(t.w) > 1.5 && Math.random() < dt * 30) fx.dust(p.x + rnd(-.6, .6), p.y, p.z + rnd(-.6, .6), 1.5, 0xb8b2aa, .25); if (t.spec) lie(t, dt, !!t.fallen || !!t.spec.grip); else p.y += (floor(p.x, p.z, p.y) - p.y) * ease(12, dt); springs(t, dt); if (t.fallen) t.roll += (t.fallen * 1.34 - (t.roll || 0)) * ease(6, dt); if (t.spec) t.g.rotation.set((t.pitch || 0) + t.sp, t.yaw, (t.roll || 0) + t.rp, 'YXZ');
     if (Math.abs(t.v) + side + Math.abs(t.w) < .15) t.calm = (t.calm || 0) + dt; else t.calm = 0; if (t.calm > (t.spec ? .2 : 1.1 + (t.pace || 0) % 1 * 1.6)) { t.loose = 0; t.calm = 0; t.v = 0; t.rested = true; if (t.spec) t.sp = t.rp = 0; }
   }
   /** The body sits on springs: it dips when you brake and leans when you turn. */
@@ -103,5 +111,5 @@ export function createCrash({ P, S, cars, fx, sound, me, camera, hurt, onEvent, 
   /** Off the bike, over the bars. */
   function thrown(t, v) { const s = Math.sin(t.yaw), k = Math.cos(t.yaw); n.set(vx(t) * .4 + s * v * .62, clamp(v * .26, 1.4, 5), vz(t) * .4 + k * v * .62); return n.clone(); }
 
-  return { wall, smoke, touch, against, slide, springs, mow, lay, down, fling, tumble, stand, struck, thrown, noise, world, loosen };
+  return { lie, wall, smoke, touch, against, slide, springs, mow, lay, down, fling, tumble, stand, struck, thrown, noise, world, loosen };
 }

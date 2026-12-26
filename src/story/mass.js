@@ -105,7 +105,7 @@ const HAT = [0xc7ccd0, 0x1d1f22, 0x1d1f22, 0x9c2b26, 0x2b4a8c, 0xe8e6df];
 export const paintOf = (k, r) => { const l = COLORS[k]; return l[r * l.length | 0]; };
 
 /** Every vehicle of the traffic. models: loaded files of the light three-wheeler and scooter. */
-export function createFleet({ group, land, map, tuk, scooter, tukPaint, people, max = 48 }) {
+export function createFleet({ group, land, map, tuk, scooter, tukPaint, people, max = 80 }) {
   const M = {}, dummy = new THREE.Object3D(), m4 = new THREE.Matrix4(), col = new THREE.Color(), coat = carPaint(map);
   const put = (k, geo, mat, fix, n = max) => { const m = new THREE.InstancedMesh(geo, mat, n); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.setColorAt(0, col.setHex(0xffffff)); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0; group.add(m); const K = M[k] ||= { n:0, near:0, max:n, l:[], move(a, b) { for (const [q] of K.l) { q.instanceMatrix.array.copyWithin(b * 16, a * 16, a * 16 + 16); q.instanceColor.array.copyWithin(b * 3, a * 3, a * 3 + 3); } } }; K.l.push([m, fix]); shadeNear(m, K); return m; };
   for (const k of ['car', 'van', 'bus']) { const p = photoCar(k, 0xffffff, coat); Object.assign(KINDS[k], { hl:p.hl, hw:p.hw, h:p.h }); put(k, p.mesh.geometry, coat, null); }
@@ -117,7 +117,7 @@ export function createFleet({ group, land, map, tuk, scooter, tukPaint, people, 
     kinds:M, begin() { for (const k in M) M[k].n = M[k].near = 0; },
     /** o: { kind, g.position, yaw, roll, hex, crew:[[look, tint, helmet], …] }. close: draw who sits inside. near: throws a shadow. */
     add(o, close, near) {
-      const K = M[o.kind]; if (K.n >= K.max) return; const p = o.g.position, i = slot(K, near, K.move); dummy.position.copy(p); dummy.rotation.set(o.pitch || 0, o.yaw, o.roll || 0, 'YXZ'); dummy.updateMatrix(); col.setHex(o.hex);
+      const K = M[o.kind]; if (K.n >= K.max) return; const p = o.g.position, i = slot(K, near, K.move); dummy.position.copy(p); dummy.rotation.set((o.pitch || 0) + (o.flat && o.sp || 0), o.yaw, (o.roll || 0) + (o.flat && o.rp || 0), 'YXZ'); dummy.updateMatrix(); col.setHex(o.hex);
       for (const [m, fix] of K.l) { m.setMatrixAt(i, fix ? m4.multiplyMatrices(dummy.matrix, fix) : dummy.matrix); m.setColorAt(i, col); }
       if (!close || !o.crew) return; const s = Math.sin(o.yaw), c = Math.cos(o.yaw), r = o.roll || 0;
       for (let j = 0; j < o.crew.length; j++) { const [look, tint, hat] = o.crew[j], [f, u, w] = SEAT[o.kind][j], x = p.x + s * f + c * (w - r * u), z = p.z + c * f - s * (w - r * u), y = p.y + u; people.add(look, j ? 'sit' : 'drive', 0, x, y, z, o.yaw, .97, tint, near); if (hat >= 0) people.helmet(look, x, y, z, o.yaw, .97, HAT[hat]); }
